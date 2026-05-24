@@ -12,6 +12,7 @@ require_relative "monkey_control/todolist"
 require_relative "monkey_control/policy"
 require_relative "monkey_control/config"
 require_relative "monkey_control/bootstrap"
+require_relative "monkey_control/reporter"
 
 module MonkeyControl
 end

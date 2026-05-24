@@ -1,0 +1,74 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "monkey_control/reporter"
+require "monkey_control/violation"
+require "stringio"
+require "json"
+
+class MonkeyControl::ReporterTest < Minitest::Test
+  def make_violation(class_name, name, gem, severity: :violation, type: :instance_method)
+    MonkeyControl::Violation.new(
+      class_name: class_name, type: type, name: name,
+      source_gem: gem, source_location: ["/x/y.rb", 1], severity: severity
+    )
+  end
+
+  def test_human_format_groups_by_gem
+    io = StringIO.new
+    violations = [
+      make_violation("String", :blank?, "activesupport"),
+      make_violation("Array", :sum, "activesupport"),
+      make_violation("ActiveRecord::Base", "Devise::Models", "devise", type: :ancestor)
+    ]
+
+    MonkeyControl::Reporter.new(io: io, format: :human).report(violations)
+
+    output = io.string
+    assert_match(/activesupport/, output)
+    assert_match(/devise/, output)
+    assert_match(/String#blank\?/, output)
+    assert_match(/Array#sum/, output)
+    assert_match(/ActiveRecord::Base.+Devise::Models/, output)
+  end
+
+  def test_human_format_separates_warnings_from_violations
+    io = StringIO.new
+    v = make_violation("String", :blank?, "activesupport")
+    w = make_violation("String", :present?, "activesupport", severity: :warning)
+
+    MonkeyControl::Reporter.new(io: io, format: :human).report([v, w])
+    output = io.string
+
+    assert_match(/violation/i, output)
+    assert_match(/warning|todo/i, output)
+  end
+
+  def test_human_format_prints_summary_when_no_violations
+    io = StringIO.new
+    MonkeyControl::Reporter.new(io: io, format: :human).report([])
+    assert_match(/no.+violations/i, io.string)
+  end
+
+  def test_json_format_produces_parseable_output
+    io = StringIO.new
+    violations = [make_violation("String", :blank?, "activesupport")]
+
+    MonkeyControl::Reporter.new(io: io, format: :json).report(violations)
+    parsed = JSON.parse(io.string)
+
+    assert_equal 1, parsed["violations"].length
+    assert_equal "String", parsed["violations"][0]["class"]
+    assert_equal "blank?", parsed["violations"][0]["name"]
+    assert_equal "activesupport", parsed["violations"][0]["source_gem"]
+    assert_equal "violation", parsed["violations"][0]["severity"]
+  end
+
+  def test_json_format_includes_summary
+    io = StringIO.new
+    MonkeyControl::Reporter.new(io: io, format: :json).report([])
+    parsed = JSON.parse(io.string)
+    assert_equal 0, parsed["count"]
+  end
+end
+
