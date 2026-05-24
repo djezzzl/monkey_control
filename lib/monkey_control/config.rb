@@ -1,0 +1,51 @@
+# frozen_string_literal: true
+
+require "yaml"
+
+module MonkeyControl
+  class Config
+    VALID_PRESETS = %w[core rails current none].freeze
+    VALID_BOOTSTRAPS = %w[rails bundler].freeze
+
+    attr_reader :preset, :bootstrap, :require_paths, :exclude_gems, :strict, :strict_todo
+
+    def self.load(path)
+      unless File.exist?(path)
+        raise ConfigError, "No #{File.basename(path)} found at #{path} — run `monkey_control init` to create one."
+      end
+
+      data = begin
+        YAML.safe_load_file(path) || {}
+      rescue Psych::SyntaxError => e
+        raise ConfigError, "Malformed #{File.basename(path)}: #{e.message}"
+      end
+
+      new(data)
+    end
+
+    def initialize(data)
+      @preset = data["preset"] || "core"
+      @bootstrap = data["bootstrap"] || "bundler"
+      @require_paths = Array(data["require_paths"])
+      watch = data["watch"] || {}
+      @exclude_gems = Array(watch["exclude_gems"])
+      @strict = data.fetch("strict", true)
+      @strict_todo = data.fetch("strict_todo", false)
+
+      validate!
+      freeze
+    end
+
+    private
+
+    def validate!
+      unless VALID_PRESETS.include?(@preset)
+        raise ConfigError, "Invalid preset #{@preset.inspect}. Must be one of: #{VALID_PRESETS.join(", ")}"
+      end
+      unless VALID_BOOTSTRAPS.include?(@bootstrap)
+        raise ConfigError, "Invalid bootstrap #{@bootstrap.inspect}. Must be one of: #{VALID_BOOTSTRAPS.join(", ")}"
+      end
+    end
+  end
+end
+

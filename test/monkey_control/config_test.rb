@@ -1,0 +1,76 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "monkey_control/config"
+require "tmpdir"
+require "fileutils"
+
+class MonkeyControl::ConfigTest < Minitest::Test
+  def setup
+    @tmpdir = Dir.mktmpdir
+    @path = File.join(@tmpdir, ".monkey_control.yml")
+  end
+
+  def teardown
+    FileUtils.remove_entry(@tmpdir)
+  end
+
+  def test_loads_defaults_when_file_minimal
+    File.write(@path, "preset: rails\nbootstrap: rails\n")
+    config = MonkeyControl::Config.load(@path)
+
+    assert_equal "rails", config.preset
+    assert_equal "rails", config.bootstrap
+    assert_equal [], config.require_paths
+    assert_equal [], config.exclude_gems
+    assert_equal true, config.strict
+    assert_equal false, config.strict_todo
+  end
+
+  def test_loads_full_config
+    File.write(@path, <<~YAML)
+      preset: core
+      bootstrap: bundler
+      require_paths:
+        - ./lib/my_app
+      watch:
+        exclude_gems:
+          - some_gem
+      strict: false
+      strict_todo: true
+    YAML
+
+    config = MonkeyControl::Config.load(@path)
+    assert_equal "core", config.preset
+    assert_equal "bundler", config.bootstrap
+    assert_equal ["./lib/my_app"], config.require_paths
+    assert_equal ["some_gem"], config.exclude_gems
+    assert_equal false, config.strict
+    assert_equal true, config.strict_todo
+  end
+
+  def test_raises_on_missing_file
+    err = assert_raises(MonkeyControl::ConfigError) do
+      MonkeyControl::Config.load(File.join(@tmpdir, "nonexistent.yml"))
+    end
+    assert_match(/run `monkey_control init`/i, err.message)
+  end
+
+  def test_raises_on_malformed_yaml
+    File.write(@path, "preset: [unclosed")
+    assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Config.load(@path) }
+  end
+
+  def test_validates_preset
+    File.write(@path, "preset: nonsense\nbootstrap: rails\n")
+    err = assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Config.load(@path) }
+    assert_match(/preset/i, err.message)
+  end
+
+  def test_validates_bootstrap
+    File.write(@path, "preset: core\nbootstrap: invalid\n")
+    err = assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Config.load(@path) }
+    assert_match(/bootstrap/i, err.message)
+  end
+end
+

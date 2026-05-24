@@ -10,6 +10,7 @@ require_relative "monkey_control/owning_gem"
 require_relative "monkey_control/allowlist"
 require_relative "monkey_control/todolist"
 require_relative "monkey_control/policy"
+require_relative "monkey_control/config"
 
 module MonkeyControl
 end
