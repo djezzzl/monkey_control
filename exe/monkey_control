@@ -1,0 +1,8 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "monkey_control"
+require "monkey_control/cli"
+
+exit MonkeyControl::CLI.start_with_exit_code(ARGV)
+
