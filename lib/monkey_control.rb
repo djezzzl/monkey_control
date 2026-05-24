@@ -2,6 +2,7 @@
 
 require_relative "monkey_control/version"
 require_relative "monkey_control/error"
+require_relative "monkey_control/snapshot"
 
 module MonkeyControl
 end
