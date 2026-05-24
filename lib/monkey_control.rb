@@ -8,6 +8,7 @@ require_relative "monkey_control/scanner"
 require_relative "monkey_control/gem_attribution"
 require_relative "monkey_control/owning_gem"
 require_relative "monkey_control/allowlist"
+require_relative "monkey_control/todolist"
 
 module MonkeyControl
 end
