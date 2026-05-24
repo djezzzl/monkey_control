@@ -5,6 +5,7 @@ require_relative "monkey_control/error"
 require_relative "monkey_control/snapshot"
 require_relative "monkey_control/violation"
 require_relative "monkey_control/scanner"
+require_relative "monkey_control/gem_attribution"
 
 module MonkeyControl
 end
