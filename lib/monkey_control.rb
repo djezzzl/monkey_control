@@ -11,6 +11,7 @@ require_relative "monkey_control/allowlist"
 require_relative "monkey_control/todolist"
 require_relative "monkey_control/policy"
 require_relative "monkey_control/config"
+require_relative "monkey_control/bootstrap"
 
 module MonkeyControl
 end
