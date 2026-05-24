@@ -13,6 +13,7 @@ require_relative "monkey_control/policy"
 require_relative "monkey_control/config"
 require_relative "monkey_control/bootstrap"
 require_relative "monkey_control/reporter"
+require_relative "monkey_control/presets"
 
 module MonkeyControl
 end
