@@ -104,7 +104,7 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
     assert_includes stderr, "Gemfile direct stdout"
   end
 
-  def test_bundler_version_switch_preserves_report_stdout
+  def test_bundler_version_switch_preserves_report_stdout_and_current_ruby
     bundler = Gem.loaded_specs.fetch("bundler")
     version = "#{bundler.version.segments.take(2).join(".")}.999"
     install_gem_copy(bundler, version) do |build|
@@ -121,17 +121,29 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
       gem "bundler", #{bundler.version.to_s.dump}
       require "bundler"
     RUBY
+    bin = File.join(@app, "bin")
+    FileUtils.mkdir_p(bin)
+    File.write(File.join(bin, "ruby"), "#!/bin/sh\nexit 99\n")
+    File.chmod(0o755, File.join(bin, "ruby"))
 
-    # New RubyGems can select BUNDLE_VERSION before Bundler itself can restart.
-    stdout, stderr, status = ruby("-r", preload,
-      "-r", File.join(ROOT, "lib/monkey_control/bundle_setup"), EXE, "check", "--format", "json",
-      env: {"BUNDLE_VERSION" => version, "BUNDLER_VERSION" => nil})
+    [version, nil].each do |configured_version|
+      unless configured_version
+        lockfile = "#{@gemfile}.lock"
+        File.write(lockfile, File.read(lockfile).sub(/BUNDLED WITH\n\s+\S+/, "BUNDLED WITH\n   #{version}"))
+      end
+      # New RubyGems can select the desired version before Bundler can restart.
+      stdout, stderr, status = ruby("-r", preload,
+        "-r", File.join(ROOT, "lib/monkey_control/bundle_setup"), EXE, "check", "--format", "json",
+        env: {"BUNDLE_VERSION" => configured_version, "BUNDLER_VERSION" => nil,
+              "BUNDLER_ORIG_PATH" => nil,
+              "PATH" => "#{bin}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH")}"})
 
-    assert_includes [0, 1], status.exitstatus, stderr
-    assert_match(/\A\{/, stdout.lines.first.to_s, stderr)
-    assert JSON.parse(stdout).key?("violations"), stderr
-    assert_includes stderr, "bundler #{version}"
-    assert_includes stderr, "Gemfile direct stdout"
+      assert_includes [0, 1], status.exitstatus, stderr
+      assert_match(/\A\{/, stdout.lines.first.to_s, stderr)
+      assert JSON.parse(stdout).key?("violations"), stderr
+      assert_includes stderr, "bundler #{version}"
+      assert_includes stderr, "Gemfile direct stdout"
+    end
   end
 
   def test_bundle_setup_precedes_inherited_preloads_and_preserves_ruby_options
