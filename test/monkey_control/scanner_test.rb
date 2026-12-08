@@ -54,6 +54,18 @@ module MonkeyControlScannerFixtures
   class NestedHost
     include Outer
   end
+
+  class OverridesReflection
+    def self.name(_locale)
+      "overridden"
+    end
+
+    def self.method(_name)
+      :overridden
+    end
+
+    def self.real; end
+  end
 end
 
 class MonkeyControl::ScannerTest < Minitest::Test
@@ -131,5 +143,10 @@ class MonkeyControl::ScannerTest < Minitest::Test
     assert_nil string_entry.instance_methods[:length],
       "C-defined methods should have nil source_location"
   end
-end
 
+  def test_classes_overriding_reflection_methods_are_scanned
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::OverridesReflection")
+    assert_equal %i[method name real], entry.singleton_methods.keys.sort
+    refute_nil entry.singleton_methods[:real]
+  end
+end
