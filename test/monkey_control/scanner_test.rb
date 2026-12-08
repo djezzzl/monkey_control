@@ -5,8 +5,11 @@ require "monkey_control/scanner"
 
 module MonkeyControlScannerFixtures
   class Plain
-    def regular_method; end
-    def self.class_method; end
+    def regular_method
+    end
+
+    def self.class_method
+    end
   end
 
   module Prependable
@@ -16,7 +19,8 @@ module MonkeyControlScannerFixtures
   end
 
   class WithPrepend
-    def regular_method; end
+    def regular_method
+    end
   end
   WithPrepend.prepend(Prependable)
 
@@ -55,6 +59,28 @@ module MonkeyControlScannerFixtures
     include Outer
   end
 
+  class AnonymousMixinHost
+    OWN_LINE = __LINE__ + 1
+    def own
+    end
+    include(Module.new {
+      def included_anonymously
+      end
+    })
+    prepend(Module.new {
+      def own
+      end
+
+      def prepended_anonymously
+      end
+    })
+    extend(Module.new {
+      def extended_anonymously
+      end
+    })
+    include(Module.new { include Mixin })
+  end
+
   class OverridesReflection
     def self.name(_locale)
       "overridden"
@@ -64,7 +90,8 @@ module MonkeyControlScannerFixtures
       :overridden
     end
 
-    def self.real; end
+    def self.real
+    end
   end
 end
 
@@ -148,5 +175,23 @@ class MonkeyControl::ScannerTest < Minitest::Test
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::OverridesReflection")
     assert_equal %i[method name real], entry.singleton_methods.keys.sort
     refute_nil entry.singleton_methods[:real]
+  end
+
+  def test_own_methods_are_read_from_the_class_itself_not_through_prepends
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::AnonymousMixinHost")
+    assert_equal [:own], entry.instance_methods.keys
+    assert_equal [__FILE__, MonkeyControlScannerFixtures::AnonymousMixinHost::OWN_LINE], entry.instance_methods[:own]
+  end
+
+  def test_methods_of_anonymous_mixins_are_recorded_apart
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::AnonymousMixinHost")
+    assert_equal %i[included_anonymously own prepended_anonymously],
+      entry.anonymous_mixin_methods.fetch(:instance_method).keys.sort
+    assert_equal [:extended_anonymously], entry.anonymous_mixin_methods.fetch(:singleton_method).keys
+  end
+
+  def test_named_modules_mixed_in_through_an_anonymous_one_belong_to_the_host
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::AnonymousMixinHost")
+    assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
   end
 end

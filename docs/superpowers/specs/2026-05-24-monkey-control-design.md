@@ -171,6 +171,7 @@ A method or mixin is a patch iff its source differs from the class owner. Conseq
 - The application adding `Array#sum_squares` **is** a patch (source `application`), allowlisted in `allowed/application.yml` like any gem.
 - Native methods on a non-core class are attributed to the owner (native code can't say which library compiled it); on a core class they are reported as `native-extension`.
 - Only modules mixed into the class itself (included, prepended or extended) are checked; those arriving via a superclass are checked on that superclass. Mixing in Ruby's own modules (`Comparable`) is not a patch, and an application-owned class may mix in anything.
+- Anonymous modules (`String.include(Module.new { ... })`) can't be allowlisted by name, so their methods are judged one by one, attributed by `source_location` and reported as instance/singleton methods of the class they were mixed into. Application-owned classes are exempt here too (Rails mixes anonymous modules into models).
 
 ### Baselines
 

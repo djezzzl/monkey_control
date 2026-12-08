@@ -32,7 +32,8 @@ module MonkeyControl
 
       method_patches(entry, :instance_method, entry.instance_methods, owner) +
         method_patches(entry, :singleton_method, entry.singleton_methods, owner) +
-        mixin_patches(entry, owner)
+        mixin_patches(entry, owner) +
+        anonymous_mixin_patches(entry, owner)
     end
 
     def method_patches(entry, type, methods, owner)
@@ -57,6 +58,16 @@ module MonkeyControl
         next if source.core? || owner.same_party?(source)
 
         Patch.new(class_name: entry.name, type: :ancestor, name: module_name, source: source, location: nil)
+      end
+    end
+
+    # A nameless module can't be allowlisted by name, so its methods are judged
+    # one by one, under the same exemption as named mixins.
+    def anonymous_mixin_patches(entry, owner)
+      return [] if owner.application?
+
+      entry.anonymous_mixin_methods.flat_map do |type, methods|
+        method_patches(entry, type, methods, owner)
       end
     end
 

@@ -35,10 +35,11 @@ class MonkeyControl::PolicyTest < Minitest::Test
     }
   end
 
-  def entry(name, instance_methods: {}, singleton_methods: {}, ancestors: [])
+  def entry(name, instance_methods: {}, singleton_methods: {}, ancestors: [], anonymous_mixin_methods: {})
     MonkeyControl::Snapshot::ClassEntry.new(
       name: name, ancestors: ancestors,
-      instance_methods: instance_methods, singleton_methods: singleton_methods
+      instance_methods: instance_methods, singleton_methods: singleton_methods,
+      anonymous_mixin_methods: anonymous_mixin_methods
     )
   end
 
@@ -168,5 +169,29 @@ class MonkeyControl::PolicyTest < Minitest::Test
     string = entry("String", instance_methods: {length: nil, upcase: nil, squish: ["#{AS}/string.rb", 1]})
     refute_empty violations(string)
     assert_empty violations(string, excluded_sources: ["activesupport"])
+  end
+
+  def test_gem_including_an_anonymous_module_into_a_core_class_is_a_patch
+    string = entry("String", instance_methods: {length: nil, upcase: nil},
+      anonymous_mixin_methods: {instance_method: {foo: ["#{AS}/string.rb", 3]}})
+    assert_equal [["String", :instance_method, :foo, "activesupport"]], labels(violations(string))
+  end
+
+  def test_gem_extending_a_core_class_with_an_anonymous_module_is_a_patch
+    string = entry("String", instance_methods: {length: nil, upcase: nil},
+      anonymous_mixin_methods: {singleton_method: {foo: ["#{AS}/string.rb", 3]}})
+    assert_equal [["String", :singleton_method, :foo, "activesupport"]], labels(violations(string))
+  end
+
+  def test_gem_prepending_an_anonymous_override_to_a_core_class_is_a_patch
+    string = entry("String", instance_methods: {length: nil, upcase: nil},
+      anonymous_mixin_methods: {instance_method: {upcase: ["#{AS}/string.rb", 3]}})
+    assert_equal [["String", :instance_method, :upcase, "activesupport"]], labels(violations(string))
+  end
+
+  def test_anonymous_mixins_of_application_classes_are_not_patches
+    model = entry("FooClass", instance_methods: {bar: ["/app/app/models/foo_class.rb", 2]},
+      anonymous_mixin_methods: {instance_method: {name: ["#{AR}/attribute_methods.rb", 9]}})
+    assert_empty violations(model)
   end
 end
