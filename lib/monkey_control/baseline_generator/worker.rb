@@ -1,0 +1,57 @@
+# frozen_string_literal: true
+
+require "bundler/setup"
+require_relative "../../monkey_control"
+require_relative "../cli"
+
+module MonkeyControl
+  class BaselineGenerator
+    class Worker
+      def run(output, bootstrap)
+        # Core deliberately does NOT Bundler.require: a target bundle may contain
+        # application gems, but those must never become core approvals.
+        config = Config.new("bootstrap" => bootstrap)
+        Bootstrap.create_for(config, app_root: Dir.pwd).load! if bootstrap == "rails"
+        attribution = SourceAttribution.from_bundler(app_root: Dir.pwd)
+        snapshot = Scanner.new.call
+        provenance = Provenance.new(snapshot: snapshot, pristine: PristineRuby.capture, attribution: attribution)
+        violations = Policy.new(snapshot: snapshot, provenance: provenance,
+          allowlist: Allowlist.new, todolist: Todolist.new).violations
+        entries = violations.map do |patch|
+          if %w[application unknown].include?(patch.source_gem)
+            raise Error, "Uncurated #{patch.source_gem} patch: #{patch.class_name} #{patch.name}"
+          end
+          {
+            "class" => patch.class_name, "type" => patch.type.to_s, "name" => patch.name.to_s,
+            "source_gem" => patch.source_gem, "source_location" => portable_location(patch.source_location)
+          }
+        end.sort_by { |entry| entry.values_at("class", "type", "name", "source_gem") }
+        File.write(output, {
+          "version" => 1, "ruby" => RUBY_VERSION,
+          "rails" => defined?(::Rails::VERSION::STRING) ? ::Rails::VERSION::STRING : nil,
+          "gems" => Gem.loaded_specs.sort.to_h.transform_values { |spec| spec.version.to_s },
+          "entries" => entries
+        }.to_yaml)
+      end
+
+      private
+
+      def portable_location(location)
+        return nil unless location
+
+        path, line = location
+        roots = Gem.loaded_specs.values.map { |spec| [spec.full_gem_path, "gems/#{spec.name}-#{spec.version}"] }
+        roots.concat(SourceAttribution.stdlib_dirs.map { |dir| [dir, "ruby-stdlib"] })
+        root, replacement = roots.sort_by { |dir, _| -dir.length }.find do |dir, _|
+          path.start_with?(dir + File::SEPARATOR)
+        end
+        return [replacement + path.delete_prefix(root), line] if root
+        return [path, line] unless File.absolute_path?(path)
+
+        raise Error, "Cannot normalize baseline source location #{path}"
+      end
+    end
+  end
+end
+
+MonkeyControl::BaselineGenerator::Worker.new.run(*ARGV)

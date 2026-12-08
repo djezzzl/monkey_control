@@ -334,6 +334,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
   end
 
   def test_missing_preset_leaves_no_initialization
+    seed_baseline([]) # Only a fixture Rails baseline, regardless of shipped core files.
     before = project_state
     _stdout, stderr, status = run_cli("init", "--preset", "core")
     assert_equal 2, status.exitstatus

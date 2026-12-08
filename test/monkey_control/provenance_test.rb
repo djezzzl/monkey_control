@@ -37,6 +37,15 @@ class MonkeyControl::ProvenanceTest < Minitest::Test
     assert_equal Source.gem("json"), p.owner_of("JSON::Ext::Generator")
   end
 
+  def test_framework_generated_modules_inside_an_application_class_belong_to_the_application
+    p = provenance([entry("ApplicationController"), entry("ApplicationController::HelperMethods")],
+      constant_files: {
+        "ApplicationController" => "/app/app/controllers/application_controller.rb",
+        "ApplicationController::HelperMethods" => "/gems/nokogiri-1.16/generated.rb"
+      })
+    assert_equal Source::APPLICATION, p.owner_of("ApplicationController::HelperMethods")
+  end
+
   def test_top_level_constant_created_in_c_falls_back_to_dominant_method_source
     p = provenance([entry("Pathname", instance_methods: {
       join: ["/ruby/lib/pathname.rb", 1], find: ["/ruby/lib/pathname.rb", 9], sub: nil

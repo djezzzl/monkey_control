@@ -1,0 +1,102 @@
+name: Generate baselines
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_baselines:
+        description: Commit the generated baselines to the selected branch
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {ruby: '3.2', rails: 'none'}
+          - {ruby: '3.2', rails: '8.0'}
+          - {ruby: '3.2', rails: '8.1'}
+          - {ruby: '3.3', rails: 'none'}
+          - {ruby: '3.3', rails: '8.1'}
+          - {ruby: '3.4', rails: 'none'}
+          - {ruby: '3.4', rails: '8.1'}
+          - {ruby: '4.0', rails: 'none'}
+          - {ruby: '4.0', rails: '8.1'}
+    name: Ruby ${{ matrix.ruby }} / Rails ${{ matrix.rails }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - name: Build and install this checkout
+        run: |
+          gem build monkey_control.gemspec --output monkey_control.gem
+          gem install --no-document ./monkey_control.gem
+      - name: Generate in a fresh target bundle
+        env:
+          TARGET_RUBY: ${{ matrix.ruby }}
+          TARGET_RAILS: ${{ matrix.rails }}
+        run: |
+          set -euo pipefail
+          tool_root=$(ruby -e 'puts Gem::Specification.find_by_name("monkey_control").full_gem_path')
+          # Bundler path sources need a gemspec alongside the installed files.
+          ruby -e 's = Gem::Specification.find_by_name("monkey_control"); File.write("#{s.full_gem_path}/monkey_control.gemspec", s.to_ruby)'
+          target="$RUNNER_TEMP/monkey-control-target"
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          if [ "$TARGET_RAILS" = none ]; then
+            mkdir -p "$target"
+            printf 'source "https://rubygems.org"\ngem "rake", require: false\n' > "$target/Gemfile"
+            filename="ruby-$TARGET_RUBY.yml"
+          else
+            mkdir -p "$RUNNER_TEMP/rails-generator"
+            cd "$RUNNER_TEMP/rails-generator"
+            printf 'source "https://rubygems.org"\ngem "rails", "~> %s.0"\n' "$TARGET_RAILS" > Gemfile
+            bundle install --quiet
+            bundle exec rails new "$target" --minimal --skip-bundle --skip-git --quiet
+            filename="ruby-$TARGET_RUBY-rails-$TARGET_RAILS.yml"
+          fi
+          cd "$target"
+          # A path to the installed gem verifies packaging and never resolves a
+          # (nonexistent) published monkey_control release.
+          printf '\ngem "monkey_control", path: "%s"\n' "$tool_root" >> Gemfile
+          bundle install --quiet
+          bundle exec rake -f "$tool_root/lib/tasks/monkey_control.rake" \
+            monkey_control:generate_baseline OUTPUT="$GITHUB_WORKSPACE/artifacts/$filename"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: baseline-ruby-${{ matrix.ruby }}-rails-${{ matrix.rails }}
+          path: artifacts/*.yml
+          if-no-files-found: error
+
+  commit:
+    if: inputs.commit_baselines
+    needs: generate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: baseline-*
+          merge-multiple: true
+          path: lib/monkey_control/baselines
+      - name: Commit refreshed baselines
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/monkey_control/baselines
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh generated baselines"
+            git push
+          fi
