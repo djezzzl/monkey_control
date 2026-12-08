@@ -36,14 +36,19 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
   end
 
   def install_conflicting_thor
-    build = File.join(@app, "build")
+    install_gem_copy(@thor, "1.99.0")
+  end
+
+  def install_gem_copy(original, version)
+    build = File.join(@app, "build", original.name)
     FileUtils.mkdir_p(build)
-    FileUtils.cp_r(File.join(@thor.full_gem_path, "lib"), build)
-    spec = @thor.dup
-    spec.version = "1.99.0"
+    FileUtils.cp_r(File.join(original.full_gem_path, "lib"), build)
+    yield build if block_given?
+    spec = original.dup
+    spec.version = version
     spec.executables = []
     spec.files = Dir.chdir(build) { Dir["lib/**/*"].select { |path| File.file?(path) } }
-    package = File.join(build, "thor.gem")
+    package = File.join(build, "#{spec.name}.gem")
     Gem::DefaultUserInteraction.use_ui(Gem::SilentUI.new) do
       Dir.chdir(build) { Gem::Package.build(spec, true, false, package) }
       Gem::Installer.at(package, install_dir: File.join(@app, "gems"), ignore_dependencies: true).install
@@ -96,6 +101,36 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
     assert_match(/\A\{/, stdout.lines.first)
     assert JSON.parse(stdout).key?("violations"), stderr
     assert_includes stderr, "Gemfile global stdout"
+    assert_includes stderr, "Gemfile direct stdout"
+  end
+
+  def test_bundler_version_switch_preserves_report_stdout
+    bundler = Gem.loaded_specs.fetch("bundler")
+    version = "#{bundler.version.segments.take(2).join(".")}.999"
+    install_gem_copy(bundler, version) do |build|
+      version_file = File.join(build, "lib/bundler/version.rb")
+      File.write(version_file, File.read(version_file).sub(/VERSION = "[^"]+"/, "VERSION = #{version.dump}"))
+    end
+    File.write(@gemfile, <<~RUBY, mode: "a")
+      puts "bundler \#{Bundler::VERSION}"
+      STDOUT.puts "Gemfile direct stdout"
+    RUBY
+    File.write(File.join(@app, ".monkey_control.yml"), "preset: core\nbootstrap: bundler\n")
+    preload = File.join(@app, "original_bundler.rb")
+    File.write(preload, <<~RUBY)
+      gem "bundler", #{bundler.version.to_s.dump}
+      require "bundler"
+    RUBY
+
+    # New RubyGems can select BUNDLE_VERSION before Bundler itself can restart.
+    stdout, stderr, status = ruby("-r", preload,
+      "-r", File.join(ROOT, "lib/monkey_control/bundle_setup"), EXE, "check", "--format", "json",
+      env: {"BUNDLE_VERSION" => version, "BUNDLER_VERSION" => nil})
+
+    assert_includes [0, 1], status.exitstatus, stderr
+    assert_match(/\A\{/, stdout.lines.first.to_s, stderr)
+    assert JSON.parse(stdout).key?("violations"), stderr
+    assert_includes stderr, "bundler #{version}"
     assert_includes stderr, "Gemfile direct stdout"
   end
 
