@@ -33,6 +33,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
   def reported(*args)
     stdout, stderr, status = run_cli("check", "--format", "json", *args)
     assert_includes [0, 1], status.exitstatus, "check crashed: #{stderr}"
+    refute_empty stdout, "check printed no report: #{stderr}"
     JSON.parse(stdout).fetch("violations")
   end
 
@@ -54,8 +55,8 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
   end
 
   def test_unknown_command_is_a_user_error
-    _stdout, _stderr, status = run_cli("bogus")
-    assert_equal 2, status.exitstatus
+    _stdout, stderr, status = run_cli("bogus")
+    assert_equal 2, status.exitstatus, stderr
   end
 
   def test_excluded_sources_are_not_reported
