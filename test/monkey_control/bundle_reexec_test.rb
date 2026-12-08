@@ -56,6 +56,20 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
     @env["GEM_PATH"] = ([File.join(@app, "gems")] + Gem.path).join(File::PATH_SEPARATOR)
   end
 
+  def add_installed_dependencies(gem_home)
+    Gem.loaded_specs.each_value do |spec|
+      next if %w[bundler monkey_control].include?(spec.name)
+
+      FileUtils.ln_s(spec.loaded_from, File.join(gem_home, "specifications", "#{spec.full_name}.gemspec"))
+      FileUtils.ln_s(spec.full_gem_path, File.join(gem_home, "gems", spec.full_name))
+      next unless File.directory?(spec.extension_dir)
+
+      extension = File.join(gem_home, "extensions", Gem::Platform.local.to_s, Gem.extension_api_version, spec.full_name)
+      FileUtils.mkdir_p(File.dirname(extension))
+      FileUtils.ln_s(spec.extension_dir, extension)
+    end
+  end
+
   def test_reexec_discards_a_real_ambient_activation_before_loading_the_cli
     install_conflicting_thor
     File.write(File.join(@app, ".monkey_control.yml"), "preset: core\nbootstrap: bundler\n")
@@ -125,8 +139,13 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
     FileUtils.mkdir_p(bin)
     File.write(File.join(bin, "ruby"), "#!/bin/sh\nexit 99\n")
     File.chmod(0o755, File.join(bin, "ruby"))
+    bundle_path = File.join(@app, "bundle")
+    scoped_gems = File.join(bundle_path, Bundler.ruby_scope)
+    FileUtils.mkdir_p(File.dirname(scoped_gems))
+    FileUtils.ln_s(File.join(@app, "gems"), scoped_gems)
+    add_installed_dependencies(File.join(@app, "gems"))
 
-    [version, nil].each do |configured_version|
+    [[version, nil], [nil, nil], [nil, bundle_path]].each do |configured_version, configured_path|
       unless configured_version
         lockfile = "#{@gemfile}.lock"
         File.write(lockfile, File.read(lockfile).sub(/BUNDLED WITH\n\s+\S+/, "BUNDLED WITH\n   #{version}"))
@@ -136,6 +155,8 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
         "-r", File.join(ROOT, "lib/monkey_control/bundle_setup"), EXE, "check", "--format", "json",
         env: {"BUNDLE_VERSION" => configured_version, "BUNDLER_VERSION" => nil,
               "BUNDLER_ORIG_PATH" => nil,
+              "BUNDLE_PATH" => configured_path,
+              "GEM_PATH" => configured_path ? Gem.path.join(File::PATH_SEPARATOR) : @env["GEM_PATH"],
               "PATH" => "#{bin}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH")}"})
 
       assert_includes [0, 1], status.exitstatus, stderr
