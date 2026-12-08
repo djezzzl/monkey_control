@@ -30,6 +30,16 @@ class MonkeyControl::SourceAttributionTest < Minitest::Test
     assert_equal Source.gem("devise"), @attr.source_for("/app/vendor/bundle/gems/devise-4.9.0/lib/devise.rb")
   end
 
+  def test_app_nested_in_a_gem_checkout_is_not_owned_by_the_enclosing_gem
+    root = MonkeyControl::SourceAttribution::OWN_ROOT
+    attribution = MonkeyControl::SourceAttribution.new(
+      specs: [FakeSpec.new("monkey_control", root)],
+      app_root: "#{root}/test/app"
+    )
+    assert_equal Source::APPLICATION, attribution.source_for("#{root}/test/app/config/application.rb")
+    assert_equal Source.gem("monkey_control"), attribution.source_for("#{root}/lib/monkey_control.rb")
+  end
+
   def test_vendored_gem_extension_dir_belongs_to_gem
     path = "/app/vendor/bundle/extensions/x86_64-linux/4.0.0/devise-4.9.0/devise/ext.rb"
     assert_equal Source.gem("devise"), @attr.source_for(path)

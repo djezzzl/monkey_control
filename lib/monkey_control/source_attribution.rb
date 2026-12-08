@@ -63,6 +63,10 @@ module MonkeyControl
 
     def root_source(path)
       @roots.each do |root, source|
+        # A fixture/example app can live inside a gem checkout. Only a gem
+        # nested inside that app, not its enclosing checkout, takes precedence.
+        next if root != @app_root && inside?(@app_root, root) && inside?(path, @app_root)
+
         return source if inside?(path, root)
       end
       nil

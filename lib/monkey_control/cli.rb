@@ -36,9 +36,11 @@ module MonkeyControl
     end
 
     desc "init", "Initialize MonkeyControl in this project"
-    option :preset, type: :string, enum: %w[core rails current], desc: "Baseline preset to seed from"
+    option :preset, type: :string, enum: %w[core rails current],
+      desc: "Seed from core, rails (Rails default), or current (non-Rails default)"
     option :bootstrap, type: :string, enum: %w[rails bundler], desc: "Override bootstrap auto-detection"
-    option :force, type: :boolean, default: false, desc: "Overwrite existing config"
+    option :force, type: :boolean, default: false,
+      desc: "Merge explicit approvals, preserve todo/config settings; reject unknown files in allowed/"
     def init
       require_relative "cli/init"
       Thread.current[:monkey_control_exit_code] =
@@ -55,9 +57,10 @@ module MonkeyControl
     end
 
     desc "review", "Walk through violations interactively"
-    option :gem, type: :string, desc: "Only review violations from this gem"
+    option :gem, type: :string, desc: "Only review this source key (gem name, application, etc.)"
     option :class, type: :string, desc: "Only review violations on this class"
-    option :batch, type: :string, enum: %w[allow todo], desc: "Bulk action (requires --gem or --class)"
+    option :batch, type: :string, enum: %w[allow todo], desc: "Bulk action (requires --gem, --class, or explicit --all)"
+    option :all, type: :boolean, default: false, desc: "Explicitly permit an unfiltered --batch allow|todo"
     def review
       require_relative "cli/review"
       Thread.current[:monkey_control_exit_code] =
