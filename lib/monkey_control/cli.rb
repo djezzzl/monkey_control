@@ -15,7 +15,9 @@ module MonkeyControl
 
     def self.start_with_exit_code(argv)
       Thread.current[:monkey_control_exit_code] = EXIT_SUCCESS
-      start(argv)
+      # debug: Thor raises its own errors (bad options, unknown commands) instead
+      # of exiting 1, so they map to EXIT_USER_ERROR below.
+      start(argv, debug: true)
       Thread.current[:monkey_control_exit_code]
     rescue MonkeyControl::ConfigError, MonkeyControl::BaselineNotFoundError => e
       warn "Error: #{e.message}"
