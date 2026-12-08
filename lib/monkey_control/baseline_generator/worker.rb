@@ -49,7 +49,10 @@ module MonkeyControl
           return [path.sub(caller[1], normalized), line]
         end
 
-        roots = Gem.loaded_specs.values.map { |spec| [spec.full_gem_path, "gems/#{spec.name}-#{spec.version}"] }
+        roots = Gem.loaded_specs.values.flat_map do |spec|
+          [[spec.full_gem_path, "gems/#{spec.name}-#{spec.version}"],
+            [spec.extension_dir, "extensions/#{spec.name}-#{spec.version}"]]
+        end
         roots.concat(SourceAttribution.stdlib_dirs.map { |dir| [dir, "ruby-stdlib"] })
         root, replacement = roots.sort_by { |dir, _| -dir.length }.find do |dir, _|
           path.start_with?(dir + File::SEPARATOR)

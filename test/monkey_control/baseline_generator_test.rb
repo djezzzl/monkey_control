@@ -107,6 +107,8 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
 
       File.write(File.join(dir, "patcher/lib/patcher.rb"), <<~RUBY)
         Array.class_eval("def eval_patch; end", "(eval at \#{__FILE__}:1)", 1)
+        path = File.join(Gem.loaded_specs.fetch("patcher").extension_dir, "patch.rb")
+        Array.class_eval("def extension_patch; end", path, 1)
       RUBY
       FileUtils.mkdir_p(File.join(dir, "config"))
       File.write(File.join(dir, "config/environment.rb"), "Bundler.require\n")
@@ -117,6 +119,10 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
       refute_nil patch
       assert_equal "patcher", patch["source_gem"]
       assert_equal ["(eval at gems/patcher-1.0.0/lib/patcher.rb:1)", 1], patch["source_location"]
+      extension = YAML.safe_load_file(output).fetch("entries").find { |entry| entry["name"] == "extension_patch" }
+      refute_nil extension
+      assert_equal "patcher", extension["source_gem"]
+      assert_equal ["extensions/patcher-1.0.0/patch.rb", 1], extension["source_location"]
     end
   end
 end
