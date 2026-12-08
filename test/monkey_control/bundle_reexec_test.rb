@@ -118,6 +118,29 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
     assert_equal [true, "UTF-8", []], descendant
   end
 
+  def test_rubyopt_keeps_literal_quotes_in_preload_paths
+    preload = File.join(@app, "caller's_preload.rb")
+    File.write(preload, 'File.open("preload_calls", "a") { |file| file.puts "loaded" }')
+
+    stdout, stderr, status = ruby(EXE, "help", "check", env: {"RUBYOPT" => "-r#{preload}"})
+
+    assert status.success?, stderr
+    assert_includes stdout, "--format"
+    assert_equal ["loaded", "loaded"], File.readlines(File.join(@app, "preload_calls"), chomp: true)
+  end
+
+  def test_replayed_preloads_see_the_original_program_and_arguments
+    preload = File.join(@app, "context.rb")
+    File.write(preload, 'File.open("contexts", "a") { |file| file.puts [$0, ARGV].inspect }')
+
+    stdout, stderr, status = ruby(EXE, "help", "check", env: {"RUBYOPT" => "-r#{preload}"})
+
+    assert status.success?, stderr
+    assert_includes stdout, "--format"
+    assert_equal [[EXE, ["help", "check"]].inspect] * 2,
+      File.readlines(File.join(@app, "contexts"), chomp: true)
+  end
+
   def test_terminal_bundle_setup_failure_is_a_user_error
     env = {"BUNDLE_FROZEN" => "1", "BUNDLE_PATH" => File.join(@app, "missing-gems")}
     output, status = ruby_in_terminal(EXE, "help", env: env)
