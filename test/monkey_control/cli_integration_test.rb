@@ -474,6 +474,21 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     refute_nil find(reported, "Array", "dummy_rails_app_sum_squares")
   end
 
+  def test_review_preserves_unrecognized_todo_schemas
+    write_config("bootstrap: rails\n")
+    path = File.join(@tmpdir, ".monkey_control", "todo.yml")
+    FileUtils.mkdir_p(File.dirname(path))
+    ["generated_by_old_tool: true\n", "version: 2\nentries: []\n"].each do |original|
+      File.write(path, original)
+
+      stdout, stderr, status = run_cli("review")
+
+      assert_equal 2, status.exitstatus, stdout + stderr
+      assert_includes stderr, "todo"
+      assert_equal original, File.read(path)
+    end
+  end
+
   def test_review_eof_saves_prior_decisions
     write_config("bootstrap: rails\n")
     append_boot("class Array; def z_later_patch; end; end\n")
