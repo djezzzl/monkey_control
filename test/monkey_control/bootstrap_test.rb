@@ -26,7 +26,7 @@ class MonkeyControl::BootstrapTest < Minitest::Test
     status = fork_in_dir(File.join(FIXTURES_DIR, "dummy_plain_gem")) do
       $LOAD_PATH.unshift(File.expand_path("lib", Dir.pwd))
       config = MonkeyControl::Config.new("preset" => "core", "bootstrap" => "bundler",
-                                          "require_paths" => ["dummy_plain_gem"])
+        "require_paths" => ["dummy_plain_gem"])
       MonkeyControl::Bootstrap.create_for(config, app_root: Dir.pwd).load!
 
       raise "patch not applied" unless "x".respond_to?(:dummy_plain_gem_helper)
@@ -89,4 +89,3 @@ class MonkeyControl::BootstrapTest < Minitest::Test
       MonkeyControl::Bootstrap.create_for(bundler_cfg, app_root: "/tmp")
   end
 end
-

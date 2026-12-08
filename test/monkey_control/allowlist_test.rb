@@ -122,5 +122,3 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Allowlist.load(@dir) }
   end
 end
-
-

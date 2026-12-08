@@ -68,4 +68,3 @@ class MonkeyControl::TodolistTest < Minitest::Test
     assert_equal earlier, loaded["entries"][0]["added_at"]
   end
 end
-

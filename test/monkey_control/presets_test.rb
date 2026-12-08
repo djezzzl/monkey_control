@@ -48,4 +48,3 @@ class MonkeyControl::PresetsTest < Minitest::Test
     assert_nil @presets.find(preset: "current", ruby: "3.4.0", rails: "8.0.0")
   end
 end
-

@@ -1,4 +1,4 @@
 # frozen_string_literal: true
+
 source "https://rubygems.org"
 # Intentionally no real gems — we use Bundler.require with no-op.
-

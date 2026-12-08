@@ -71,4 +71,3 @@ class MonkeyControl::ReporterTest < Minitest::Test
     assert_equal 0, parsed["count"]
   end
 end
-

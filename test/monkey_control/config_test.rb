@@ -81,4 +81,3 @@ class MonkeyControl::ConfigTest < Minitest::Test
     assert_match(/bootstrap/i, err.message)
   end
 end
-

@@ -53,4 +53,3 @@ class MonkeyControl::ViolationTest < Minitest::Test
     assert_equal "Devise::Models", v.name
   end
 end
-

@@ -65,4 +65,3 @@ module MonkeyControl
     end
   end
 end
-

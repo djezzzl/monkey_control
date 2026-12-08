@@ -5,4 +5,3 @@ require "monkey_control"
 require "monkey_control/cli"
 
 exit MonkeyControl::CLI.start_with_exit_code(ARGV)
-

@@ -44,4 +44,3 @@ class MonkeyControl::SnapshotTest < Minitest::Test
     assert_equal a, b
   end
 end
-

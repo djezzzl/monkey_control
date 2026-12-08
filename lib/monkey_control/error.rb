@@ -6,4 +6,3 @@ module MonkeyControl
   class ConfigError < Error; end
   class BaselineNotFoundError < Error; end
 end
-

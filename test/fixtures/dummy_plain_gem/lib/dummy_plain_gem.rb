@@ -10,4 +10,3 @@ class String
     upcase
   end
 end
-

@@ -19,4 +19,3 @@ class MonkeyControl::ErrorTest < Minitest::Test
     assert_operator MonkeyControl::BaselineNotFoundError, :<, MonkeyControl::Error
   end
 end
-
