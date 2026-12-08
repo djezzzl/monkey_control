@@ -36,8 +36,8 @@ module MonkeyControl
     end
 
     # Mixed in by plain Ruby itself (e.g. Kernel into Object)?
-    def natural_mixin?(class_name, module_name)
-      @pristine.mixin?(class_name, module_name)
+    def natural_mixin?(class_name, type, module_name)
+      @pristine.mixin?(class_name, type, module_name)
     end
 
     private

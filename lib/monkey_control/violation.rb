@@ -2,7 +2,9 @@
 
 module MonkeyControl
   class Violation
-    VALID_TYPES = %i[instance_method singleton_method ancestor].freeze
+    # ancestor: included/prepended; singleton_ancestor: extended.
+    MIXIN_TYPES = %i[ancestor singleton_ancestor].freeze
+    VALID_TYPES = (%i[instance_method singleton_method] + MIXIN_TYPES).freeze
     VALID_SEVERITIES = %i[violation warning].freeze
 
     attr_reader :class_name, :type, :name, :source_gem, :source_location, :severity

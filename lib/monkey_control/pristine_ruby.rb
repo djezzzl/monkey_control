@@ -52,9 +52,12 @@ module MonkeyControl
       entry.anonymous_mixin_methods.fetch(type, []).include?([name, location])
     end
 
-    def mixin?(class_name, module_name)
+    def mixin?(class_name, type, module_name)
       entry = @classes[class_name]
-      !entry.nil? && entry.ancestors.include?(module_name)
+      return false if entry.nil?
+
+      mixins = (type == :singleton_ancestor) ? entry.singleton_ancestors : entry.ancestors
+      mixins.include?(module_name)
     end
 
     # Locations (nil for native code) of every method the class has in plain Ruby.

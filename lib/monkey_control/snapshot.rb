@@ -2,15 +2,18 @@
 
 module MonkeyControl
   class Snapshot
+    # ancestors / singleton_ancestors: named modules included or prepended /
+    # extended into this very module.
     # instance_methods / singleton_methods: the module's own methods.
     # anonymous_mixin_methods: [name, location] pairs of every method of nameless
     # modules included, prepended (:instance_method) or extended
     # (:singleton_method) into it, which can't be scanned on their own.
-    ClassEntry = Data.define(:name, :ancestors, :instance_methods, :singleton_methods, :anonymous_mixin_methods) do
-      def initialize(name:, ancestors:, instance_methods:, singleton_methods:, anonymous_mixin_methods: {})
+    ClassEntry = Data.define(:name, :ancestors, :singleton_ancestors, :instance_methods, :singleton_methods, :anonymous_mixin_methods) do
+      def initialize(name:, ancestors:, instance_methods:, singleton_methods:, singleton_ancestors: [], anonymous_mixin_methods: {})
         super(
           name: name.freeze,
           ancestors: ancestors.freeze,
+          singleton_ancestors: singleton_ancestors.freeze,
           instance_methods: instance_methods.freeze,
           singleton_methods: singleton_methods.freeze,
           anonymous_mixin_methods: anonymous_mixin_methods.transform_values(&:freeze).freeze

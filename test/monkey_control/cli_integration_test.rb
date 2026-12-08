@@ -191,4 +191,15 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     refute_nil patch
     assert_equal "application", patch["source_gem"]
   end
+
+  def test_syntax_error_while_booting_is_a_bootstrap_error
+    write_config("bootstrap: rails\n")
+    File.write(File.join(@tmpdir, "config", "broken.rb"), "def (\n")
+    File.write(File.join(@tmpdir, "config", "environment.rb"), "require_relative 'broken'\n", mode: "a")
+
+    _stdout, stderr, status = run_cli("check")
+
+    assert_equal 2, status.exitstatus
+    assert_includes stderr, "SyntaxError"
+  end
 end

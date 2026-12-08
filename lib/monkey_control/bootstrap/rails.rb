@@ -21,7 +21,7 @@ module MonkeyControl
           require env_path
           # Lazily loaded code (and on_load hooks it triggers) may patch too.
           ::Rails.application.eager_load! if defined?(::Rails.application) && ::Rails.application
-        rescue => e
+        rescue StandardError, ScriptError => e
           raise BootstrapError, "Loading #{env_path} failed: #{e.class}: #{e.message}"
         end
       end

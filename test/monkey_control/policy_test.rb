@@ -36,9 +36,9 @@ class MonkeyControl::PolicyTest < Minitest::Test
     }
   end
 
-  def entry(name, instance_methods: {}, singleton_methods: {}, ancestors: [], anonymous_mixin_methods: {})
+  def entry(name, instance_methods: {}, singleton_methods: {}, ancestors: [], singleton_ancestors: [], anonymous_mixin_methods: {})
     MonkeyControl::Snapshot::ClassEntry.new(
-      name: name, ancestors: ancestors,
+      name: name, ancestors: ancestors, singleton_ancestors: singleton_ancestors,
       instance_methods: instance_methods, singleton_methods: singleton_methods,
       anonymous_mixin_methods: anonymous_mixin_methods
     )
@@ -212,5 +212,15 @@ class MonkeyControl::PolicyTest < Minitest::Test
     base = entry("ActiveRecord::Base", instance_methods: {save: ["#{AR}/base.rb", 5]},
       anonymous_mixin_methods: {instance_method: [[:foo, ["#{AR}/wrap.rb", 1]], [:foo, ["/app/config/initializers/foo.rb", 2]]]})
     assert_equal [["ActiveRecord::Base", :instance_method, :foo, "application"]], labels(violations(base))
+  end
+
+  def test_approving_an_include_does_not_approve_extending_with_the_same_module
+    allowed = MonkeyControl::Allowlist.new
+    allowed.add(gem: "devise", class_name: "ActiveRecord::Base", type: :ancestor, name: "Devise::Models", source_location: nil)
+    base = entry("ActiveRecord::Base", ancestors: ["Devise::Models"], singleton_ancestors: ["Devise::Models"])
+
+    result = violations(base, allowlist: allowed)
+
+    assert_equal [["ActiveRecord::Base", :singleton_ancestor, "Devise::Models", "devise"]], labels(result)
   end
 end

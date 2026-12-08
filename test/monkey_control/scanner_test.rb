@@ -142,9 +142,10 @@ class MonkeyControl::ScannerTest < Minitest::Test
     assert_equal ["MonkeyControlScannerFixtures::Prependable"], entry.ancestors
   end
 
-  def test_ancestors_are_own_mixins_including_extensions
+  def test_extensions_are_recorded_apart_from_inclusions
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::MixinChild")
-    assert_equal ["MonkeyControlScannerFixtures::Extension"], entry.ancestors
+    assert_empty entry.ancestors
+    assert_equal ["MonkeyControlScannerFixtures::Extension"], entry.singleton_ancestors
   end
 
   def test_mixins_prepended_to_the_superclass_belong_to_the_superclass

@@ -62,7 +62,7 @@ entries:
     source_location: "activesupport-7.1.2/lib/.../calculations.rb:80"
 ```
 
-Three entry types: `instance_method`, `singleton_method`, `ancestor` (module inserted into the chain).
+Four entry types: `instance_method`, `singleton_method`, `ancestor` (module included or prepended) and `singleton_ancestor` (module extended). Approving one side does not approve the other.
 
 **Key invariant:** the allowed file lists only *deviations* from the natural state of a class. Anything plain Ruby already has, and methods/mixins written by the class's own source, are **not** enumerated.
 
@@ -106,7 +106,8 @@ Auto-detected by `init`; overridable in config. Failure raises `Bootstrap::Error
 
 Walks `ObjectSpace.each_object(Module)` once and produces a `Snapshot` value object. For each named class/module:
 
-- `ancestors` — names of modules included, prepended or extended into this very class/module (not those inherited from a superclass, nor those brought in by another mixin)
+- `ancestors` / `singleton_ancestors` — names of modules included or prepended / extended into this very class/module (not those inherited from a superclass, nor those brought in by another named mixin)
+- `anonymous_mixin_methods` — `[name, source_location]` pairs for every method of nameless modules mixed in, per side
 - `instance_methods` — `{name => source_location}` for every instance method
 - `singleton_methods` — `{name => source_location}` for every singleton method
 
@@ -188,7 +189,7 @@ Stdlib and native-extension patches of core classes (e.g. `json` mixing generato
 | Several native extensions adding the same method | Indistinguishable: all share the `native-extension` key (known limitation). |
 | Vendored gems (`vendor/gems/foo`) | Resolved via Bundler spec paths transparently. |
 | Refinements | Out of scope for v1; documented as a known limitation. |
-| Anonymous module via `Module.new` in ancestor chain | Name is `nil`; skipped with `--verbose` note. |
+| Anonymous module via `Module.new` in ancestor chain | Can't be allowlisted by name; its methods are judged one by one (see "The rule"). |
 | Orphan `allowed/<gem>.yml` (gem removed from Gemfile) | `check` warns; v1 does not auto-prune. |
 | Baseline gem version doesn't exactly match lockfile | `init` falls back to nearest minor with a warning. |
 | Same method patched by multiple gems via prepend | Only topmost `source_location` is captured by `Method#source_location`. Documented limitation. |

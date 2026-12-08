@@ -36,7 +36,7 @@ module MonkeyControl
     end
 
     def self.coerce_name(value, type)
-      return value if type == :ancestor
+      return value if Violation::MIXIN_TYPES.include?(type)
       value.to_sym
     end
 
@@ -90,7 +90,7 @@ module MonkeyControl
       {
         "class" => entry.class_name,
         "type" => entry.type.to_s,
-        "name" => (entry.type == :ancestor) ? entry.name : entry.name.to_s,
+        "name" => Violation::MIXIN_TYPES.include?(entry.type) ? entry.name : entry.name.to_s,
         "source_location" => entry.source_location
       }
     end

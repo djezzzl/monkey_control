@@ -30,7 +30,8 @@ class MonkeyControl::PristineRubyTest < Minitest::Test
   end
 
   def test_natural_mixins
-    assert pristine.mixin?("Object", "Kernel")
-    refute pristine.mixin?("Array", "Comparable")
+    assert pristine.mixin?("Object", :ancestor, "Kernel")
+    refute pristine.mixin?("Object", :singleton_ancestor, "Kernel")
+    refute pristine.mixin?("Array", :ancestor, "Comparable")
   end
 end

@@ -24,7 +24,7 @@ module MonkeyControl
         require "bundler"
         ::Bundler.ui = ::Bundler::UI::Silent.new # keep stdout for the report
         ::Bundler.require
-      rescue LoadError, StandardError => e
+      rescue StandardError, ScriptError => e
         raise BootstrapError, "Could not require the Gemfile's gems: #{e.class}: #{e.message}"
       end
     end

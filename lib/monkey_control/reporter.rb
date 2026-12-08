@@ -55,6 +55,7 @@ module MonkeyControl
       when :instance_method then "#{v.class_name}##{v.name}"
       when :singleton_method then "#{v.class_name}.#{v.name}"
       when :ancestor then "#{v.class_name} <- #{v.name}"
+      when :singleton_ancestor then "#{v.class_name}.singleton_class <- #{v.name}"
       end
       loc = v.source_location ? "  (#{v.source_location[0]}:#{v.source_location[1]})" : ""
       "#{label}#{loc}"

@@ -52,13 +52,15 @@ module MonkeyControl
     # Ruby's own modules (Comparable, Enumerable...). A patch is someone
     # mixing their module into a class they don't own.
     def mixin_patches(entry, owner)
-      entry.ancestors.filter_map do |module_name|
-        next if @provenance.natural_mixin?(entry.name, module_name)
+      {ancestor: entry.ancestors, singleton_ancestor: entry.singleton_ancestors}.flat_map do |type, module_names|
+        module_names.filter_map do |module_name|
+          next if @provenance.natural_mixin?(entry.name, type, module_name)
 
-        source = @provenance.owner_of(module_name)
-        next if source.core? || owner.same_party?(source)
+          source = @provenance.owner_of(module_name)
+          next if source.core? || owner.same_party?(source)
 
-        Patch.new(class_name: entry.name, type: :ancestor, name: module_name, source: source, location: nil)
+          Patch.new(class_name: entry.name, type: type, name: module_name, source: source, location: nil)
+        end
       end
     end
 

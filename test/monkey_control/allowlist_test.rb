@@ -54,11 +54,13 @@ class MonkeyControl::AllowlistTest < Minitest::Test
       version: 1
       entries:
         - {class: "ActiveRecord::Base", type: ancestor, name: "Devise::Models", source_location: "b"}
+        - {class: "ActiveRecord::Base", type: singleton_ancestor, name: "Devise::Models::ClassMethods", source_location: "c"}
     YAML
 
     list = MonkeyControl::Allowlist.load(@dir)
     assert list.allowed?("String", :instance_method, :blank?, "activesupport")
     assert list.allowed?("ActiveRecord::Base", :ancestor, "Devise::Models", "devise")
+    assert list.allowed?("ActiveRecord::Base", :singleton_ancestor, "Devise::Models::ClassMethods", "devise")
   end
 
   def test_save_atomically_writes_a_gem_file

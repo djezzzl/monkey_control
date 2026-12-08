@@ -23,7 +23,7 @@ module MonkeyControl
         Entry.new(
           class_name: raw.fetch("class"),
           type: type,
-          name: (type == :ancestor) ? raw.fetch("name") : raw.fetch("name").to_sym,
+          name: Violation::MIXIN_TYPES.include?(type) ? raw.fetch("name") : raw.fetch("name").to_sym,
           source_gem: raw.fetch("source_gem"),
           source_location: raw["source_location"],
           added_at: raw["added_at"]
@@ -73,7 +73,7 @@ module MonkeyControl
       {
         "class" => entry.class_name,
         "type" => entry.type.to_s,
-        "name" => (entry.type == :ancestor) ? entry.name : entry.name.to_s,
+        "name" => Violation::MIXIN_TYPES.include?(entry.type) ? entry.name : entry.name.to_s,
         "source_gem" => entry.source_gem,
         "source_location" => entry.source_location,
         "added_at" => entry.added_at
