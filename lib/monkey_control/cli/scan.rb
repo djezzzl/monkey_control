@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../monkey_control"
+require_relative "../boot_output"
 
 module MonkeyControl
   class CLI
@@ -16,7 +17,7 @@ module MonkeyControl
       end
 
       def call(allowlist:, todolist:)
-        keeping_stdout_for_the_report { Bootstrap.create_for(@config, app_root: Dir.pwd).load! }
+        BootOutput.redirect_to(@stderr) { Bootstrap.create_for(@config, app_root: Dir.pwd).load! }
         snapshot = Scanner.new.call
         provenance = Provenance.new(
           snapshot: snapshot,
@@ -32,25 +33,6 @@ module MonkeyControl
       def rails_version
         defined?(::Rails::VERSION::STRING) ? ::Rails::VERSION::STRING : nil
       end
-
-      private
-
-      # Redirect the stream as well as the global, for STDOUT-bound loggers.
-      # standard:disable Style/GlobalStdStream
-      def keeping_stdout_for_the_report
-        original = $stdout
-        saved_stdout = STDOUT.dup
-        STDOUT.reopen(@stderr)
-        $stdout = @stderr
-        yield
-      ensure
-        if saved_stdout
-          STDOUT.reopen(saved_stdout)
-          saved_stdout.close
-        end
-        $stdout = original
-      end
-      # standard:enable Style/GlobalStdStream
     end
   end
 end

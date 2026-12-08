@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 require "bundler"
+require_relative "boot_output"
 
 begin
-  require "bundler/setup"
+  MonkeyControl::BootOutput.redirect_to($stderr) { require "bundler/setup" }
 rescue Bundler::BundlerError => e
   warn "Error: #{e.message}"
   exit 2
