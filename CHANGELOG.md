@@ -1,10 +1,30 @@
+# Changelog
+
 ## [Unreleased]
 
-- Activate the target bundle before inherited Ruby preloads, preserving Ruby options, and report bundle setup failures consistently as exit status 2 in terminals and pipes.
-- Refuse unrecognized allowlist files, directories, and symlinks before `init` or `review` writes approvals.
-- Review and initialize shadowed anonymous-method patches once per class/type/name/source identity.
-- Attribute apps nested in versioned gem checkouts to the application while retaining vendored gem attribution.
+Initial v1 scope, with source version 0.1.0. No release has been published.
 
-## [0.1.0] - 2026-05-23
-
-- Initial release
+- Detect cross-source methods and mixins in loaded Ruby applications using
+  class ownership, source attribution, and a pristine Ruby subprocess snapshot.
+  Cover named singleton mixins and shadowed anonymous-module methods; ignore
+  application-owned classes while reporting application patches to other classes.
+- Attribute code to gems, the application, Ruby core/stdlib, native extensions,
+  or unknown sources, including applications nested in gem checkouts and
+  dependencies vendored inside applications.
+- Boot Bundler or Rails applications (with Rails eager loading), activating the
+  target bundle before inherited Ruby preloads and preserving Ruby options.
+- Initialize explicit per-source approvals from the current runtime or the
+  observed intersection with curated core/Rails baselines. Ship baselines
+  generated on Ruby 4.0.10 and Rails 8.1.4.1.
+- Review identities interactively or with explicitly scoped batch actions;
+  persist approvals and todo debt, display source locations, and save progress
+  on quit or EOF. Promote approved todo entries out of debt.
+- Check with human/JSON reports, strict-mode gating, optional strict todo debt,
+  source exclusions, and distinct violation/user-error/unexpected exit statuses.
+- Preserve config and todo during forced initialization; refuse unrecognized
+  approval-store contents before writing and avoid writes on init boot/preset
+  failures.
+- Provide an installed baseline-generation Rake task and manual GitHub workflow
+  with artifacts and optional baseline commits, without release or merge actions.
+- Document source installation, initial trust choices, dependency-change checks,
+  runtime/native-code limitations, and application boot requirements for CI.
