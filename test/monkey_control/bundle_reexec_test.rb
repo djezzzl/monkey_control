@@ -83,6 +83,22 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
     assert JSON.parse(stdout).key?("violations"), stderr
   end
 
+  def test_gemfile_output_does_not_corrupt_the_json_report
+    File.write(@gemfile, <<~RUBY, mode: "a")
+      puts "Gemfile global stdout"
+      STDOUT.puts "Gemfile direct stdout"
+    RUBY
+    File.write(File.join(@app, ".monkey_control.yml"), "preset: core\nbootstrap: bundler\n")
+
+    stdout, stderr, status = ruby(EXE, "check", "--format", "json")
+
+    assert_includes [0, 1], status.exitstatus, stderr
+    assert_match(/\A\{/, stdout.lines.first)
+    assert JSON.parse(stdout).key?("violations"), stderr
+    assert_includes stderr, "Gemfile global stdout"
+    assert_includes stderr, "Gemfile direct stdout"
+  end
+
   def test_bundle_setup_precedes_inherited_preloads_and_preserves_ruby_options
     install_conflicting_thor
     preloads = File.join(@app, "preloads")
