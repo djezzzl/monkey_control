@@ -25,7 +25,7 @@ module MonkeyControl
     end
 
     def initialize(specs:, app_root:, stdlib_dirs: self.class.stdlib_dirs)
-      roots = specs.map { |spec| [spec.full_gem_path, Source.gem(spec.name)] }
+      roots = specs.flat_map { |spec| gem_roots(spec) }
       roots << [OWN_ROOT, Source.gem("monkey_control")]
       roots += stdlib_dirs.map { |dir| [dir, Source::STDLIB] }
 
@@ -53,6 +53,13 @@ module MonkeyControl
     end
 
     private
+
+    # Compiled extensions install outside full_gem_path (…/extensions/<platform>/…).
+    def gem_roots(spec)
+      dirs = [spec.full_gem_path]
+      dirs << spec.extension_dir if spec.respond_to?(:extension_dir)
+      dirs.compact.map { |dir| [dir, Source.gem(spec.name)] }
+    end
 
     def root_source(path)
       @roots.each do |root, source|

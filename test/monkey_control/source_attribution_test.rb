@@ -3,14 +3,15 @@
 require "test_helper"
 
 class MonkeyControl::SourceAttributionTest < Minitest::Test
-  FakeSpec = Struct.new(:name, :full_gem_path)
+  FakeSpec = Struct.new(:name, :full_gem_path, :extension_dir)
   Source = MonkeyControl::Source
 
   def setup
     @attr = MonkeyControl::SourceAttribution.new(
       specs: [
         FakeSpec.new("activesupport", "/gems/activesupport-7.1.2"),
-        FakeSpec.new("devise", "/app/vendor/bundle/gems/devise-4.9.0")
+        FakeSpec.new("devise", "/app/vendor/bundle/gems/devise-4.9.0",
+          "/app/vendor/bundle/extensions/x86_64-linux/4.0.0/devise-4.9.0")
       ],
       app_root: "/app",
       stdlib_dirs: ["/ruby/lib/ruby/3.4.0"]
@@ -27,6 +28,11 @@ class MonkeyControl::SourceAttributionTest < Minitest::Test
 
   def test_gem_vendored_inside_app_belongs_to_gem
     assert_equal Source.gem("devise"), @attr.source_for("/app/vendor/bundle/gems/devise-4.9.0/lib/devise.rb")
+  end
+
+  def test_vendored_gem_extension_dir_belongs_to_gem
+    path = "/app/vendor/bundle/extensions/x86_64-linux/4.0.0/devise-4.9.0/devise/ext.rb"
+    assert_equal Source.gem("devise"), @attr.source_for(path)
   end
 
   def test_path_inside_stdlib
