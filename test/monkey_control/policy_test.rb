@@ -1,164 +1,165 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "monkey_control/policy"
-require "monkey_control/snapshot"
-require "monkey_control/allowlist"
-require "monkey_control/todolist"
-require "monkey_control/gem_attribution"
-require "monkey_control/owning_gem"
 
 class MonkeyControl::PolicyTest < Minitest::Test
   FakeSpec = Struct.new(:name, :full_gem_path)
 
+  AS = "/gems/activesupport-7.1/lib"
+  AR = "/gems/activerecord-7.1/lib"
+
   def setup
-    @attr = MonkeyControl::GemAttribution.new(
+    @attribution = MonkeyControl::SourceAttribution.new(
       specs: [
         FakeSpec.new("activesupport", "/gems/activesupport-7.1"),
         FakeSpec.new("activerecord", "/gems/activerecord-7.1"),
-        FakeSpec.new("devise", "/gems/devise-4.9"),
-        FakeSpec.new("paranoia", "/gems/paranoia-2.6")
+        FakeSpec.new("devise", "/gems/devise-4.9")
       ],
-      app_root: "/app"
+      app_root: "/app",
+      stdlib_dirs: ["/ruby/lib"]
     )
+    # Plain Ruby, as far as these tests are concerned.
+    @pristine = snapshot(
+      entry("String", instance_methods: {length: nil, upcase: nil}),
+      entry("Array", instance_methods: {map: nil}),
+      entry("Object", ancestors: ["Kernel"]),
+      entry("Comparable"),
+      entry("Kernel")
+    )
+    @constant_files = {
+      "ActiveRecord::Base" => "#{AR}/base.rb",
+      "ActiveSupport::Tryable" => "#{AS}/try.rb",
+      "Devise::Models" => "/gems/devise-4.9/lib/models.rb",
+      "FooClass" => "/app/app/models/foo_class.rb",
+      "Set" => "/ruby/lib/set.rb"
+    }
   end
 
-  def class_entry(name, instance_methods: {}, singleton_methods: {}, ancestors: [])
+  def entry(name, instance_methods: {}, singleton_methods: {}, ancestors: [])
     MonkeyControl::Snapshot::ClassEntry.new(
       name: name, ancestors: ancestors,
       instance_methods: instance_methods, singleton_methods: singleton_methods
     )
   end
 
-  def policy_for(snapshot, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new)
-    owning = MonkeyControl::OwningGem.new(snapshot, @attr)
-    MonkeyControl::Policy.new(snapshot: snapshot, allowlist: allowlist, todolist: todo,
-      attribution: @attr, owning_gem: owning)
+  def snapshot(*entries)
+    MonkeyControl::Snapshot.new(classes: entries.to_h { |e| [e.name, e] })
   end
 
-  def test_no_violations_when_all_methods_from_owning_gem
-    snap = MonkeyControl::Snapshot.new(classes: {
-      "ActiveRecord::Base" => class_entry("ActiveRecord::Base",
-        instance_methods: {
-          save: ["/gems/activerecord-7.1/lib/persistence.rb", 1],
-          create: ["/gems/activerecord-7.1/lib/persistence.rb", 2]
-        })
-    })
-    assert_empty policy_for(snap).violations
+  def violations(*entries, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new)
+    snap = snapshot(*entries)
+    provenance = MonkeyControl::Provenance.new(
+      snapshot: snap,
+      pristine: MonkeyControl::PristineRuby.new(@pristine),
+      attribution: @attribution,
+      constant_locator: @constant_files.method(:[])
+    )
+    MonkeyControl::Policy.new(snapshot: snap, allowlist: allowlist, todolist: todo, provenance: provenance).violations
   end
 
-  def test_violation_for_unallowed_patch_of_core_class
-    snap = MonkeyControl::Snapshot.new(classes: {
-      "String" => class_entry("String",
-        instance_methods: {
-          length: nil, # C-defined: ignored
-          blank?: ["/gems/activesupport-7.1/lib/blank.rb", 24]
-        })
-    })
-
-    violations = policy_for(snap).violations
-    assert_equal 1, violations.length
-    v = violations.first
-    assert_equal "String", v.class_name
-    assert_equal :instance_method, v.type
-    assert_equal :blank?, v.name
-    assert_equal "activesupport", v.source_gem
-    assert_equal :violation, v.severity
+  def labels(list)
+    list.map { |v| [v.class_name, v.type, v.name, v.source_gem] }
   end
 
-  def test_allowlist_suppresses_violation
-    snap = MonkeyControl::Snapshot.new(classes: {
-      "String" => class_entry("String",
-        instance_methods: {blank?: ["/gems/activesupport-7.1/lib/blank.rb", 24]})
-    })
+  def test_plain_ruby_is_not_a_patch
+    assert_empty violations(entry("String", instance_methods: {length: nil, upcase: nil}))
+  end
+
+  def test_gem_class_spread_over_several_files_of_the_gem_is_not_a_patch
+    assert_empty violations(entry("ActiveRecord::Base",
+      instance_methods: {save: ["#{AR}/persistence.rb", 1], valid?: ["#{AR}/validations.rb", 9]}))
+  end
+
+  def test_gem_method_on_core_class_is_a_patch
+    result = violations(entry("String", instance_methods: {length: nil, blank?: ["#{AS}/blank.rb", 24]}))
+
+    assert_equal [["String", :instance_method, :blank?, "activesupport"]], labels(result)
+    assert_equal :violation, result.first.severity
+    assert_equal ["#{AS}/blank.rb", 24], result.first.source_location
+  end
+
+  def test_application_method_on_core_class_is_a_patch
+    result = violations(entry("Array", instance_methods: {map: nil, sum_squares: ["/app/config/application.rb", 3]}))
+
+    assert_equal [["Array", :instance_method, :sum_squares, "application"]], labels(result)
+  end
+
+  def test_application_methods_on_application_class_are_not_patches
+    assert_empty violations(entry("FooClass",
+      instance_methods: {bar: ["/app/app/models/foo_class.rb", 2], baz: ["/app/lib/foo_ext.rb", 1]}))
+  end
+
+  def test_redefining_a_core_method_is_a_patch
+    result = violations(entry("String", instance_methods: {upcase: ["#{AS}/upcase.rb", 1]}))
+
+    assert_equal [["String", :instance_method, :upcase, "activesupport"]], labels(result)
+  end
+
+  def test_new_native_method_on_core_class_is_a_native_extension_patch
+    result = violations(entry("Array", instance_methods: {map: nil, to_json: nil}))
+
+    assert_equal [["Array", :instance_method, :to_json, "native-extension"]], labels(result)
+  end
+
+  def test_native_methods_of_a_gem_class_belong_to_the_gem
+    assert_empty violations(entry("ActiveRecord::Base", instance_methods: {fast_path: nil}))
+  end
+
+  def test_application_method_on_gem_class_is_a_patch
+    result = violations(entry("ActiveRecord::Base",
+      singleton_methods: {where: ["#{AR}/querying.rb", 1], app_scope: ["/app/config/initializers/ar.rb", 4]}))
+
+    assert_equal [["ActiveRecord::Base", :singleton_method, :app_scope, "application"]], labels(result)
+  end
+
+  def test_stdlib_method_on_core_class_is_a_patch
+    result = violations(entry("Array", instance_methods: {to_set: ["/ruby/lib/set.rb", 10]}))
+
+    assert_equal [["Array", :instance_method, :to_set, "ruby-stdlib"]], labels(result)
+  end
+
+  def test_untraceable_code_is_always_a_patch
+    result = violations(entry("String", instance_methods: {evilled: ["(eval)", 1]}))
+
+    assert_equal [["String", :instance_method, :evilled, "unknown"]], labels(result)
+  end
+
+  def test_foreign_mixin_is_a_patch
+    result = violations(
+      entry("ActiveRecord::Base", ancestors: ["Devise::Models"]),
+      entry("Devise::Models")
+    )
+
+    assert_equal [["ActiveRecord::Base", :ancestor, "Devise::Models", "devise"]], labels(result)
+  end
+
+  def test_gem_mixin_into_core_class_is_a_patch
+    result = violations(entry("Object", ancestors: ["ActiveSupport::Tryable", "Kernel"]))
+
+    assert_equal [["Object", :ancestor, "ActiveSupport::Tryable", "activesupport"]], labels(result)
+  end
+
+  def test_core_mixins_are_not_patches
+    assert_empty violations(entry("ActiveRecord::Base", ancestors: ["Comparable"]))
+  end
+
+  def test_application_class_may_mix_in_anything
+    assert_empty violations(entry("FooClass", ancestors: ["Devise::Models"]))
+  end
+
+  def test_allowlist_suppresses_patch
     allowed = MonkeyControl::Allowlist.new
-    allowed.add(gem: "activesupport", class_name: "String", type: :instance_method,
-      name: :blank?, source_location: nil)
+    allowed.add(gem: "application", class_name: "Array", type: :instance_method, name: :sum_squares, source_location: nil)
 
-    assert_empty policy_for(snap, allowlist: allowed).violations
+    assert_empty violations(entry("Array", instance_methods: {sum_squares: ["/app/x.rb", 1]}), allowlist: allowed)
   end
 
-  def test_todolist_produces_warning_not_violation
-    snap = MonkeyControl::Snapshot.new(classes: {
-      "String" => class_entry("String",
-        instance_methods: {
-          length: nil, upcase: nil, downcase: nil, # C-defined: owner -> :unknown
-          blank?: ["/gems/activesupport-7.1/lib/blank.rb", 24]
-        })
-    })
+  def test_todolist_downgrades_to_warning
     todo = MonkeyControl::Todolist.new
-    todo.add(class_name: "String", type: :instance_method, name: :blank?,
-      source_gem: "activesupport", source_location: nil)
+    todo.add(class_name: "String", type: :instance_method, name: :blank?, source_gem: "activesupport", source_location: nil)
 
-    violations = policy_for(snap, todo: todo).violations
-    assert_equal 1, violations.length
-    assert_equal :warning, violations.first.severity
-  end
+    result = violations(entry("String", instance_methods: {blank?: ["#{AS}/blank.rb", 24]}), todo: todo)
 
-  def test_ancestor_violation
-    snap = MonkeyControl::Snapshot.new(classes: {
-      "ActiveRecord::Base" => class_entry("ActiveRecord::Base",
-        instance_methods: {
-          save: ["/gems/activerecord-7.1/lib/persistence.rb", 1]
-        },
-        ancestors: ["Devise::Models", "ActiveModel::Base", "Object"]),
-      "Devise::Models" => class_entry("Devise::Models",
-        instance_methods: {something: ["/gems/devise-4.9/lib/models.rb", 1]})
-    })
-
-    violations = policy_for(snap).violations
-    ancestor_violations = violations.select { |v| v.type == :ancestor }
-    devise_v = ancestor_violations.find { |v| v.name == "Devise::Models" }
-    refute_nil devise_v
-    assert_equal "devise", devise_v.source_gem
-  end
-
-  def test_application_methods_are_ignored
-    snap = MonkeyControl::Snapshot.new(classes: {
-      "String" => class_entry("String",
-        instance_methods: {my_helper: ["/app/lib/extensions.rb", 5]})
-    })
-
-    assert_empty policy_for(snap).violations
-  end
-
-  def test_singleton_method_violation
-    snap = MonkeyControl::Snapshot.new(classes: {
-      "Date" => class_entry("Date",
-        instance_methods: {year: nil, month: nil, day: nil}, # C-defined: owner -> :unknown
-        singleton_methods: {parse_with_extras: ["/gems/activesupport-7.1/lib/calc.rb", 80]})
-    })
-
-    violations = policy_for(snap).violations
-    v = violations.first
-    refute_nil v
-    assert_equal :singleton_method, v.type
-    assert_equal "activesupport", v.source_gem
-  end
-
-  def test_unknown_source_gem_produces_violation
-    snap = MonkeyControl::Snapshot.new(classes: {
-      "String" => class_entry("String",
-        instance_methods: {evilled: ["(eval)", 1]})
-    })
-
-    violations = policy_for(snap).violations
-    refute_empty violations
-    assert_equal :unknown, violations.first.source_gem
-  end
-
-  def test_self_ancestor_not_a_violation
-    # The class itself is listed in ancestors; should not produce a self-violation.
-    snap = MonkeyControl::Snapshot.new(classes: {
-      "ActiveRecord::Base" => class_entry("ActiveRecord::Base",
-        instance_methods: {save: ["/gems/activerecord-7.1/lib/persistence.rb", 1]},
-        ancestors: ["Object"])
-    })
-
-    violations = policy_for(snap).violations
-    refute(violations.any? { |v| v.name == "ActiveRecord::Base" })
+    assert_equal [:warning], result.map(&:severity)
   end
 end
-
-
-

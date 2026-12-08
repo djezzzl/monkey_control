@@ -3,8 +3,9 @@
 require_relative "../config"
 require_relative "../bootstrap"
 require_relative "../scanner"
-require_relative "../gem_attribution"
-require_relative "../owning_gem"
+require_relative "../pristine_ruby"
+require_relative "../source_attribution"
+require_relative "../provenance"
 require_relative "../allowlist"
 require_relative "../todolist"
 require_relative "../policy"
@@ -28,14 +29,16 @@ module MonkeyControl
         Bootstrap.create_for(config, app_root: Dir.pwd).load!
 
         snapshot = Scanner.new.call
-        attribution = GemAttribution.from_bundler(app_root: Dir.pwd)
-        owning_gem = OwningGem.new(snapshot, attribution)
+        provenance = Provenance.new(
+          snapshot: snapshot,
+          pristine: PristineRuby.capture,
+          attribution: SourceAttribution.from_bundler(app_root: Dir.pwd)
+        )
         allowlist = Allowlist.load(File.join(Dir.pwd, ALLOWED_DIR))
         todolist = Todolist.load(File.join(Dir.pwd, TODO_FILE))
 
         violations = Policy.new(
-          snapshot: snapshot, allowlist: allowlist, todolist: todolist,
-          attribution: attribution, owning_gem: owning_gem
+          snapshot: snapshot, allowlist: allowlist, todolist: todolist, provenance: provenance
         ).violations
 
         format = @options[:format].to_sym
@@ -57,4 +60,3 @@ module MonkeyControl
     end
   end
 end
-

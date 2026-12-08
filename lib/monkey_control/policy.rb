@@ -3,105 +3,68 @@
 require_relative "violation"
 
 module MonkeyControl
+  # Finds every method or mixin a class carries that its owner didn't write,
+  # and grades each one against the allowlist and todo list.
   class Policy
-    def initialize(snapshot:, allowlist:, todolist:, attribution:, owning_gem:)
+    Patch = Data.define(:class_name, :type, :name, :source, :location)
+
+    def initialize(snapshot:, allowlist:, todolist:, provenance:)
       @snapshot = snapshot
       @allowlist = allowlist
       @todolist = todolist
-      @attribution = attribution
-      @owning_gem = owning_gem
+      @provenance = provenance
     end
 
     def violations
-      result = []
-      @snapshot.classes.each do |class_name, entry|
-        owner = @owning_gem.for(class_name)
-
-        check_methods(class_name, entry.instance_methods, :instance_method, owner, result)
-        check_methods(class_name, entry.singleton_methods, :singleton_method, owner, result)
-        check_ancestors(class_name, entry.ancestors, owner, result)
-      end
-      result
+      @snapshot.classes.each_value
+        .flat_map { |entry| patches_in(entry) }
+        .filter_map { |patch| grade(patch) }
     end
 
     private
 
-    def check_methods(class_name, methods, type, owner, result)
-      if class_name == "Array"
-        p methods
-      end
-      methods.each do |name, location|
-        path = location&.first
-        source_gem = @attribution.gem_for(path)
+    def patches_in(entry)
+      owner = @provenance.owner_of(entry.name)
 
-        if name == :dummy_rails_app_sum_squares
-          p "GGSS"
-          p source_gem
-          p owner
-          p path
-        end
-        next if ignored?(source_gem, owner, path)
+      method_patches(entry, :instance_method, entry.instance_methods, owner) +
+        method_patches(entry, :singleton_method, entry.singleton_methods, owner) +
+        mixin_patches(entry, owner)
+    end
 
-        if name == :dummy_rails_app_sum_squares
-          p "AAASS"
-          p path
-          p source_gem
-        end
+    def method_patches(entry, type, methods, owner)
+      methods.filter_map do |name, location|
+        source = @provenance.method_source(entry.name, type, name, location)
+        next if owner.same_party?(source)
 
-        v = classify(class_name, type, name, source_gem, location)
-        result << v if v
+        Patch.new(class_name: entry.name, type: type, name: name, source: source, location: location)
       end
     end
 
-    def check_ancestors(class_name, ancestors, owner, result)
-      ancestors.each do |ancestor_name|
-        next if ancestor_name == class_name
+    # Mixing modules into your own class is ordinary design, as is mixing in
+    # Ruby's own modules (Comparable, Enumerable...). A patch is someone
+    # mixing their module into a class they don't own.
+    def mixin_patches(entry, owner)
+      return [] if owner.application?
 
-        ancestor_entry = @snapshot.classes[ancestor_name]
-        # Determine the source_gem of the ancestor module by majority vote on its own methods.
-        # If we have no snapshot for it (rare), attribute via :unknown.
-        source_gem = if ancestor_entry
-          @owning_gem.for(ancestor_name)
-        else
-          :unknown
-        end
+      entry.ancestors.filter_map do |module_name|
+        next if @provenance.natural_mixin?(entry.name, module_name)
 
-        next if ignored?(source_gem, owner, nil)
+        source = @provenance.owner_of(module_name)
+        next if source.core? || owner.same_party?(source)
 
-        v = classify(class_name, :ancestor, ancestor_name, source_gem, nil)
-        result << v if v
+        Patch.new(class_name: entry.name, type: :ancestor, name: module_name, source: source, location: nil)
       end
     end
 
-    def ignored?(source_gem, owner, path)
-      # :unknown is never an "owner" — it means we couldn't attribute, not that the
-      # class is owned by the unknown gem. Don't let two :unknowns suppress each other.
-      return true if source_gem == owner && owner != :unknown
-      return true if source_gem == :application
-      # C-defined method on a core class: nil source_location, attribution :unknown,
-      # owning gem also :unknown (core class). This is the natural state, not a patch.
-      return true if source_gem == :unknown && owner == :unknown && path.nil?
-      false
-    end
+    def grade(patch)
+      key = patch.source.key
+      return nil if @allowlist.allowed?(patch.class_name, patch.type, patch.name, key)
 
-    def classify(class_name, type, name, source_gem, location)
-      gem_key = source_gem.is_a?(Symbol) ? source_gem.to_s : source_gem
-
-      if @allowlist.allowed?(class_name, type, name, gem_key)
-        nil
-      elsif @todolist.present?(class_name, type, name, gem_key)
-        Violation.new(
-          class_name: class_name, type: type, name: name,
-          source_gem: source_gem, source_location: location, severity: :warning
-        )
-      else
-        Violation.new(
-          class_name: class_name, type: type, name: name,
-          source_gem: source_gem, source_location: location, severity: :violation
-        )
-      end
+      severity = @todolist.present?(patch.class_name, patch.type, patch.name, key) ? :warning : :violation
+      Violation.new(
+        class_name: patch.class_name, type: patch.type, name: patch.name,
+        source_gem: key, source_location: patch.location, severity: severity
+      )
     end
   end
 end
-
-

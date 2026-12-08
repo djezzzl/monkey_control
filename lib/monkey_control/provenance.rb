@@ -1,0 +1,100 @@
+# frozen_string_literal: true
+
+require_relative "source"
+
+module MonkeyControl
+  # Answers "who wrote this?" for classes, methods and mixins of a scan.
+  #
+  # A class plain Ruby already defines is owned by whoever wrote most of its
+  # plain-Ruby methods (Ruby itself, or e.g. RubyGems); any other class by
+  # whoever first defined its constant. A method or mixin is attributed by its
+  # own location, with code identical to plain Ruby attributed to the owner.
+  class Provenance
+    CONSTANT_LOCATOR = lambda do |name|
+      Object.const_source_location(name)&.first
+    rescue NameError
+      nil
+    end
+
+    def initialize(snapshot:, pristine:, attribution:, constant_locator: CONSTANT_LOCATOR)
+      @snapshot = snapshot
+      @pristine = pristine
+      @attribution = attribution
+      @constant_locator = constant_locator
+      @owners = {}
+    end
+
+    def owner_of(class_name)
+      @owners.fetch(class_name) { @owners[class_name] = compute_owner(class_name) }
+    end
+
+    def method_source(class_name, type, name, location)
+      return owner_of(class_name) if @pristine.method?(class_name, type, name, location)
+      return @attribution.source_for(location.first) if location
+
+      native_method_source(class_name)
+    end
+
+    # Mixed in by plain Ruby itself (e.g. Kernel into Object)?
+    def natural_mixin?(class_name, module_name)
+      @pristine.mixin?(class_name, module_name)
+    end
+
+    private
+
+    def compute_owner(class_name)
+      return plain_ruby_owner(class_name) if @pristine.defines?(class_name)
+
+      defining_file_source(class_name) ||
+        enclosing_namespace_owner(class_name) ||
+        dominant_method_source(class_name) ||
+        Source::NATIVE_EXTENSION
+    end
+
+    # Plain Ruby also boots libraries written in Ruby (RubyGems, did_you_mean...)
+    # whose constants are created from C. Whoever wrote most of the class's
+    # plain-Ruby methods owns it (Ruby wins ties), so the library's lazily
+    # loaded files aren't patches of its own classes.
+    def plain_ruby_owner(class_name)
+      sources = @pristine.method_locations(class_name).map do |location|
+        location ? @attribution.source_for(location.first) : Source::CORE
+      end
+      library = dominant(sources - [Source::CORE])
+      return Source::CORE if library.nil? || sources.count(library) <= sources.count(Source::CORE)
+
+      library
+    end
+
+    # Constants created from C (e.g. inside a native extension) report no file.
+    def defining_file_source(class_name)
+      path = @constant_locator.call(class_name)
+      path && @attribution.source_for(path)
+    end
+
+    # JSON::Ext::Generator is created in C, but JSON is defined in Ruby.
+    def enclosing_namespace_owner(class_name)
+      namespace = class_name.rpartition("::").first
+      namespace.empty? ? nil : owner_of(namespace)
+    end
+
+    def dominant_method_source(class_name)
+      entry = @snapshot.classes[class_name]
+      return nil if entry.nil?
+
+      paths = (entry.instance_methods.values + entry.singleton_methods.values).compact.map(&:first)
+      dominant(paths.map { |path| @attribution.source_for(path) })
+    end
+
+    def dominant(sources)
+      sources.reject(&:unknown?).tally.max_by { |source, count| [count, source.key] }&.first
+    end
+
+    # Native code can't tell which library compiled it. On a class plain Ruby
+    # already has, a new native method is somebody's extension (e.g. oj adding
+    # Array#to_json); on any other class it is the owner's own native code.
+    def native_method_source(class_name)
+      owner = owner_of(class_name)
+      owner.core? ? Source::NATIVE_EXTENSION : owner
+    end
+  end
+end
