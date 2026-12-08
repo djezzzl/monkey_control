@@ -146,6 +146,13 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
     end
   end
 
+  def test_empty_bundler_version_setting_keeps_the_available_bundler
+    stdout, stderr, status = ruby(EXE, "help", "check", env: {"BUNDLE_VERSION" => ""})
+
+    assert status.success?, stderr
+    assert_includes stdout, "--format"
+  end
+
   def test_bundle_setup_precedes_inherited_preloads_and_preserves_ruby_options
     install_conflicting_thor
     preloads = File.join(@app, "preloads")

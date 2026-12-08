@@ -9,10 +9,10 @@ begin
   if ENV.fetch("BUNDLER_VERSION", "").empty?
     version = Bundler.settings[:version] || "lockfile"
     version = Bundler::LockfileParser.bundled_with if version == "lockfile"
-    if version && version != "system" && !version.end_with?(".dev") &&
-        Gem::Version.new(version) != Bundler.gem_version &&
-        Gem::Specification.find_all_by_name("bundler", version).any?
-      exec({"BUNDLER_VERSION" => version}, RbConfig.ruby,
+    target = Gem::Version.new(version) if version && version != "system"
+    if target && !target.to_s.end_with?(".dev") && target != Bundler.gem_version &&
+        Gem::Specification.find_all_by_name("bundler", target).any?
+      exec({"BUNDLER_VERSION" => target.to_s}, RbConfig.ruby,
         "-I", File.expand_path("..", __dir__), "-r", File.realpath(__FILE__),
         File.expand_path("../../exe/monkey_control", __dir__), *ARGV)
     end
