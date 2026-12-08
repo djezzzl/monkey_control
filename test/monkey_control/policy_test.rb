@@ -25,7 +25,7 @@ class MonkeyControl::PolicyTest < Minitest::Test
       entry("Object", ancestors: ["Kernel"]),
       entry("Comparable"),
       entry("Kernel"),
-      entry("SyntaxError", anonymous_mixin_methods: {instance_method: {detailed_message: ["/ruby/lib/syntax_suggest/core_ext.rb", 11]}})
+      entry("SyntaxError", anonymous_mixin_methods: {instance_method: [[:detailed_message, ["/ruby/lib/syntax_suggest/core_ext.rb", 11]]]})
     )
     @constant_files = {
       "ActiveRecord::Base" => "#{AR}/base.rb",
@@ -174,25 +174,25 @@ class MonkeyControl::PolicyTest < Minitest::Test
 
   def test_gem_including_an_anonymous_module_into_a_core_class_is_a_patch
     string = entry("String", instance_methods: {length: nil, upcase: nil},
-      anonymous_mixin_methods: {instance_method: {foo: ["#{AS}/string.rb", 3]}})
+      anonymous_mixin_methods: {instance_method: [[:foo, ["#{AS}/string.rb", 3]]]})
     assert_equal [["String", :instance_method, :foo, "activesupport"]], labels(violations(string))
   end
 
   def test_gem_extending_a_core_class_with_an_anonymous_module_is_a_patch
     string = entry("String", instance_methods: {length: nil, upcase: nil},
-      anonymous_mixin_methods: {singleton_method: {foo: ["#{AS}/string.rb", 3]}})
+      anonymous_mixin_methods: {singleton_method: [[:foo, ["#{AS}/string.rb", 3]]]})
     assert_equal [["String", :singleton_method, :foo, "activesupport"]], labels(violations(string))
   end
 
   def test_gem_prepending_an_anonymous_override_to_a_core_class_is_a_patch
     string = entry("String", instance_methods: {length: nil, upcase: nil},
-      anonymous_mixin_methods: {instance_method: {upcase: ["#{AS}/string.rb", 3]}})
+      anonymous_mixin_methods: {instance_method: [[:upcase, ["#{AS}/string.rb", 3]]]})
     assert_equal [["String", :instance_method, :upcase, "activesupport"]], labels(violations(string))
   end
 
   def test_anonymous_mixins_of_application_classes_are_not_patches
     model = entry("FooClass", instance_methods: {bar: ["/app/app/models/foo_class.rb", 2]},
-      anonymous_mixin_methods: {instance_method: {name: ["#{AR}/attribute_methods.rb", 9]}})
+      anonymous_mixin_methods: {instance_method: [[:name, ["#{AR}/attribute_methods.rb", 9]]]})
     assert_empty violations(model)
   end
 
@@ -204,7 +204,13 @@ class MonkeyControl::PolicyTest < Minitest::Test
 
   def test_anonymous_mixins_plain_ruby_has_are_not_patches
     error = entry("SyntaxError",
-      anonymous_mixin_methods: {instance_method: {detailed_message: ["/ruby/lib/syntax_suggest/core_ext.rb", 11]}})
+      anonymous_mixin_methods: {instance_method: [[:detailed_message, ["/ruby/lib/syntax_suggest/core_ext.rb", 11]]]})
     assert_empty violations(error)
+  end
+
+  def test_shadowed_anonymous_definitions_are_judged_too
+    base = entry("ActiveRecord::Base", instance_methods: {save: ["#{AR}/base.rb", 5]},
+      anonymous_mixin_methods: {instance_method: [[:foo, ["#{AR}/wrap.rb", 1]], [:foo, ["/app/config/initializers/foo.rb", 2]]]})
+    assert_equal [["ActiveRecord::Base", :instance_method, :foo, "application"]], labels(violations(base))
   end
 end

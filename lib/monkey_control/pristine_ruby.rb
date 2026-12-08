@@ -42,8 +42,14 @@ module MonkeyControl
     # True when the method exists in plain Ruby with this exact location, i.e. it
     # was neither added nor redefined after boot.
     def method?(class_name, type, name, location)
-      methods = methods_of(class_name, type)
-      !methods.nil? && methods.key?(name) && methods[name] == location
+      entry = @classes[class_name]
+      return false if entry.nil?
+
+      own = (type == :singleton_method) ? entry.singleton_methods : entry.instance_methods
+      return true if own.key?(name) && own[name] == location
+
+      # Plain Ruby mixes anonymous modules in too (syntax_suggest into SyntaxError).
+      entry.anonymous_mixin_methods.fetch(type, []).include?([name, location])
     end
 
     def mixin?(class_name, module_name)
@@ -57,17 +63,6 @@ module MonkeyControl
       return [] if entry.nil?
 
       entry.instance_methods.values + entry.singleton_methods.values
-    end
-
-    private
-
-    def methods_of(class_name, type)
-      entry = @classes[class_name]
-      return nil if entry.nil?
-
-      own = (type == :singleton_method) ? entry.singleton_methods : entry.instance_methods
-      # Plain Ruby mixes anonymous modules in too (syntax_suggest into SyntaxError).
-      entry.anonymous_mixin_methods.fetch(type, {}).merge(own)
     end
   end
 end

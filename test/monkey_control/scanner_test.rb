@@ -63,6 +63,26 @@ module MonkeyControlScannerFixtures
     include Outer
   end
 
+  module IncludesMixin
+    include Mixin
+  end
+
+  class IncludesAndPrepends
+    include IncludesMixin
+    prepend Mixin
+  end
+
+  class ShadowedAnonymousMixins
+    include(Module.new {
+      def shadowed
+      end
+    })
+    prepend(Module.new {
+      def shadowed
+      end
+    })
+  end
+
   class AnonymousMixinHost
     OWN_LINE = __LINE__ + 1
     def own
@@ -190,8 +210,8 @@ class MonkeyControl::ScannerTest < Minitest::Test
   def test_methods_of_anonymous_mixins_are_recorded_apart
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::AnonymousMixinHost")
     assert_equal %i[included_anonymously own prepended_anonymously],
-      entry.anonymous_mixin_methods.fetch(:instance_method).keys.sort
-    assert_equal [:extended_anonymously], entry.anonymous_mixin_methods.fetch(:singleton_method).keys
+      entry.anonymous_mixin_methods.fetch(:instance_method).map(&:first).sort
+    assert_equal [:extended_anonymously], entry.anonymous_mixin_methods.fetch(:singleton_method).map(&:first)
   end
 
   def test_named_modules_mixed_in_through_an_anonymous_one_belong_to_the_host
@@ -202,5 +222,15 @@ class MonkeyControl::ScannerTest < Minitest::Test
   def test_captures_private_singleton_methods
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Plain")
     assert_includes entry.singleton_methods.keys, :private_class_method_example
+  end
+
+  def test_direct_prepend_of_a_module_also_included_transitively_is_kept
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::IncludesAndPrepends")
+    assert_equal %w[MonkeyControlScannerFixtures::Mixin MonkeyControlScannerFixtures::IncludesMixin], entry.ancestors
+  end
+
+  def test_every_anonymous_definition_is_kept_even_when_shadowed
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::ShadowedAnonymousMixins")
+    assert_equal [:shadowed, :shadowed], entry.anonymous_mixin_methods.fetch(:instance_method).map(&:first)
   end
 end

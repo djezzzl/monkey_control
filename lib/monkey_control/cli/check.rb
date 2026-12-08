@@ -26,7 +26,7 @@ module MonkeyControl
 
       def run
         config = Config.load(File.join(Dir.pwd, CONFIG_FILE))
-        Bootstrap.create_for(config, app_root: Dir.pwd).load!
+        keeping_stdout_for_the_report { Bootstrap.create_for(config, app_root: Dir.pwd).load! }
 
         snapshot = Scanner.new.call
         provenance = Provenance.new(
@@ -57,6 +57,18 @@ module MonkeyControl
         else
           CLI::EXIT_SUCCESS
         end
+      end
+
+      private
+
+      # Whatever the application prints while booting must not end up mixed
+      # into the (possibly JSON) report.
+      def keeping_stdout_for_the_report
+        original = $stdout
+        $stdout = @stderr
+        yield
+      ensure
+        $stdout = original
       end
     end
   end

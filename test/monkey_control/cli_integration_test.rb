@@ -153,4 +153,42 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       assert_equal "patcher", patch["source_gem"]
     end
   end
+
+  def test_boot_output_does_not_corrupt_the_report
+    write_config("bootstrap: rails\n")
+    File.write(File.join(@tmpdir, "config", "environment.rb"), "puts 'booting'\n", mode: "a")
+
+    stdout, stderr, status = run_cli("check", "--format", "json")
+
+    assert_includes [0, 1], status.exitstatus, "check crashed: #{stderr}"
+    assert JSON.parse(stdout).key?("violations")
+    assert_includes stderr, "booting"
+  end
+
+  def test_rails_application_is_eager_loaded_before_scanning
+    write_config("bootstrap: rails\n")
+    FileUtils.mkdir_p(File.join(@tmpdir, "app", "models"))
+    File.write(File.join(@tmpdir, "app", "models", "lazy.rb"), <<~RUBY)
+      class String
+        def dummy_rails_app_lazy_patch
+        end
+      end
+    RUBY
+    File.write(File.join(@tmpdir, "config", "environment.rb"), <<~RUBY, mode: "a")
+      module Rails
+        def self.application
+          @application ||= Object.new.tap do |app|
+            def app.eager_load!
+              require File.expand_path("../app/models/lazy", __dir__)
+            end
+          end
+        end
+      end
+    RUBY
+
+    patch = find(reported, "String", "dummy_rails_app_lazy_patch")
+
+    refute_nil patch
+    assert_equal "application", patch["source_gem"]
+  end
 end

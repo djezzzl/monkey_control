@@ -57,9 +57,15 @@ module MonkeyControl
     # and those arriving through a named mixin belong to that mixin. Anonymous
     # mixins can't be checked on their own, so what they bring in stays here.
     def own_mixins(mod, parent)
-      mixins = own_ancestors(mod, parent) - [mod]
-      transitive = (mixins - anonymous(mixins)).flat_map { |mixin| ANCESTORS.bind_call(mixin) - [mixin] }
+      chain = own_ancestors(mod, parent)
+      host = chain.index(mod)
+      # Prepended and included sides are pruned apart: a module can be both
+      # included through another mixin and prepended directly.
+      direct_mixins(chain.first(host)) + direct_mixins(chain.drop(host + 1))
+    end
 
+    def direct_mixins(mixins)
+      transitive = (mixins - anonymous(mixins)).flat_map { |mixin| ANCESTORS.bind_call(mixin) - [mixin] }
       mixins - transitive
     end
 
@@ -71,9 +77,10 @@ module MonkeyControl
       mixins.select { |mixin| anonymous?(NAME.bind_call(mixin)) }
     end
 
-    # Earlier mixins in the chain win, as they do at call time.
+    # Every definition counts, not only the first by name: one shadowed by an
+    # earlier mixin may still run through super.
     def mixin_methods(mixins, private:)
-      mixins.reverse.map { |mixin| methods_with_locations(mixin, private: private) }.reduce({}, :merge)
+      mixins.flat_map { |mixin| methods_with_locations(mixin, private: private).to_a }
     end
 
     # A chain always ends with its parent's full chain (superclass, or
