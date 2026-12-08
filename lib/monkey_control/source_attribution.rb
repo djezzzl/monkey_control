@@ -77,6 +77,8 @@ module MonkeyControl
     end
 
     def installed_gem_source(path)
+      # Ignore an enclosing gem checkout, but still recognize gems vendored in the app.
+      path = path.delete_prefix(@app_root) if inside?(path, @app_root)
       match = INSTALLED_GEM_PATH.match(path)
       match && Source.gem(match[:name])
     end

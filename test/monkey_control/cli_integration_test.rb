@@ -394,6 +394,57 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     refute_nil find(reported, "Array", "z_later_patch")
   end
 
+  def test_review_refuses_unrecognized_allowlist_on_eof_or_quit_without_changing_bytes
+    write_config("bootstrap: rails\n")
+    dir = File.join(@tmpdir, ".monkey_control/allowed")
+    FileUtils.mkdir_p(dir)
+    File.binwrite(File.join(dir, "application.yml"), "# legacy approvals\ngenerated_by_old_tool: true\n")
+    before = project_state
+
+    ["", "q\n"].each do |input|
+      _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", input: input)
+      assert_equal before, project_state
+      assert_equal 2, status.exitstatus
+      assert_match(/unrecognized|invalid/i, stderr)
+    end
+  end
+
+  def test_review_refuses_allowlist_directories_and_symlinks_without_changing_files
+    write_config("bootstrap: rails\n")
+    dir = File.join(@tmpdir, ".monkey_control/allowed")
+    FileUtils.mkdir_p(dir)
+    path = File.join(dir, "application.yml")
+    target = File.join(@tmpdir, "original.yml")
+    File.write(target, "entries: []\n")
+
+    [:directory, :symlink].each do |kind|
+      (kind == :directory) ? Dir.mkdir(path) : File.symlink(target, path)
+      before = project_state
+      _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", input: "a\n")
+      assert_equal 2, status.exitstatus, stderr
+      assert_match(/unrecognized|invalid/i, stderr)
+      assert_equal before, project_state
+      assert File.symlink?(path) if kind == :symlink
+      (kind == :directory) ? Dir.rmdir(path) : File.unlink(path)
+    end
+  end
+
+  def test_review_refuses_a_symlinked_allowlist_directory
+    write_config("bootstrap: rails\n")
+    target = File.join(@tmpdir, "original")
+    FileUtils.mkdir_p(target)
+    File.write(File.join(target, "application.yml"), "entries: []\n")
+    FileUtils.mkdir_p(File.join(@tmpdir, ".monkey_control"))
+    File.symlink(target, File.join(@tmpdir, ".monkey_control/allowed"))
+    before = project_state
+
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", input: "a\n")
+
+    assert_equal before, project_state
+    assert_equal 2, status.exitstatus, stderr
+    assert_match(/unrecognized|invalid/i, stderr)
+  end
+
   def test_review_eof_and_skip_do_not_approve_patches
     write_config("bootstrap: rails\n")
     stdout, stderr, status = run_cli("review", "--class", "Array", input: "")
@@ -439,6 +490,44 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal 0, status.exitstatus, stderr
     assert_empty todo_entries
     assert_empty reported
+  end
+
+  def append_duplicate_anonymous_patches
+    append_boot(<<~RUBY)
+      class Array
+        remove_method :dummy_rails_app_sum_squares
+        include(Module.new do
+          def duplicate_application_patch; end
+        end)
+        include(Module.new do
+          def duplicate_application_patch; end
+        end)
+      end
+    RUBY
+  end
+
+  def test_review_prompts_once_per_persisted_identity_for_shadowed_anonymous_methods
+    write_config("bootstrap: rails\n")
+    append_duplicate_anonymous_patches
+    duplicates = reported.select { |entry| entry["class"] == "Array" && entry["name"] == "duplicate_application_patch" }
+    assert_equal 2, duplicates.length
+    assert_equal 2, duplicates.map { |entry| entry["source_location"] }.uniq.length
+
+    stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", input: "a\nt\n")
+
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal 1, stdout.scan("[a]llow").length
+    assert_equal ["duplicate_application_patch"], allowed_entries.map { |entry| entry["name"] }
+    assert_empty todo_entries
+  end
+
+  def test_init_allows_shadowed_anonymous_methods_once_per_persisted_identity
+    append_duplicate_anonymous_patches
+
+    _stdout, stderr, status = run_cli("init", "--preset", "current")
+
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal ["duplicate_application_patch"], allowed_entries.map { |entry| entry["name"] }
   end
 
   def test_review_filters_intersect_and_batch_allow_accepts_all_matching_items

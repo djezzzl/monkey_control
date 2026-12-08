@@ -14,11 +14,11 @@ module MonkeyControl
       def run
         data = configuration
         config = Config.new(data)
-        validate_allowed_files!
+        Allowlist.validate_files!(Scan::ALLOWED_DIR)
         allowlist = Allowlist.load(Scan::ALLOWED_DIR)
         todolist = Todolist.load(Scan::TODO_FILE)
         scan = Scan.new(config, @stderr)
-        observed = scan.call(allowlist: allowlist, todolist: todolist)
+        observed = scan.call(allowlist: allowlist, todolist: todolist).uniq
         baseline = baseline_allowlist(config.preset, scan.rails_version)
         accepted = observed.select do |patch|
           patch.severity != :warning &&
@@ -57,25 +57,6 @@ module MonkeyControl
         data["strict"] = true unless data.key?("strict")
         data["strict_todo"] = false unless data.key?("strict_todo")
         data
-      end
-
-      def validate_allowed_files!
-        return unless Dir.exist?(Scan::ALLOWED_DIR)
-
-        unexpected = Dir.children(Scan::ALLOWED_DIR).reject do |name|
-          path = File.join(Scan::ALLOWED_DIR, name)
-          name.end_with?(".yml") && File.file?(path) && !File.symlink?(path) && allowlist_file?(path)
-        end
-        return if unexpected.empty?
-
-        raise ConfigError, "Unrecognized files in #{Scan::ALLOWED_DIR}: #{unexpected.sort.join(", ")}. Move them aside before init."
-      end
-
-      def allowlist_file?(path)
-        data = YAML.safe_load_file(path, permitted_classes: [Symbol])
-        data.is_a?(Hash) && data["entries"].is_a?(Array)
-      rescue Psych::Exception
-        false
       end
 
       def baseline_allowlist(preset, rails_version)

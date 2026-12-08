@@ -15,10 +15,11 @@ module MonkeyControl
       def run
         validate_batch!
         config = Config.load(Scan::CONFIG_FILE)
+        Allowlist.validate_files!(Scan::ALLOWED_DIR)
         allowlist = Allowlist.load(Scan::ALLOWED_DIR)
         todolist = Todolist.load(Scan::TODO_FILE)
         scan = Scan.new(config, @stderr)
-        patches = scan.call(allowlist: allowlist, todolist: todolist).select do |patch|
+        patches = scan.call(allowlist: allowlist, todolist: todolist).uniq.select do |patch|
           (!filter?(:gem) || patch.source_gem == @options[:gem]) &&
             (!filter?(:class) || patch.class_name == @options[:class])
         end
