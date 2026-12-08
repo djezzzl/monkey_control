@@ -35,14 +35,22 @@ module MonkeyControl
 
       private
 
-      # Keep application output out of reports and interactive prompts.
+      # Redirect the stream as well as the global, for STDOUT-bound loggers.
+      # standard:disable Style/GlobalStdStream
       def keeping_stdout_for_the_report
         original = $stdout
+        saved_stdout = STDOUT.dup
+        STDOUT.reopen(@stderr)
         $stdout = @stderr
         yield
       ensure
+        if saved_stdout
+          STDOUT.reopen(saved_stdout)
+          saved_stdout.close
+        end
         $stdout = original
       end
+      # standard:enable Style/GlobalStdStream
     end
   end
 end

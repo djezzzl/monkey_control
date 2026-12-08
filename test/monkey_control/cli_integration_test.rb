@@ -159,13 +159,32 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
 
   def test_boot_output_does_not_corrupt_the_report
     write_config("bootstrap: rails\n")
-    File.write(File.join(@tmpdir, "config", "environment.rb"), "puts 'booting'\n", mode: "a")
+    File.write(File.join(@tmpdir, "config", "environment.rb"), <<~RUBY, mode: "a")
+      puts "booting"
+      STDOUT.puts "direct boot output"
+      require "logger"
+      Logger.new(STDOUT).info("logger boot output")
+    RUBY
 
     stdout, stderr, status = run_cli("check", "--format", "json")
 
     assert_includes [0, 1], status.exitstatus, "check crashed: #{stderr}"
     assert JSON.parse(stdout).key?("violations")
     assert_includes stderr, "booting"
+    assert_includes stderr, "direct boot output"
+    assert_includes stderr, "logger boot output"
+  end
+
+  def test_review_displays_the_patch_source_before_prompting
+    write_config("bootstrap: rails\n")
+    patch = find(reported, "Array", "dummy_rails_app_sum_squares")
+    path, line = patch.fetch("source_location")
+
+    stdout, stderr, status = run_cli("review", "--gem", "application", "--class", "Array", input: "q\n")
+
+    assert status.success?, stderr
+    assert_includes stdout, "#{path}:#{line}"
+    assert_operator stdout.index("#{path}:#{line}"), :<, stdout.index("[a]llow")
   end
 
   def test_rails_application_is_eager_loaded_before_scanning
