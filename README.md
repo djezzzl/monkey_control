@@ -125,6 +125,13 @@ calls `Rails.application.eager_load!`; `RAILS_ENV` defaults to `test` if unset.
 The executable activates the target bundle before inherited Ruby preloads.
 Application boot output is sent to stderr so stdout can contain the report.
 
+`check`, `init`, and `review` are analysis commands, not installers. MonkeyControl
+disables Bundler's `auto_install` during its bundle setup, even when your
+configuration enables it. Missing dependencies, including a desired Bundler
+version, exit with status **2** and guidance to run `bundle install` first.
+Install explicitly before scanning: installing gems during analysis would
+change the environment being measured.
+
 These commands execute real application/dependency code, initializers, and
 their side effects. Run them only in a **trusted project**, with an appropriate
 environment. They are not a source parser or a sandbox.
@@ -190,7 +197,7 @@ and `severity`.
 | --- | --- |
 | `0` | Clean, non-strict findings, or warnings only with `strict_todo: false` |
 | `1` | Strict-mode violations (including todo warnings if `strict_todo: true`) |
-| `2` | Configuration, bootstrap, missing-baseline, or CLI option errors |
+| `2` | Configuration, bootstrap, missing-dependency/baseline, or CLI option errors |
 | `3` | Unexpected failure |
 
 `review` displays each identity and its source location when available:
