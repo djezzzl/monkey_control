@@ -5,6 +5,7 @@
 # A RubyGems executable wrapper may already have activated incompatible versions.
 require "rbconfig"
 require "bundler"
+require "shellwords"
 
 begin
   # Bundler memoizes a successful, complete setup here; BUNDLE_GEMFILE alone
@@ -18,18 +19,16 @@ begin
 
     if gemfile
       activate = <<~RUBY
-        require "bundler"
-        begin
-          require "bundler/setup"
-        rescue Bundler::BundlerError => e
-          warn "Error: \#{e.message}"
-          exit 2
-        end
         $0 = ARGV.shift
         load $0
       RUBY
-      exec({"BUNDLE_GEMFILE" => gemfile.to_s}, RbConfig.ruby,
-        "-I", File.expand_path("../lib", __dir__), "-e", activate, File.realpath(__FILE__), *ARGV)
+      # Replay inherited options after our setup preload, not before it.
+      rubyopt = ENV["RUBYOPT"]
+      exec({"BUNDLE_GEMFILE" => gemfile.to_s, "RUBYOPT" => nil,
+            "MONKEY_CONTROL_ORIGINAL_RUBYOPT" => rubyopt}, RbConfig.ruby,
+        "-I", File.expand_path("../lib", __dir__),
+        "-r", File.expand_path("../lib/monkey_control/bundle_setup", __dir__),
+        *Shellwords.split(rubyopt.to_s), "-e", activate, File.realpath(__FILE__), *ARGV)
     end
   end
 rescue Bundler::BundlerError, SystemCallError => e

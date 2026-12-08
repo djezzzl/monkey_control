@@ -6,6 +6,7 @@ require "tmpdir"
 require "fileutils"
 require "rubygems/package"
 require "rubygems/installer"
+require "pty"
 
 class MonkeyControl::BundleReexecTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
@@ -13,7 +14,8 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
 
   def setup
     @app = Dir.mktmpdir("bundle-reexec-", __dir__)
-    @env = MonkeyControl::PristineRuby::CLEAN_ENV.merge("BUNDLE_IGNORE_CONFIG" => "1")
+    @env = MonkeyControl::PristineRuby::CLEAN_ENV.merge("BUNDLE_IGNORE_CONFIG" => "1",
+      "BUNDLE_LOCKFILE_CHECKSUMS" => "false")
     @gemfile = File.join(@app, "Gemfile")
     @thor = Gem.loaded_specs.fetch("thor") { Gem::Specification.find_by_name("thor") }
     File.write(@gemfile, <<~RUBY)
@@ -79,6 +81,90 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
 
     assert_includes [0, 1], status.exitstatus, stderr
     assert JSON.parse(stdout).key?("violations"), stderr
+  end
+
+  def test_bundle_setup_precedes_inherited_preloads_and_preserves_ruby_options
+    install_conflicting_thor
+    preloads = File.join(@app, "preloads")
+    FileUtils.mkdir_p(preloads)
+    File.write(File.join(preloads, "ambient_thor.rb"), <<~RUBY)
+      require "thor"
+      File.open("versions", "a") { |file| file.puts Gem.loaded_specs.fetch("thor").version }
+    RUBY
+    File.write(File.join(preloads, "unrelated.rb"), <<~RUBY)
+      at_exit do
+        if defined?(MonkeyControl::CLI)
+          state = [$VERBOSE, Encoding.default_external.name, Encoding.default_internal.name,
+            ENV.fetch("RUBYOPT"), ENV.fetch("RUBYLIB"),
+            ENV.keys.grep(/MONKEY_CONTROL/)]
+          descendant = IO.popen([RbConfig.ruby, "-e", "print Marshal.dump([$VERBOSE, Encoding.default_internal.name, ENV.keys.grep(/MONKEY_CONTROL/)])"], &:read)
+          File.binwrite("preload_state", Marshal.dump([state, Marshal.load(descendant)]))
+        end
+      end
+    RUBY
+    options = "-w -EUTF-8:UTF-8 -rambient_thor -r unrelated"
+    stdout, stderr, status = ruby(EXE, "help", "check",
+      env: {"RUBYOPT" => options, "RUBYLIB" => preloads})
+
+    assert status.success?, stderr
+    assert_includes stdout, "--format"
+    assert_equal ["1.99.0", @thor.version.to_s, @thor.version.to_s],
+      File.readlines(File.join(@app, "versions"), chomp: true)
+    state, descendant = Marshal.load(File.binread(File.join(@app, "preload_state")))
+    assert_equal [true, "UTF-8", "UTF-8"], state.take(3)
+    assert_includes state[3], options
+    assert_includes state[4].split(File::PATH_SEPARATOR), preloads
+    assert_empty state[5]
+    assert_equal [true, "UTF-8", []], descendant
+  end
+
+  def test_terminal_bundle_setup_failure_is_a_user_error
+    env = {"BUNDLE_FROZEN" => "1", "BUNDLE_PATH" => File.join(@app, "missing-gems")}
+    output, status = ruby_in_terminal(EXE, "help", env: env)
+
+    assert_equal 2, status.exitstatus, output
+    assert_match(/Could not find.*thor/m, output)
+    refute_match(/from .*:\d+|Traceback/, output)
+
+    _stdout, stderr, status = ruby(EXE, "help", env: env)
+    assert_equal 2, status.exitstatus, stderr
+    assert_match(/Could not find.*thor/m, stderr)
+    refute_match(/from .*:\d+|Traceback/, stderr)
+  end
+
+  def test_terminal_reexec_preserves_success_and_violation_exit_statuses
+    output, status = ruby_in_terminal(EXE, "help", "check")
+
+    assert_equal 0, status.exitstatus, output
+    assert_includes output, "--format"
+
+    File.write(File.join(@app, ".monkey_control.yml"), "preset: core\nbootstrap: rails\n")
+    FileUtils.mkdir_p(File.join(@app, "config"))
+    File.write(File.join(@app, "config/environment.rb"), <<~RUBY)
+      class String
+        def reexec_fixture_patch; end
+      end
+    RUBY
+    output, status = ruby_in_terminal(EXE, "check", "--format", "json")
+
+    assert_equal 1, status.exitstatus, output
+    assert_includes output, "reexec_fixture_patch"
+  end
+
+  def ruby_in_terminal(*args, env: {})
+    output = +""
+    status = nil
+    PTY.spawn(@env.merge(env), RbConfig.ruby, "-I", File.join(ROOT, "lib"),
+      *args, chdir: @app) do |reader, writer, pid|
+      writer.close
+      begin
+        loop { output << reader.readpartial(4096) }
+      rescue EOFError, Errno::EIO
+        # PTYs report EOF as EIO on Linux.
+      end
+      _, status = Process.wait2(pid)
+    end
+    [output, status]
   end
 
   def test_discovers_a_gemfile_in_a_parent_directory
