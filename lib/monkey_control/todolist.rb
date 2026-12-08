@@ -51,9 +51,11 @@ module MonkeyControl
     end
 
     def present?(class_name, type, name, gem)
-      @entries.any? do |e|
-        e.class_name == class_name && e.type == type && e.name == name && e.source_gem == gem
-      end
+      @entries.any? { |e| matches?(e, class_name, type, name, gem) }
+    end
+
+    def remove(class_name, type, name, gem)
+      @entries.reject! { |e| matches?(e, class_name, type, name, gem) }
     end
 
     def save(path)
@@ -68,6 +70,10 @@ module MonkeyControl
     end
 
     private
+
+    def matches?(entry, class_name, type, name, gem)
+      entry.class_name == class_name && entry.type == type && entry.name == name && entry.source_gem == gem
+    end
 
     def serialize(entry)
       {

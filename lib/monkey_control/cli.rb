@@ -38,7 +38,7 @@ module MonkeyControl
     desc "init", "Initialize MonkeyControl in this project"
     option :preset, type: :string, enum: %w[core rails current], desc: "Baseline preset to seed from"
     option :bootstrap, type: :string, enum: %w[rails bundler], desc: "Override bootstrap auto-detection"
-    option :force, type: :boolean, default: false, desc: "Overwrite existing config"
+    option :force, type: :boolean, default: false, desc: "Replace existing config and allowlists"
     def init
       require_relative "cli/init"
       Thread.current[:monkey_control_exit_code] =

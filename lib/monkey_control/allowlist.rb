@@ -48,6 +48,11 @@ module MonkeyControl
       @by_gem[gem] << Entry.new(class_name: class_name, type: type, name: name, source_location: source_location)
     end
 
+    def allow(patch)
+      add(gem: patch.source_gem, class_name: patch.class_name, type: patch.type,
+        name: patch.name, source_location: patch.source_location&.join(":"))
+    end
+
     def allowed?(class_name, type, name, gem)
       entries = @by_gem[gem]
       return false if entries.empty?
@@ -63,11 +68,12 @@ module MonkeyControl
       @by_gem.keys
     end
 
-    def save(dir, ruby_version:, rails_version:)
+    def save(dir, ruby_version:, rails_version:, sources: gems)
       FileUtils.mkdir_p(dir)
       generated_at = Time.now.utc.iso8601
 
-      @by_gem.each do |gem, entries|
+      sources.each do |gem|
+        entries = @by_gem.fetch(gem)
         path = File.join(dir, "#{gem}.yml")
         tmp_path = "#{path}.tmp"
 

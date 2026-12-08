@@ -8,7 +8,7 @@ module MonkeyControl
       @baselines_dir = baselines_dir
     end
 
-    def find(preset:, ruby:, rails:)
+    def find(preset:, ruby:, rails:, stderr: $stderr)
       return nil if preset == "current" || preset == "none"
 
       ruby_minor = minor_version(ruby)
@@ -19,6 +19,10 @@ module MonkeyControl
       candidate = best_candidate(candidates, ruby_minor: ruby_minor, rails_minor: rails_minor)
       raise BaselineNotFoundError, baseline_not_found_message(preset, ruby, rails) if candidate.nil?
 
+      if parse_versions(candidate) != [ruby_minor, rails_minor]
+        runtime = ["Ruby #{ruby}", ("Rails #{rails}" if rails_minor)].compact.join(", ")
+        stderr.puts "Warning: no exact preset for #{runtime}; using older baseline #{File.basename(candidate)}."
+      end
       candidate
     end
 

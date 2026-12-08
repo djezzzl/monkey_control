@@ -22,7 +22,34 @@ gem install UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
 
 ## Usage
 
-TODO: Write usage instructions here
+Run `bundle exec monkey_control init` from the project root. It detects Rails
+(`config/environment.rb`) or uses Bundler with the core preset. A matching
+Ruby/Rails preset approves only patches observed from the same known source;
+patches with an unknown source remain for review. Init warns if it selects a
+baseline for an older Ruby or Rails minor version. If no
+compatible baseline ships with the gem, init reports that without writing a
+config. To explicitly accept everything currently observed instead, run:
+
+```bash
+bundle exec monkey_control init --preset=current
+bundle exec monkey_control check
+```
+
+Commit `.monkey_control.yml`, `.monkey_control/allowed/`, and any
+`.monkey_control/todo.yml` so CI can flag new patches. Init requires `--force`
+to replace existing allowlists, even if the configuration is missing.
+Only one `init` or `review` can run per project at a time; retry after the
+other command finishes. Leave `.monkey_control/write.lock` untracked.
+
+Run `bundle exec monkey_control review` to allow a patch, record it as a todo
+(warning), or skip it. Quit or end input to save decisions made so far.
+Review can promote a todo to the allowlist. Filter with `--gem` (source key,
+including `application`) or `--class`; bulk changes require a filter:
+
+```bash
+bundle exec monkey_control review --gem=application --batch=todo
+bundle exec monkey_control review --class=Array --batch=allow
+```
 
 ## Development
 

@@ -32,8 +32,19 @@ class MonkeyControl::PresetsTest < Minitest::Test
 
   def test_falls_back_to_nearest_when_no_exact_match
     # We have rails-7.1 and rails-8.0 but not 7.2 — closest minor under 7.2 is 7.1
-    path = @presets.find(preset: "rails", ruby: "3.3.2", rails: "7.2.1")
-    assert_equal File.join(@baselines_dir, "ruby-3.3-rails-7.1.yml"), path
+    _, stderr = capture_io do
+      path = @presets.find(preset: "rails", ruby: "3.3.2", rails: "7.2.1")
+      assert_equal File.join(@baselines_dir, "ruby-3.3-rails-7.1.yml"), path
+    end
+    assert_includes stderr, "ruby-3.3-rails-7.1.yml"
+    assert_includes stderr, "7.2"
+  end
+
+  def test_warns_about_older_core_minor_but_not_a_patch_version_difference
+    _, stderr = capture_io { @presets.find(preset: "core", ruby: "3.5.0", rails: nil) }
+    assert_includes stderr, "ruby-3.4.yml"
+    assert_includes stderr, "3.5"
+    assert_silent { @presets.find(preset: "core", ruby: "3.4.9", rails: "8.0.0") }
   end
 
   def test_raises_baseline_not_found_when_no_candidates
