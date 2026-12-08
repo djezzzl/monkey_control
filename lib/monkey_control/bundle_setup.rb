@@ -1,9 +1,5 @@
 # frozen_string_literal: true
 
-# Restore the caller's options before Bundler captures its original environment.
-# Only this interpreter needs our preload; descendants get normal Bundler setup.
-ENV["RUBYOPT"] = ENV.delete("MONKEY_CONTROL_ORIGINAL_RUBYOPT")
-
 require "bundler"
 
 begin

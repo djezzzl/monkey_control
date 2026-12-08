@@ -17,13 +17,12 @@ begin
     end
 
     if gemfile
-      # Replay inherited options after our setup preload, not before it.
-      rubyopt = ENV["RUBYOPT"]
-      exec({"BUNDLE_GEMFILE" => gemfile.to_s, "RUBYOPT" => nil,
-            "MONKEY_CONTROL_ORIGINAL_RUBYOPT" => rubyopt}, RbConfig.ruby,
+      # Command-line preloads run before RUBYOPT preloads. Let Ruby parse its
+      # own option syntax instead of translating environment tokens into argv.
+      exec({"BUNDLE_GEMFILE" => gemfile.to_s}, RbConfig.ruby,
         "-I", File.expand_path("../lib", __dir__),
         "-r", File.expand_path("../lib/monkey_control/bundle_setup", __dir__),
-        *rubyopt.to_s.split, File.realpath(__FILE__), *ARGV)
+        File.realpath(__FILE__), *ARGV)
     end
   end
 rescue Bundler::BundlerError, SystemCallError => e

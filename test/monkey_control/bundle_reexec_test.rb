@@ -118,6 +118,24 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
     assert_equal [true, "UTF-8", []], descendant
   end
 
+  def test_rubyopt_accepts_dashless_switches_before_bundle_activation
+    install_conflicting_thor
+    preload = File.join(@app, "dashless.rb")
+    File.write(preload, <<~RUBY)
+      require "thor"
+      File.open("dashless_versions", "a") do |file|
+        file.puts [Gem.loaded_specs.fetch("thor").version.to_s, $VERBOSE].inspect
+      end
+    RUBY
+
+    stdout, stderr, status = ruby(EXE, "help", "check", env: {"RUBYOPT" => "w r#{preload}"})
+
+    assert status.success?, stderr
+    assert_includes stdout, "--format"
+    assert_equal [["1.99.0", true].inspect, [@thor.version.to_s, true].inspect],
+      File.readlines(File.join(@app, "dashless_versions"), chomp: true)
+  end
+
   def test_rubyopt_keeps_literal_quotes_in_preload_paths
     preload = File.join(@app, "caller's_preload.rb")
     File.write(preload, 'File.open("preload_calls", "a") { |file| file.puts "loaded" }')
