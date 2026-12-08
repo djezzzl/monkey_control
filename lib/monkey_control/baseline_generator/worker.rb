@@ -44,6 +44,11 @@ module MonkeyControl
         return nil unless location
 
         path, line = location
+        if (caller = SourceAttribution::EVAL_CALLER.match(path))
+          normalized, = portable_location([caller[1], line])
+          return [path.sub(caller[1], normalized), line]
+        end
+
         roots = Gem.loaded_specs.values.map { |spec| [spec.full_gem_path, "gems/#{spec.name}-#{spec.version}"] }
         roots.concat(SourceAttribution.stdlib_dirs.map { |dir| [dir, "ruby-stdlib"] })
         root, replacement = roots.sort_by { |dir, _| -dir.length }.find do |dir, _|
