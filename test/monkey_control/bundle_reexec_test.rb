@@ -358,6 +358,37 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
     assert_includes stderr, "monkey_control_missing_fixture"
   end
 
+  def test_analysis_commands_never_auto_install_missing_dependencies
+    File.write(@gemfile, "\ngem 'monkey_control_missing_fixture', '= 0.0.0'\n", mode: "a")
+
+    %w[check init review].each do |command|
+      stdout, stderr, status = ruby(EXE, command, env: {"BUNDLE_AUTO_INSTALL" => "true"})
+
+      assert_equal 2, status.exitstatus, stderr
+      assert_empty stdout
+      assert_includes stderr, "bundle install"
+      refute_includes stderr, "Automatically installing"
+    end
+  end
+
+  def test_missing_desired_bundler_requires_an_explicit_install
+    version = "#{Bundler.gem_version.segments.take(2).join(".")}.998"
+    [{"BUNDLE_VERSION" => version}, {"BUNDLER_VERSION" => version}, {}].each do |selection|
+      if selection.empty?
+        lockfile = "#{@gemfile}.lock"
+        File.write(lockfile, File.read(lockfile).sub(/BUNDLED WITH\n\s+\S+/, "BUNDLED WITH\n   #{version}"))
+      end
+      stdout, stderr, status = ruby(EXE, "help", "check",
+        env: {"BUNDLE_AUTO_INSTALL" => "true"}.merge(selection))
+
+      assert_equal 2, status.exitstatus, stderr
+      assert_empty stdout
+      assert_includes stderr, "Bundler #{version}"
+      assert_includes stderr, "bundle install"
+      refute_includes stderr, "Automatically installing"
+    end
+  end
+
   def test_reexec_preserves_interactive_io_and_uses_the_current_ruby
     File.write(File.join(@app, ".monkey_control.yml"), "preset: core\nbootstrap: rails\n")
     FileUtils.mkdir_p(File.join(@app, "config"))
