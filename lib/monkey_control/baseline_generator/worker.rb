@@ -17,8 +17,12 @@ module MonkeyControl
         provenance = Provenance.new(snapshot: snapshot, pristine: PristineRuby.capture, attribution: attribution)
         violations = Policy.new(snapshot: snapshot, provenance: provenance,
           allowlist: Allowlist.new, todolist: Todolist.new).violations
-        entries = violations.map do |patch|
-          if %w[application unknown].include?(patch.source_gem)
+        entries = violations.filter_map do |patch|
+          # Application code is never a curated approval, including the default
+          # Rails app's ApplicationHelper mixin. Users review it explicitly.
+          next if patch.source_gem == "application"
+
+          if patch.source_gem == "unknown"
             raise Error, "Uncurated #{patch.source_gem} patch: #{patch.class_name} #{patch.name}"
           end
           {

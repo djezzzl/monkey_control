@@ -40,7 +40,7 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
     end
   end
 
-  def test_rails_generation_eager_loads_and_refuses_application_approvals
+  def test_rails_generation_eager_loads_without_approving_application_patches
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "config"))
       marker = File.join(dir, "eager_loaded")
@@ -62,10 +62,10 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
         MonkeyControl::BaselineGenerator.new.generate(output: #{output.dump}, bootstrap: "rails")
       RUBY
       _stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-e", script, chdir: dir)
-      refute status.success?
-      assert_includes stderr, "Uncurated application patch"
+      assert status.success?, stderr
       assert File.exist?(marker), "Rails application was not eager loaded"
-      refute File.exist?(output)
+      entries = YAML.safe_load_file(output).fetch("entries")
+      refute entries.any? { |entry| entry["source_gem"] == "application" || entry["name"] == "application_patch" }
     end
   end
 

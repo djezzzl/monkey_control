@@ -20,8 +20,9 @@ bundle exec rake monkey_control:generate_baseline OUTPUT=baseline.yml
 Alternatively, pass the task file directly with `rake -f`. Rails is detected by
 `config/environment.rb`; `BOOTSTRAP=bundler` or `BOOTSTRAP=rails` overrides this.
 Rails boot uses `RAILS_ENV` (default: `test`) and always calls `eager_load!`.
-Boot failures, untraceable patches, and application patches fail generation,
-leaving the previous output untouched. Generate only in a **fresh** environment,
+Boot failures and untraceable patches fail generation, leaving the previous
+output untouched. Application patches are excluded from curated approvals.
+Generate only in a **fresh** environment,
 review the resulting approvals, and never curate from a production application.
 
 Generation starts a new process using the current Ruby, removing Ruby preloads
@@ -47,8 +48,11 @@ The policy itself has no standard-library exemptions.
    `OUTPUT=/checkout/lib/monkey_control/baselines/ruby-4.0-rails-8.1.yml`.
 5. In both environments, run `bundle exec monkey_control init --preset core`
    (or `rails`), then `bundle exec monkey_control check --format json`.
-   The clean report should contain no violations. A new application patch
-   must still be reported. Different dependency versions may need review.
+   The core report should contain no violations. Rails application-specific
+   patches, including `ApplicationHelper` mixed into the framework-generated
+   `ApplicationController::HelperMethods`, require explicit review. A new
+   application patch must still be reported. Different dependency versions
+   may need review.
 
 The combined YAML uses `version`, `ruby`, `rails`, `gems` and `entries`. Each
 entry has `class`, `type`, `name`, `source_gem` (the actual Source key), and

@@ -45,13 +45,8 @@ module MonkeyControl
     def compute_owner(class_name)
       return plain_ruby_owner(class_name) if @pristine.defines?(class_name)
 
-      # Frameworks generate helper/association modules inside application classes.
-      # They are part of that application's namespace, not patches to a library.
-      namespace_owner = enclosing_namespace_owner(class_name)
-      return namespace_owner if namespace_owner&.application?
-
       defining_file_source(class_name) ||
-        namespace_owner ||
+        enclosing_namespace_owner(class_name) ||
         dominant_method_source(class_name) ||
         Source::NATIVE_EXTENSION
     end
