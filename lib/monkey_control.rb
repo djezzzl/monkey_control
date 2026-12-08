@@ -1,8 +1,21 @@
 # frozen_string_literal: true
 
 require_relative "monkey_control/version"
+require_relative "monkey_control/error"
+require_relative "monkey_control/snapshot"
+require_relative "monkey_control/violation"
+require_relative "monkey_control/scanner"
+require_relative "monkey_control/source"
+require_relative "monkey_control/source_attribution"
+require_relative "monkey_control/pristine_ruby"
+require_relative "monkey_control/provenance"
+require_relative "monkey_control/allowlist"
+require_relative "monkey_control/todolist"
+require_relative "monkey_control/policy"
+require_relative "monkey_control/config"
+require_relative "monkey_control/bootstrap"
+require_relative "monkey_control/reporter"
+require_relative "monkey_control/presets"
 
 module MonkeyControl
-  class Error < StandardError; end
-  # Your code goes here...
 end

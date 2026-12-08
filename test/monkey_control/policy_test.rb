@@ -1,0 +1,226 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class MonkeyControl::PolicyTest < Minitest::Test
+  FakeSpec = Struct.new(:name, :full_gem_path)
+
+  AS = "/gems/activesupport-7.1/lib"
+  AR = "/gems/activerecord-7.1/lib"
+
+  def setup
+    @attribution = MonkeyControl::SourceAttribution.new(
+      specs: [
+        FakeSpec.new("activesupport", "/gems/activesupport-7.1"),
+        FakeSpec.new("activerecord", "/gems/activerecord-7.1"),
+        FakeSpec.new("devise", "/gems/devise-4.9")
+      ],
+      app_root: "/app",
+      stdlib_dirs: ["/ruby/lib"]
+    )
+    # Plain Ruby, as far as these tests are concerned.
+    @pristine = snapshot(
+      entry("String", instance_methods: {length: nil, upcase: nil}),
+      entry("Array", instance_methods: {map: nil}),
+      entry("Object", ancestors: ["Kernel"]),
+      entry("Comparable"),
+      entry("Kernel"),
+      entry("SyntaxError", anonymous_mixin_methods: {instance_method: [[:detailed_message, ["/ruby/lib/syntax_suggest/core_ext.rb", 11]]]})
+    )
+    @constant_files = {
+      "ActiveRecord::Base" => "#{AR}/base.rb",
+      "ActiveSupport::Tryable" => "#{AS}/try.rb",
+      "Devise::Models" => "/gems/devise-4.9/lib/models.rb",
+      "FooClass" => "/app/app/models/foo_class.rb",
+      "Set" => "/ruby/lib/set.rb"
+    }
+  end
+
+  def entry(name, instance_methods: {}, singleton_methods: {}, ancestors: [], singleton_ancestors: [], anonymous_mixin_methods: {})
+    MonkeyControl::Snapshot::ClassEntry.new(
+      name: name, ancestors: ancestors, singleton_ancestors: singleton_ancestors,
+      instance_methods: instance_methods, singleton_methods: singleton_methods,
+      anonymous_mixin_methods: anonymous_mixin_methods
+    )
+  end
+
+  def snapshot(*entries)
+    MonkeyControl::Snapshot.new(classes: entries.to_h { |e| [e.name, e] })
+  end
+
+  def violations(*entries, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new, excluded_sources: [])
+    snap = snapshot(*entries)
+    provenance = MonkeyControl::Provenance.new(
+      snapshot: snap,
+      pristine: MonkeyControl::PristineRuby.new(@pristine),
+      attribution: @attribution,
+      constant_locator: @constant_files.method(:[])
+    )
+    MonkeyControl::Policy.new(snapshot: snap, allowlist: allowlist, todolist: todo, provenance: provenance,
+      excluded_sources: excluded_sources).violations
+  end
+
+  def labels(list)
+    list.map { |v| [v.class_name, v.type, v.name, v.source_gem] }
+  end
+
+  def test_plain_ruby_is_not_a_patch
+    assert_empty violations(entry("String", instance_methods: {length: nil, upcase: nil}))
+  end
+
+  def test_gem_class_spread_over_several_files_of_the_gem_is_not_a_patch
+    assert_empty violations(entry("ActiveRecord::Base",
+      instance_methods: {save: ["#{AR}/persistence.rb", 1], valid?: ["#{AR}/validations.rb", 9]}))
+  end
+
+  def test_gem_method_on_core_class_is_a_patch
+    result = violations(entry("String", instance_methods: {length: nil, blank?: ["#{AS}/blank.rb", 24]}))
+
+    assert_equal [["String", :instance_method, :blank?, "activesupport"]], labels(result)
+    assert_equal :violation, result.first.severity
+    assert_equal ["#{AS}/blank.rb", 24], result.first.source_location
+  end
+
+  def test_application_method_on_core_class_is_a_patch
+    result = violations(entry("Array", instance_methods: {map: nil, sum_squares: ["/app/config/application.rb", 3]}))
+
+    assert_equal [["Array", :instance_method, :sum_squares, "application"]], labels(result)
+  end
+
+  def test_application_methods_on_application_class_are_not_patches
+    assert_empty violations(entry("FooClass",
+      instance_methods: {bar: ["/app/app/models/foo_class.rb", 2], baz: ["/app/lib/foo_ext.rb", 1]}))
+  end
+
+  def test_redefining_a_core_method_is_a_patch
+    result = violations(entry("String", instance_methods: {upcase: ["#{AS}/upcase.rb", 1]}))
+
+    assert_equal [["String", :instance_method, :upcase, "activesupport"]], labels(result)
+  end
+
+  def test_new_native_method_on_core_class_is_a_native_extension_patch
+    result = violations(entry("Array", instance_methods: {map: nil, to_json: nil}))
+
+    assert_equal [["Array", :instance_method, :to_json, "native-extension"]], labels(result)
+  end
+
+  def test_native_methods_of_a_gem_class_belong_to_the_gem
+    assert_empty violations(entry("ActiveRecord::Base", instance_methods: {fast_path: nil}))
+  end
+
+  def test_application_method_on_gem_class_is_a_patch
+    result = violations(entry("ActiveRecord::Base",
+      singleton_methods: {where: ["#{AR}/querying.rb", 1], app_scope: ["/app/config/initializers/ar.rb", 4]}))
+
+    assert_equal [["ActiveRecord::Base", :singleton_method, :app_scope, "application"]], labels(result)
+  end
+
+  def test_stdlib_method_on_core_class_is_a_patch
+    result = violations(entry("Array", instance_methods: {to_set: ["/ruby/lib/set.rb", 10]}))
+
+    assert_equal [["Array", :instance_method, :to_set, "ruby-stdlib"]], labels(result)
+  end
+
+  def test_untraceable_code_is_always_a_patch
+    result = violations(entry("String", instance_methods: {evilled: ["(eval)", 1]}))
+
+    assert_equal [["String", :instance_method, :evilled, "unknown"]], labels(result)
+  end
+
+  def test_foreign_mixin_is_a_patch
+    result = violations(
+      entry("ActiveRecord::Base", ancestors: ["Devise::Models"]),
+      entry("Devise::Models")
+    )
+
+    assert_equal [["ActiveRecord::Base", :ancestor, "Devise::Models", "devise"]], labels(result)
+  end
+
+  def test_gem_mixin_into_core_class_is_a_patch
+    result = violations(entry("Object", ancestors: ["ActiveSupport::Tryable", "Kernel"]))
+
+    assert_equal [["Object", :ancestor, "ActiveSupport::Tryable", "activesupport"]], labels(result)
+  end
+
+  def test_core_mixins_are_not_patches
+    assert_empty violations(entry("ActiveRecord::Base", ancestors: ["Comparable"]))
+  end
+
+  def test_application_class_may_mix_in_anything
+    assert_empty violations(entry("FooClass", ancestors: ["Devise::Models"]))
+  end
+
+  def test_allowlist_suppresses_patch
+    allowed = MonkeyControl::Allowlist.new
+    allowed.add(gem: "application", class_name: "Array", type: :instance_method, name: :sum_squares, source_location: nil)
+
+    assert_empty violations(entry("Array", instance_methods: {sum_squares: ["/app/x.rb", 1]}), allowlist: allowed)
+  end
+
+  def test_todolist_downgrades_to_warning
+    todo = MonkeyControl::Todolist.new
+    todo.add(class_name: "String", type: :instance_method, name: :blank?, source_gem: "activesupport", source_location: nil)
+
+    result = violations(entry("String", instance_methods: {blank?: ["#{AS}/blank.rb", 24]}), todo: todo)
+
+    assert_equal [:warning], result.map(&:severity)
+  end
+
+  def test_patches_from_excluded_sources_are_ignored
+    string = entry("String", instance_methods: {length: nil, upcase: nil, squish: ["#{AS}/string.rb", 1]})
+    refute_empty violations(string)
+    assert_empty violations(string, excluded_sources: ["activesupport"])
+  end
+
+  def test_gem_including_an_anonymous_module_into_a_core_class_is_a_patch
+    string = entry("String", instance_methods: {length: nil, upcase: nil},
+      anonymous_mixin_methods: {instance_method: [[:foo, ["#{AS}/string.rb", 3]]]})
+    assert_equal [["String", :instance_method, :foo, "activesupport"]], labels(violations(string))
+  end
+
+  def test_gem_extending_a_core_class_with_an_anonymous_module_is_a_patch
+    string = entry("String", instance_methods: {length: nil, upcase: nil},
+      anonymous_mixin_methods: {singleton_method: [[:foo, ["#{AS}/string.rb", 3]]]})
+    assert_equal [["String", :singleton_method, :foo, "activesupport"]], labels(violations(string))
+  end
+
+  def test_gem_prepending_an_anonymous_override_to_a_core_class_is_a_patch
+    string = entry("String", instance_methods: {length: nil, upcase: nil},
+      anonymous_mixin_methods: {instance_method: [[:upcase, ["#{AS}/string.rb", 3]]]})
+    assert_equal [["String", :instance_method, :upcase, "activesupport"]], labels(violations(string))
+  end
+
+  def test_anonymous_mixins_of_application_classes_are_not_patches
+    model = entry("FooClass", instance_methods: {bar: ["/app/app/models/foo_class.rb", 2]},
+      anonymous_mixin_methods: {instance_method: [[:name, ["#{AR}/attribute_methods.rb", 9]]]})
+    assert_empty violations(model)
+  end
+
+  def test_gem_generated_methods_on_application_classes_are_not_patches
+    model = entry("FooClass", instance_methods: {bar: ["/app/app/models/foo_class.rb", 2]},
+      singleton_methods: {active: ["#{AR}/enum.rb", 40]})
+    assert_empty violations(model)
+  end
+
+  def test_anonymous_mixins_plain_ruby_has_are_not_patches
+    error = entry("SyntaxError",
+      anonymous_mixin_methods: {instance_method: [[:detailed_message, ["/ruby/lib/syntax_suggest/core_ext.rb", 11]]]})
+    assert_empty violations(error)
+  end
+
+  def test_shadowed_anonymous_definitions_are_judged_too
+    base = entry("ActiveRecord::Base", instance_methods: {save: ["#{AR}/base.rb", 5]},
+      anonymous_mixin_methods: {instance_method: [[:foo, ["#{AR}/wrap.rb", 1]], [:foo, ["/app/config/initializers/foo.rb", 2]]]})
+    assert_equal [["ActiveRecord::Base", :instance_method, :foo, "application"]], labels(violations(base))
+  end
+
+  def test_approving_an_include_does_not_approve_extending_with_the_same_module
+    allowed = MonkeyControl::Allowlist.new
+    allowed.add(gem: "devise", class_name: "ActiveRecord::Base", type: :ancestor, name: "Devise::Models", source_location: nil)
+    base = entry("ActiveRecord::Base", ancestors: ["Devise::Models"], singleton_ancestors: ["Devise::Models"])
+
+    result = violations(base, allowlist: allowed)
+
+    assert_equal [["ActiveRecord::Base", :singleton_ancestor, "Devise::Models", "devise"]], labels(result)
+  end
+end

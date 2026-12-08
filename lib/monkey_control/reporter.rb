@@ -1,0 +1,80 @@
+# frozen_string_literal: true
+
+require "json"
+
+module MonkeyControl
+  class Reporter
+    FORMATS = %i[human json].freeze
+
+    def initialize(io: $stdout, format: :human)
+      raise ArgumentError, "format must be one of #{FORMATS}" unless FORMATS.include?(format)
+      @io = io
+      @format = format
+    end
+
+    def report(violations)
+      case @format
+      when :human then report_human(violations)
+      when :json then report_json(violations)
+      end
+    end
+
+    private
+
+    def report_human(violations)
+      if violations.empty?
+        @io.puts "✓ No violations found."
+        return
+      end
+
+      by_severity = violations.group_by(&:severity)
+      violations_only = by_severity[:violation] || []
+      warnings_only = by_severity[:warning] || []
+
+      unless violations_only.empty?
+        @io.puts "✗ #{violations_only.length} violation(s):"
+        print_grouped(violations_only)
+      end
+
+      unless warnings_only.empty?
+        @io.puts
+        @io.puts "⚠ #{warnings_only.length} warning(s) (in todo.yml — debt to address):"
+        print_grouped(warnings_only)
+      end
+    end
+
+    def print_grouped(list)
+      list.group_by(&:source_gem).sort_by { |gem, _| gem.to_s }.each do |gem, vs|
+        @io.puts "  #{gem}:"
+        vs.each { |v| @io.puts "    #{format_one(v)}" }
+      end
+    end
+
+    def format_one(v)
+      label = case v.type
+      when :instance_method then "#{v.class_name}##{v.name}"
+      when :singleton_method then "#{v.class_name}.#{v.name}"
+      when :ancestor then "#{v.class_name} <- #{v.name}"
+      when :singleton_ancestor then "#{v.class_name}.singleton_class <- #{v.name}"
+      end
+      loc = v.source_location ? "  (#{v.source_location[0]}:#{v.source_location[1]})" : ""
+      "#{label}#{loc}"
+    end
+
+    def report_json(violations)
+      @io.puts JSON.pretty_generate(
+        count: violations.length,
+        violations: violations.map do |v|
+          {
+            "class" => v.class_name,
+            "type" => v.type.to_s,
+            "name" => v.name.to_s,
+            "source_gem" => v.source_gem.to_s,
+            "source_location" => v.source_location,
+            "severity" => v.severity.to_s
+          }
+        end
+      )
+    end
+  end
+end

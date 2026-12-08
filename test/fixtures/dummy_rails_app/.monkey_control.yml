@@ -1,0 +1,3 @@
+preset: rails
+bootstrap: rails
+strict: true

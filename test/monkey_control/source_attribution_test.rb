@@ -1,0 +1,68 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class MonkeyControl::SourceAttributionTest < Minitest::Test
+  FakeSpec = Struct.new(:name, :full_gem_path, :extension_dir)
+  Source = MonkeyControl::Source
+
+  def setup
+    @attr = MonkeyControl::SourceAttribution.new(
+      specs: [
+        FakeSpec.new("activesupport", "/gems/activesupport-7.1.2"),
+        FakeSpec.new("devise", "/app/vendor/bundle/gems/devise-4.9.0",
+          "/app/vendor/bundle/extensions/x86_64-linux/4.0.0/devise-4.9.0")
+      ],
+      app_root: "/app",
+      stdlib_dirs: ["/ruby/lib/ruby/3.4.0"]
+    )
+  end
+
+  def test_path_inside_gem
+    assert_equal Source.gem("activesupport"), @attr.source_for("/gems/activesupport-7.1.2/lib/foo.rb")
+  end
+
+  def test_path_inside_app_root
+    assert_equal Source::APPLICATION, @attr.source_for("/app/lib/my_code.rb")
+  end
+
+  def test_gem_vendored_inside_app_belongs_to_gem
+    assert_equal Source.gem("devise"), @attr.source_for("/app/vendor/bundle/gems/devise-4.9.0/lib/devise.rb")
+  end
+
+  def test_vendored_gem_extension_dir_belongs_to_gem
+    path = "/app/vendor/bundle/extensions/x86_64-linux/4.0.0/devise-4.9.0/devise/ext.rb"
+    assert_equal Source.gem("devise"), @attr.source_for(path)
+  end
+
+  def test_path_inside_stdlib
+    assert_equal Source::STDLIB, @attr.source_for("/ruby/lib/ruby/3.4.0/set.rb")
+  end
+
+  def test_internal_path_is_core
+    assert_equal Source::CORE, @attr.source_for("<internal:array>")
+  end
+
+  def test_installed_gem_outside_bundle_is_named_by_directory
+    assert_equal Source.gem("oj"), @attr.source_for("/home/me/.gem/ruby/3.4.0/gems/oj-3.16.1/lib/oj.rb")
+  end
+
+  def test_eval_is_attributed_to_the_file_calling_it
+    assert_equal Source.gem("activesupport"), @attr.source_for("(eval at /gems/activesupport-7.1.2/lib/foo.rb:208)")
+  end
+
+  def test_untraceable_paths_are_unknown
+    assert_equal Source::UNKNOWN, @attr.source_for("(eval)")
+    assert_equal Source::UNKNOWN, @attr.source_for("(irb)")
+    assert_equal Source::UNKNOWN, @attr.source_for("/somewhere/else/file.rb")
+  end
+
+  def test_sibling_directory_with_common_prefix_is_not_inside
+    assert_equal Source::UNKNOWN, @attr.source_for("/application/x.rb")
+  end
+
+  def test_factory_from_bundler
+    skip "requires Bundler" unless defined?(::Bundler)
+    assert_kind_of MonkeyControl::SourceAttribution, MonkeyControl::SourceAttribution.from_bundler(app_root: Dir.pwd)
+  end
+end

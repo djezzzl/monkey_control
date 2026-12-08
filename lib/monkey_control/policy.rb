@@ -1,0 +1,86 @@
+# frozen_string_literal: true
+
+require_relative "violation"
+
+module MonkeyControl
+  # Finds every method or mixin a class carries that its owner didn't write,
+  # and grades each one against the allowlist and todo list.
+  class Policy
+    Patch = Data.define(:class_name, :type, :name, :source, :location)
+
+    # excluded_sources: source keys (gem names, "application"...) whose patches
+    # are ignored altogether (watch.exclude_gems).
+    def initialize(snapshot:, allowlist:, todolist:, provenance:, excluded_sources: [])
+      @snapshot = snapshot
+      @excluded_sources = excluded_sources
+      @allowlist = allowlist
+      @todolist = todolist
+      @provenance = provenance
+    end
+
+    def violations
+      @snapshot.classes.each_value
+        .flat_map { |entry| patches_in(entry) }
+        .reject { |patch| @excluded_sources.include?(patch.source.key) }
+        .filter_map { |patch| grade(patch) }
+    end
+
+    private
+
+    # The application's own classes are its business, whatever it mixes in or
+    # lets gems generate on them (associations, enums...).
+    def patches_in(entry)
+      owner = @provenance.owner_of(entry.name)
+      return [] if owner.application?
+
+      method_patches(entry, :instance_method, entry.instance_methods, owner) +
+        method_patches(entry, :singleton_method, entry.singleton_methods, owner) +
+        mixin_patches(entry, owner) +
+        anonymous_mixin_patches(entry, owner)
+    end
+
+    def method_patches(entry, type, methods, owner)
+      methods.filter_map do |name, location|
+        source = @provenance.method_source(entry.name, type, name, location)
+        next if owner.same_party?(source)
+
+        Patch.new(class_name: entry.name, type: type, name: name, source: source, location: location)
+      end
+    end
+
+    # Mixing modules into your own class is ordinary design, as is mixing in
+    # Ruby's own modules (Comparable, Enumerable...). A patch is someone
+    # mixing their module into a class they don't own.
+    def mixin_patches(entry, owner)
+      {ancestor: entry.ancestors, singleton_ancestor: entry.singleton_ancestors}.flat_map do |type, module_names|
+        module_names.filter_map do |module_name|
+          next if @provenance.natural_mixin?(entry.name, type, module_name)
+
+          source = @provenance.owner_of(module_name)
+          next if source.core? || owner.same_party?(source)
+
+          Patch.new(class_name: entry.name, type: type, name: module_name, source: source, location: nil)
+        end
+      end
+    end
+
+    # A nameless module can't be allowlisted by name, so its methods are judged
+    # one by one.
+    def anonymous_mixin_patches(entry, owner)
+      entry.anonymous_mixin_methods.flat_map do |type, methods|
+        method_patches(entry, type, methods, owner)
+      end
+    end
+
+    def grade(patch)
+      key = patch.source.key
+      return nil if @allowlist.allowed?(patch.class_name, patch.type, patch.name, key)
+
+      severity = @todolist.present?(patch.class_name, patch.type, patch.name, key) ? :warning : :violation
+      Violation.new(
+        class_name: patch.class_name, type: patch.type, name: patch.name,
+        source_gem: key, source_location: patch.location, severity: severity
+      )
+    end
+  end
+end

@@ -1,0 +1,247 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "monkey_control/scanner"
+
+module MonkeyControlScannerFixtures
+  class Plain
+    def regular_method
+    end
+
+    def self.private_class_method_example
+    end
+    private_class_method :private_class_method_example
+
+    def self.class_method
+    end
+  end
+
+  module Prependable
+    def regular_method
+      "prepended"
+    end
+  end
+
+  class WithPrepend
+    def regular_method
+    end
+  end
+  WithPrepend.prepend(Prependable)
+
+  AnonModule = Module.new
+
+  module Mixin; end
+
+  module Extension; end
+
+  class MixinParent
+    include Mixin
+  end
+
+  class MixinChild < MixinParent
+    extend Extension
+  end
+
+  class RePrepender < MixinParent
+    prepend Mixin
+  end
+
+  class PrependingParent
+    prepend Mixin
+  end
+
+  class PrependingChild < PrependingParent
+  end
+
+  module Inner; end
+
+  module Outer
+    include Inner
+  end
+
+  class NestedHost
+    include Outer
+  end
+
+  module IncludesMixin
+    include Mixin
+  end
+
+  class IncludesAndPrependsTheSame
+    include Mixin
+    prepend Mixin
+  end
+
+  class IncludesAndPrepends
+    include IncludesMixin
+    prepend Mixin
+  end
+
+  class ShadowedAnonymousMixins
+    include(Module.new {
+      def shadowed
+      end
+    })
+    prepend(Module.new {
+      def shadowed
+      end
+    })
+  end
+
+  class AnonymousMixinHost
+    OWN_LINE = __LINE__ + 1
+    def own
+    end
+    include(Module.new {
+      def included_anonymously
+      end
+    })
+    prepend(Module.new {
+      def own
+      end
+
+      def prepended_anonymously
+      end
+    })
+    extend(Module.new {
+      def extended_anonymously
+      end
+    })
+    include(Module.new { include Mixin })
+  end
+
+  class OverridesReflection
+    def self.name(_locale)
+      "overridden"
+    end
+
+    def self.method(_name)
+      :overridden
+    end
+
+    def self.real
+    end
+  end
+end
+
+class MonkeyControl::ScannerTest < Minitest::Test
+  def setup
+    @snapshot = MonkeyControl::Scanner.new.call
+  end
+
+  def test_captures_instance_methods_with_source_location
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Plain")
+    assert_includes entry.instance_methods.keys, :regular_method
+    path, line = entry.instance_methods[:regular_method]
+    assert_match(/scanner_test\.rb\z/, path)
+    assert_kind_of Integer, line
+  end
+
+  def test_captures_singleton_methods
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Plain")
+    assert_includes entry.singleton_methods.keys, :class_method
+  end
+
+  def test_captures_prepended_modules
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::WithPrepend")
+    assert_equal ["MonkeyControlScannerFixtures::Prependable"], entry.ancestors
+  end
+
+  def test_extensions_are_recorded_apart_from_inclusions
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::MixinChild")
+    assert_empty entry.ancestors
+    assert_equal ["MonkeyControlScannerFixtures::Extension"], entry.singleton_ancestors
+  end
+
+  def test_mixins_prepended_to_the_superclass_belong_to_the_superclass
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::PrependingChild")
+    assert_empty entry.ancestors
+  end
+
+  def test_inherited_mixins_belong_to_the_superclass
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::MixinParent")
+    assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
+  end
+
+  def test_prepending_a_module_the_superclass_includes_is_kept
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::RePrepender")
+    assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
+  end
+
+  def test_modules_brought_by_another_mixin_belong_to_that_mixin
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::NestedHost")
+    assert_equal ["MonkeyControlScannerFixtures::Outer"], entry.ancestors
+  end
+
+  def test_skips_anonymous_modules
+    @snapshot.classes.each_key do |name|
+      refute_nil name
+      refute_empty name
+    end
+  end
+
+  def test_skips_modules_nested_in_anonymous_ones
+    nested = Module.new.const_set(:Nested, Class.new)
+    snapshot = MonkeyControl::Scanner.new.call
+
+    assert_match(/\A#<Module:0x\h+>::Nested\z/, nested.name)
+    refute_includes snapshot.classes.keys, nested.name
+  end
+
+  def test_core_classes_present
+    assert_includes @snapshot.classes.keys, "String"
+    assert_includes @snapshot.classes.keys, "Array"
+    assert_includes @snapshot.classes.keys, "Hash"
+  end
+
+  def test_core_methods_have_nil_source_location
+    string_entry = @snapshot.classes.fetch("String")
+    # :length is a C-defined method
+    assert_nil string_entry.instance_methods[:length],
+      "C-defined methods should have nil source_location"
+  end
+
+  def test_classes_overriding_reflection_methods_are_scanned
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::OverridesReflection")
+    assert_equal %i[method name real], entry.singleton_methods.keys.sort
+    refute_nil entry.singleton_methods[:real]
+  end
+
+  def test_own_methods_are_read_from_the_class_itself_not_through_prepends
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::AnonymousMixinHost")
+    assert_equal [:own], entry.instance_methods.keys
+    assert_equal [__FILE__, MonkeyControlScannerFixtures::AnonymousMixinHost::OWN_LINE], entry.instance_methods[:own]
+  end
+
+  def test_methods_of_anonymous_mixins_are_recorded_apart
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::AnonymousMixinHost")
+    assert_equal %i[included_anonymously own prepended_anonymously],
+      entry.anonymous_mixin_methods.fetch(:instance_method).map(&:first).sort
+    assert_equal [:extended_anonymously], entry.anonymous_mixin_methods.fetch(:singleton_method).map(&:first)
+  end
+
+  def test_named_modules_mixed_in_through_an_anonymous_one_belong_to_the_host
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::AnonymousMixinHost")
+    assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
+  end
+
+  def test_captures_private_singleton_methods
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Plain")
+    assert_includes entry.singleton_methods.keys, :private_class_method_example
+  end
+
+  def test_direct_prepend_of_a_module_also_included_transitively_is_kept
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::IncludesAndPrepends")
+    assert_equal %w[MonkeyControlScannerFixtures::Mixin MonkeyControlScannerFixtures::IncludesMixin], entry.ancestors
+  end
+
+  def test_every_anonymous_definition_is_kept_even_when_shadowed
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::ShadowedAnonymousMixins")
+    assert_equal [:shadowed, :shadowed], entry.anonymous_mixin_methods.fetch(:instance_method).map(&:first)
+  end
+
+  def test_a_module_both_included_and_prepended_is_listed_once
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::IncludesAndPrependsTheSame")
+    assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
+  end
+end

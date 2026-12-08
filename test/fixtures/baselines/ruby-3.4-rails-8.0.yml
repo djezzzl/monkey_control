@@ -1,0 +1,5 @@
+version: 1
+ruby: "3.4.0"
+rails: "8.0.0"
+entries: []
+

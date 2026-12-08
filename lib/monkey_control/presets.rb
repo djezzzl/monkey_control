@@ -1,0 +1,98 @@
+# frozen_string_literal: true
+
+module MonkeyControl
+  class Presets
+    DEFAULT_BASELINES_DIR = File.expand_path("baselines", __dir__)
+
+    def initialize(baselines_dir: DEFAULT_BASELINES_DIR)
+      @baselines_dir = baselines_dir
+    end
+
+    def find(preset:, ruby:, rails:)
+      return nil if preset == "current" || preset == "none"
+
+      ruby_minor = minor_version(ruby)
+      rails_minor = (preset == "rails" && rails) ? minor_version(rails) : nil
+
+      candidates = (preset == "rails") ? find_rails_candidates(rails_minor) : find_core_candidates(ruby_minor)
+
+      candidate = best_candidate(candidates, ruby_minor: ruby_minor, rails_minor: rails_minor)
+      raise BaselineNotFoundError, baseline_not_found_message(preset, ruby, rails) if candidate.nil?
+
+      candidate
+    end
+
+    def available
+      Dir.glob(File.join(@baselines_dir, "*.yml")).sort
+    end
+
+    private
+
+    def minor_version(v)
+      parts = v.to_s.split(".")
+      "#{parts[0]}.#{parts[1] || "0"}"
+    end
+
+    def find_rails_candidates(rails_minor)
+      Dir.glob(File.join(@baselines_dir, "ruby-*-rails-*.yml"))
+    end
+
+    def find_core_candidates(ruby_minor)
+      Dir.glob(File.join(@baselines_dir, "ruby-*.yml")).reject { |p| p =~ /-rails-/ }
+    end
+
+    def best_candidate(paths, ruby_minor:, rails_minor:)
+      scored = paths.map do |p|
+        scored_pair = parse_versions(p)
+        next nil unless scored_pair
+        path_ruby_minor, path_rails_minor = scored_pair
+        score = score_match(path_ruby_minor, path_rails_minor, ruby_minor, rails_minor)
+        [score, p]
+      end.compact
+
+      best = scored.max_by { |s, _| s }
+      (best && best.first >= 0) ? best.last : nil
+    end
+
+    def parse_versions(path)
+      base = File.basename(path, ".yml")
+      if (m = base.match(/\Aruby-(\d+\.\d+)-rails-(\d+\.\d+)\z/))
+        [m[1], m[2]]
+      elsif (m = base.match(/\Aruby-(\d+\.\d+)\z/))
+        [m[1], nil]
+      end
+    end
+
+    def score_match(path_ruby_minor, path_rails_minor, target_ruby, target_rails)
+      ruby_score = version_proximity(path_ruby_minor, target_ruby)
+      return -1 if ruby_score < 0
+
+      if target_rails
+        rails_score = path_rails_minor && version_proximity(path_rails_minor, target_rails)
+        return -1 if rails_score.nil? || rails_score < 0
+        ruby_score * 1000 + rails_score
+      else
+        return -1 if path_rails_minor
+        ruby_score
+      end
+    end
+
+    def version_proximity(path_v, target_v)
+      pa, pb = path_v.split(".").map(&:to_i)
+      ta, tb = target_v.split(".").map(&:to_i)
+      # Major must match. Path minor must be ≤ target minor.
+      return -1 if pa != ta
+      return -1 if pb > tb
+      # Higher = closer
+      100 - (tb - pb)
+    end
+
+    def baseline_not_found_message(preset, ruby, rails)
+      available_list = available.map { |p| File.basename(p) }
+      msg = "No baseline found for preset=#{preset}, ruby=#{ruby}, rails=#{rails.inspect}.\n"
+      msg << "Available baselines: #{available_list.empty? ? "(none)" : available_list.join(", ")}\n"
+      msg << "Try `monkey_control init --preset=current` to snapshot your existing state instead."
+      msg
+    end
+  end
+end
