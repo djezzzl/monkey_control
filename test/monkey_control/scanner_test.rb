@@ -21,6 +21,39 @@ module MonkeyControlScannerFixtures
   WithPrepend.prepend(Prependable)
 
   AnonModule = Module.new
+
+  module Mixin; end
+
+  module Extension; end
+
+  class MixinParent
+    include Mixin
+  end
+
+  class MixinChild < MixinParent
+    extend Extension
+  end
+
+  class RePrepender < MixinParent
+    prepend Mixin
+  end
+
+  class PrependingParent
+    prepend Mixin
+  end
+
+  class PrependingChild < PrependingParent
+  end
+
+  module Inner; end
+
+  module Outer
+    include Inner
+  end
+
+  class NestedHost
+    include Outer
+  end
 end
 
 class MonkeyControl::ScannerTest < Minitest::Test
@@ -41,10 +74,34 @@ class MonkeyControl::ScannerTest < Minitest::Test
     assert_includes entry.singleton_methods.keys, :class_method
   end
 
-  def test_captures_ancestor_chain_in_order
+  def test_captures_prepended_modules
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::WithPrepend")
-    prep_idx = entry.ancestors.index("MonkeyControlScannerFixtures::Prependable")
-    refute_nil prep_idx, "Prependable should be in ancestors"
+    assert_equal ["MonkeyControlScannerFixtures::Prependable"], entry.ancestors
+  end
+
+  def test_ancestors_are_own_mixins_including_extensions
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::MixinChild")
+    assert_equal ["MonkeyControlScannerFixtures::Extension"], entry.ancestors
+  end
+
+  def test_mixins_prepended_to_the_superclass_belong_to_the_superclass
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::PrependingChild")
+    assert_empty entry.ancestors
+  end
+
+  def test_inherited_mixins_belong_to_the_superclass
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::MixinParent")
+    assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
+  end
+
+  def test_prepending_a_module_the_superclass_includes_is_kept
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::RePrepender")
+    assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
+  end
+
+  def test_modules_brought_by_another_mixin_belong_to_that_mixin
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::NestedHost")
+    assert_equal ["MonkeyControlScannerFixtures::Outer"], entry.ancestors
   end
 
   def test_skips_anonymous_modules
@@ -52,6 +109,14 @@ class MonkeyControl::ScannerTest < Minitest::Test
       refute_nil name
       refute_empty name
     end
+  end
+
+  def test_skips_modules_nested_in_anonymous_ones
+    nested = Module.new.const_set(:Nested, Class.new)
+    snapshot = MonkeyControl::Scanner.new.call
+
+    assert_match(/\A#<Module:0x\h+>::Nested\z/, nested.name)
+    refute_includes snapshot.classes.keys, nested.name
   end
 
   def test_core_classes_present
