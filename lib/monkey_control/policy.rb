@@ -27,11 +27,26 @@ module MonkeyControl
     private
 
     def check_methods(class_name, methods, type, owner, result)
+      if class_name == "Array"
+        p methods
+      end
       methods.each do |name, location|
         path = location&.first
         source_gem = @attribution.gem_for(path)
 
+        if name == :dummy_rails_app_sum_squares
+          p "GGSS"
+          p source_gem
+          p owner
+          p path
+        end
         next if ignored?(source_gem, owner, path)
+
+        if name == :dummy_rails_app_sum_squares
+          p "AAASS"
+          p path
+          p source_gem
+        end
 
         v = classify(class_name, type, name, source_gem, location)
         result << v if v

@@ -20,6 +20,7 @@ module MonkeyControl
       return :unknown if entry.nil?
 
       counts = Hash.new(0)
+
       entry.instance_methods.each_value do |loc|
         counts[@attribution.gem_for(loc&.first)] += 1
       end
