@@ -5,8 +5,8 @@ require_relative "lib/monkey_control/version"
 Gem::Specification.new do |spec|
   spec.name = "monkey_control"
   spec.version = MonkeyControl::VERSION
-  spec.authors = ["djezzzl"]
-  spec.email = ["djezzzl@users.noreply.github.com"]
+  spec.authors = ["Evgenii Demin"]
+  spec.email = ["lawliet.djez@gmail.com"]
 
   spec.summary = "Detect and control unwanted monkey patches in Ruby projects."
   spec.description = "MonkeyControl scans your loaded application, attributes every patch on watched classes to a source gem, and gates them behind a checked-in allowlist. Unexpected patches from gem upgrades fail CI before they reach production."
