@@ -63,6 +63,7 @@ module MonkeyControl
 
       def prompt(patch)
         @stdout.puts "#{patch.class_name} #{patch.type} #{patch.name} (#{patch.source_gem}, #{patch.severity})"
+        @stdout.puts "  #{patch.source_location.join(":")}" if patch.source_location
         loop do
           @stdout.print "[a]llow, [t]odo, [s]kip, [q]uit, [?]help: "
           @stdout.flush
