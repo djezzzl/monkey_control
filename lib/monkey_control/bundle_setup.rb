@@ -4,6 +4,8 @@ require "bundler"
 require_relative "boot_output"
 
 begin
+  # A Bundler version switch execs and cannot restore a redirected descriptor.
+  Bundler.auto_switch
   MonkeyControl::BootOutput.redirect_to($stderr) { require "bundler/setup" }
 rescue Bundler::BundlerError => e
   warn "Error: #{e.message}"
