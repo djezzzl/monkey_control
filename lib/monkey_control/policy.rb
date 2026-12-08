@@ -8,8 +8,11 @@ module MonkeyControl
   class Policy
     Patch = Data.define(:class_name, :type, :name, :source, :location)
 
-    def initialize(snapshot:, allowlist:, todolist:, provenance:)
+    # excluded_sources: source keys (gem names, "application"...) whose patches
+    # are ignored altogether (watch.exclude_gems).
+    def initialize(snapshot:, allowlist:, todolist:, provenance:, excluded_sources: [])
       @snapshot = snapshot
+      @excluded_sources = excluded_sources
       @allowlist = allowlist
       @todolist = todolist
       @provenance = provenance
@@ -18,6 +21,7 @@ module MonkeyControl
     def violations
       @snapshot.classes.each_value
         .flat_map { |entry| patches_in(entry) }
+        .reject { |patch| @excluded_sources.include?(patch.source.key) }
         .filter_map { |patch| grade(patch) }
     end
 

@@ -46,7 +46,7 @@ class MonkeyControl::PolicyTest < Minitest::Test
     MonkeyControl::Snapshot.new(classes: entries.to_h { |e| [e.name, e] })
   end
 
-  def violations(*entries, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new)
+  def violations(*entries, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new, excluded_sources: [])
     snap = snapshot(*entries)
     provenance = MonkeyControl::Provenance.new(
       snapshot: snap,
@@ -54,7 +54,8 @@ class MonkeyControl::PolicyTest < Minitest::Test
       attribution: @attribution,
       constant_locator: @constant_files.method(:[])
     )
-    MonkeyControl::Policy.new(snapshot: snap, allowlist: allowlist, todolist: todo, provenance: provenance).violations
+    MonkeyControl::Policy.new(snapshot: snap, allowlist: allowlist, todolist: todo, provenance: provenance,
+      excluded_sources: excluded_sources).violations
   end
 
   def labels(list)
@@ -161,5 +162,11 @@ class MonkeyControl::PolicyTest < Minitest::Test
     result = violations(entry("String", instance_methods: {blank?: ["#{AS}/blank.rb", 24]}), todo: todo)
 
     assert_equal [:warning], result.map(&:severity)
+  end
+
+  def test_patches_from_excluded_sources_are_ignored
+    string = entry("String", instance_methods: {length: nil, upcase: nil, squish: ["#{AS}/string.rb", 1]})
+    refute_empty violations(string)
+    assert_empty violations(string, excluded_sources: ["activesupport"])
   end
 end

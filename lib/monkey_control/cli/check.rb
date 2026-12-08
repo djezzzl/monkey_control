@@ -38,7 +38,8 @@ module MonkeyControl
         todolist = Todolist.load(File.join(Dir.pwd, TODO_FILE))
 
         violations = Policy.new(
-          snapshot: snapshot, allowlist: allowlist, todolist: todolist, provenance: provenance
+          snapshot: snapshot, allowlist: allowlist, todolist: todolist, provenance: provenance,
+          excluded_sources: config.exclude_gems
         ).violations
 
         format = @options[:format].to_sym
