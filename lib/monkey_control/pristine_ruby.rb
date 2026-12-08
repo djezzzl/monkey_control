@@ -20,7 +20,7 @@ module MonkeyControl
     RUBY
 
     # Keep the child free of the parent's Bundler setup.
-    CLEAN_ENV = %w[RUBYOPT RUBYLIB RUBYGEMS_GEMDEPS BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION]
+    CLEAN_ENV = %w[RUBYOPT RUBYLIB RUBYGEMS_GEMDEPS BUNDLE_GEMFILE BUNDLE_LOCKFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION]
       .to_h { |var| [var, nil] }.freeze
 
     def self.capture

@@ -126,8 +126,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert parsed.key?("violations")
   end
 
-  BUNDLER_ENV = %w[BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION RUBYOPT RUBYLIB RUBYGEMS_GEMDEPS]
-    .to_h { |var| [var, nil] }.freeze
+  REPO_LOCKFILE = File.expand_path("../../Gemfile.lock", __dir__)
 
   def test_bundler_bootstrap_loads_the_gemfile_outside_bundle_exec
     Dir.mktmpdir do |app|
@@ -145,13 +144,15 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       File.write(File.join(app, "patcher", "lib", "patcher.rb"), "class String; def patcher_shout = upcase; end\n")
       File.write(File.join(app, ".monkey_control.yml"), "preset: core\nbootstrap: bundler\n")
 
-      stdout, stderr, status = Open3.capture3(BUNDLER_ENV, "ruby", "-I", File.expand_path("../../lib", __dir__),
+      lockfile_before = File.read(REPO_LOCKFILE)
+      stdout, stderr, status = Open3.capture3(MonkeyControl::PristineRuby::CLEAN_ENV, "ruby", "-I", File.expand_path("../../lib", __dir__),
         MONKEY_CONTROL_EXE, "check", "--format", "json", chdir: app)
 
       assert_includes [0, 1], status.exitstatus, "check crashed: #{stderr}"
       patch = find(JSON.parse(stdout).fetch("violations"), "String", "patcher_shout")
       refute_nil patch, "expected the Gemfile's gems to be required"
       assert_equal "patcher", patch["source_gem"]
+      assert_equal lockfile_before, File.read(REPO_LOCKFILE), "the app's bundle must not touch this repo's lockfile"
     end
   end
 
