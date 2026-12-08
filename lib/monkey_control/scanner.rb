@@ -44,10 +44,10 @@ module MonkeyControl
         name: name,
         ancestors: (named(instance_mixins) + named(singleton_mixins)).uniq,
         instance_methods: methods_with_locations(mod, private: true),
-        singleton_methods: methods_with_locations(singleton, private: false),
+        singleton_methods: methods_with_locations(singleton, private: true),
         anonymous_mixin_methods: {
           instance_method: mixin_methods(anonymous(instance_mixins), private: true),
-          singleton_method: mixin_methods(anonymous(singleton_mixins), private: false)
+          singleton_method: mixin_methods(anonymous(singleton_mixins), private: true)
         }
       )
     end

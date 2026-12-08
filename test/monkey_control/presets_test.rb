@@ -14,6 +14,11 @@ class MonkeyControl::PresetsTest < Minitest::Test
     assert_equal File.join(@baselines_dir, "ruby-3.4.yml"), path
   end
 
+  def test_core_preset_ignores_the_rails_version
+    path = @presets.find(preset: "core", ruby: "3.4.0", rails: "8.0.0")
+    assert_equal File.join(@baselines_dir, "ruby-3.4.yml"), path
+  end
+
   def test_finds_exact_rails_match
     path = @presets.find(preset: "rails", ruby: "3.4.0", rails: "8.0.0")
     assert_equal File.join(@baselines_dir, "ruby-3.4-rails-8.0.yml"), path

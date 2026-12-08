@@ -27,8 +27,11 @@ module MonkeyControl
 
     private
 
+    # The application's own classes are its business, whatever it mixes in or
+    # lets gems generate on them (associations, enums...).
     def patches_in(entry)
       owner = @provenance.owner_of(entry.name)
+      return [] if owner.application?
 
       method_patches(entry, :instance_method, entry.instance_methods, owner) +
         method_patches(entry, :singleton_method, entry.singleton_methods, owner) +
@@ -49,8 +52,6 @@ module MonkeyControl
     # Ruby's own modules (Comparable, Enumerable...). A patch is someone
     # mixing their module into a class they don't own.
     def mixin_patches(entry, owner)
-      return [] if owner.application?
-
       entry.ancestors.filter_map do |module_name|
         next if @provenance.natural_mixin?(entry.name, module_name)
 
@@ -62,10 +63,8 @@ module MonkeyControl
     end
 
     # A nameless module can't be allowlisted by name, so its methods are judged
-    # one by one, under the same exemption as named mixins.
+    # one by one.
     def anonymous_mixin_patches(entry, owner)
-      return [] if owner.application?
-
       entry.anonymous_mixin_methods.flat_map do |type, methods|
         method_patches(entry, type, methods, owner)
       end

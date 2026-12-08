@@ -12,7 +12,7 @@ module MonkeyControl
       return nil if preset == "current" || preset == "none"
 
       ruby_minor = minor_version(ruby)
-      rails_minor = rails ? minor_version(rails) : nil
+      rails_minor = (preset == "rails" && rails) ? minor_version(rails) : nil
 
       candidates = (preset == "rails") ? find_rails_candidates(rails_minor) : find_core_candidates(ruby_minor)
 

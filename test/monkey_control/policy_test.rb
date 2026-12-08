@@ -194,4 +194,10 @@ class MonkeyControl::PolicyTest < Minitest::Test
       anonymous_mixin_methods: {instance_method: {name: ["#{AR}/attribute_methods.rb", 9]}})
     assert_empty violations(model)
   end
+
+  def test_gem_generated_methods_on_application_classes_are_not_patches
+    model = entry("FooClass", instance_methods: {bar: ["/app/app/models/foo_class.rb", 2]},
+      singleton_methods: {active: ["#{AR}/enum.rb", 40]})
+    assert_empty violations(model)
+  end
 end

@@ -8,6 +8,10 @@ module MonkeyControlScannerFixtures
     def regular_method
     end
 
+    def self.private_class_method_example
+    end
+    private_class_method :private_class_method_example
+
     def self.class_method
     end
   end
@@ -193,5 +197,10 @@ class MonkeyControl::ScannerTest < Minitest::Test
   def test_named_modules_mixed_in_through_an_anonymous_one_belong_to_the_host
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::AnonymousMixinHost")
     assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
+  end
+
+  def test_captures_private_singleton_methods
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Plain")
+    assert_includes entry.singleton_methods.keys, :private_class_method_example
   end
 end
