@@ -17,7 +17,11 @@ module MonkeyControl
         raise ConfigError, "Malformed todo file #{path}: #{e.message}"
       end
 
-      raw_entries = (data && data["entries"]) || []
+      unless data.is_a?(Hash) && data["entries"].is_a?(Array) && [nil, 1].include?(data["version"])
+        raise ConfigError, "Unrecognized todo schema in #{path}; expected version 1 with an entries array."
+      end
+
+      raw_entries = data["entries"]
       entries = raw_entries.map do |raw|
         type = raw.fetch("type").to_sym
         Entry.new(
