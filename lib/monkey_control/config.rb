@@ -45,6 +45,10 @@ module MonkeyControl
       unless VALID_BOOTSTRAPS.include?(@bootstrap)
         raise ConfigError, "Invalid bootstrap #{@bootstrap.inspect}. Must be one of: #{VALID_BOOTSTRAPS.join(", ")}"
       end
+      # A blank `strict:` must not silently switch the CI gate off.
+      {"strict" => @strict, "strict_todo" => @strict_todo}.each do |key, value|
+        raise ConfigError, "Invalid #{key} #{value.inspect}. Must be true or false" unless value == true || value == false
+      end
     end
   end
 end

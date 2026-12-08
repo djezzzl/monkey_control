@@ -67,6 +67,14 @@ class MonkeyControl::ConfigTest < Minitest::Test
     assert_match(/preset/i, err.message)
   end
 
+  def test_rejects_non_boolean_strict_settings
+    ["strict:\n", "strict_todo: yes please\n"].each do |yaml|
+      File.write(@path, yaml)
+      err = assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Config.load(@path) }
+      assert_match(/true or false/, err.message)
+    end
+  end
+
   def test_validates_bootstrap
     File.write(@path, "preset: core\nbootstrap: invalid\n")
     err = assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Config.load(@path) }
