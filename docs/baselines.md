@@ -56,7 +56,8 @@ The policy itself has no standard-library exemptions.
 
 The combined YAML uses `version`, `ruby`, `rails`, `gems` and `entries`. Each
 entry has `class`, `type`, `name`, `source_gem` (the actual Source key), and
-`source_location`. Locations use `gems/name-version/...` or `ruby-stdlib/...`
+`source_location`. Locations use `gems/name-version/...`,
+`extensions/name-version/...`, or `ruby-stdlib/...`
 instead of machine-specific absolute paths; native/mixin locations remain null.
 Init matches the four identity fields, not source locations or line numbers.
 
