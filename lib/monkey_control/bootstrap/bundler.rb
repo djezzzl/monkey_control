@@ -9,19 +9,23 @@ module MonkeyControl
       end
 
       def load!
-        if defined?(::Bundler)
-          begin
-            ::Bundler.require
-          rescue => e
-            raise BootstrapError, "Bundler.require failed: #{e.class}: #{e.message}"
-          end
-        end
-
+        require_gemfile
         @config.require_paths.each do |path|
           require path
         rescue LoadError => e
           raise BootstrapError, "Failed to require #{path.inspect}: #{e.message}"
         end
+      end
+
+      private
+
+      # Works under `bundle exec` and from a plain `ruby` alike.
+      def require_gemfile
+        require "bundler"
+        ::Bundler.ui = ::Bundler::UI::Silent.new # keep stdout for the report
+        ::Bundler.require
+      rescue LoadError, StandardError => e
+        raise BootstrapError, "Could not require the Gemfile's gems: #{e.class}: #{e.message}"
       end
     end
   end

@@ -47,6 +47,28 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_match(/no\s+\.monkey_control\.yml|monkey_control init/i, stderr + stdout)
   end
 
+  def test_invalid_option_is_a_user_error
+    _stdout, stderr, status = run_cli("check", "--format", "xml")
+    assert_equal 2, status.exitstatus
+    assert_match(/--format/, stderr)
+  end
+
+  def test_unknown_command_is_a_user_error
+    _stdout, _stderr, status = run_cli("bogus")
+    assert_equal 2, status.exitstatus
+  end
+
+  def test_excluded_sources_are_not_reported
+    write_config(<<~YAML)
+      preset: rails
+      bootstrap: rails
+      watch:
+        exclude_gems: [application]
+    YAML
+
+    assert_nil find(reported, "Array", "dummy_rails_app_sum_squares")
+  end
+
   def test_check_reports_application_patch_of_core_class
     write_config(<<~YAML)
       preset: rails
@@ -101,5 +123,34 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     parsed = JSON.parse(stdout)
     assert parsed.key?("count")
     assert parsed.key?("violations")
+  end
+
+  BUNDLER_ENV = %w[BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION RUBYOPT RUBYLIB RUBYGEMS_GEMDEPS]
+    .to_h { |var| [var, nil] }.freeze
+
+  def test_bundler_bootstrap_loads_the_gemfile_outside_bundle_exec
+    Dir.mktmpdir do |app|
+      FileUtils.mkdir_p(File.join(app, "patcher", "lib"))
+      File.write(File.join(app, "Gemfile"), %(gem "patcher", path: "patcher"\n))
+      File.write(File.join(app, "patcher", "patcher.gemspec"), <<~RUBY)
+        Gem::Specification.new do |s|
+          s.name = "patcher"
+          s.version = "0.1.0"
+          s.summary = "Patches String"
+          s.authors = ["test"]
+          s.files = ["lib/patcher.rb"]
+        end
+      RUBY
+      File.write(File.join(app, "patcher", "lib", "patcher.rb"), "class String; def patcher_shout = upcase; end\n")
+      File.write(File.join(app, ".monkey_control.yml"), "preset: core\nbootstrap: bundler\n")
+
+      stdout, stderr, status = Open3.capture3(BUNDLER_ENV, "ruby", "-I", File.expand_path("../../lib", __dir__),
+        MONKEY_CONTROL_EXE, "check", "--format", "json", chdir: app)
+
+      assert_includes [0, 1], status.exitstatus, "check crashed: #{stderr}"
+      patch = find(JSON.parse(stdout).fetch("violations"), "String", "patcher_shout")
+      refute_nil patch, "expected the Gemfile's gems to be required"
+      assert_equal "patcher", patch["source_gem"]
+    end
   end
 end

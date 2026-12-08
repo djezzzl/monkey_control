@@ -16,6 +16,7 @@ module MonkeyControl
 
     def self.from_bundler(app_root:)
       require "bundler"
+      ::Bundler.ui = ::Bundler::UI::Silent.new # keep stdout for the report
       new(specs: Bundler.load.specs.to_a, app_root: app_root)
     end
 
