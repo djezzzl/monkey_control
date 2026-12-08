@@ -25,7 +25,7 @@ module MonkeyControl
 
     def self.allowlist_file?(path)
       data = YAML.safe_load_file(path, permitted_classes: [Symbol])
-      data.is_a?(Hash) && data["entries"].is_a?(Array)
+      data.is_a?(Hash) && data["entries"].is_a?(Array) && [nil, 1].include?(data["version"])
     rescue Psych::Exception
       false
     end
