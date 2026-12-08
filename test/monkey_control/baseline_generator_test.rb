@@ -104,6 +104,19 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
       assert status.success?, stderr
       entries = YAML.safe_load_file(output).fetch("entries")
       refute entries.any? { |entry| entry["source_gem"] == "patcher" || entry["name"] == "third_party_patch" }
+
+      File.write(File.join(dir, "patcher/lib/patcher.rb"), <<~RUBY)
+        Array.class_eval("def eval_patch; end", "(eval at \#{__FILE__}:1)", 1)
+      RUBY
+      FileUtils.mkdir_p(File.join(dir, "config"))
+      File.write(File.join(dir, "config/environment.rb"), "Bundler.require\n")
+      _stdout, stderr, status = Open3.capture3(env.merge("BOOTSTRAP" => "rails"),
+        RbConfig.ruby, "-e", script, chdir: dir)
+      assert status.success?, stderr
+      patch = YAML.safe_load_file(output).fetch("entries").find { |entry| entry["name"] == "eval_patch" }
+      refute_nil patch
+      assert_equal "patcher", patch["source_gem"]
+      assert_equal ["(eval at gems/patcher-1.0.0/lib/patcher.rb:1)", 1], patch["source_location"]
     end
   end
 end
