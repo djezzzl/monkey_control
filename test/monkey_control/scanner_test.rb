@@ -67,6 +67,11 @@ module MonkeyControlScannerFixtures
     include Mixin
   end
 
+  class IncludesAndPrependsTheSame
+    include Mixin
+    prepend Mixin
+  end
+
   class IncludesAndPrepends
     include IncludesMixin
     prepend Mixin
@@ -233,5 +238,10 @@ class MonkeyControl::ScannerTest < Minitest::Test
   def test_every_anonymous_definition_is_kept_even_when_shadowed
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::ShadowedAnonymousMixins")
     assert_equal [:shadowed, :shadowed], entry.anonymous_mixin_methods.fetch(:instance_method).map(&:first)
+  end
+
+  def test_a_module_both_included_and_prepended_is_listed_once
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::IncludesAndPrependsTheSame")
+    assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
   end
 end

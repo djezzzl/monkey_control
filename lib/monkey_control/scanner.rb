@@ -42,8 +42,8 @@ module MonkeyControl
 
       Snapshot::ClassEntry.new(
         name: name,
-        ancestors: named(instance_mixins),
-        singleton_ancestors: named(singleton_mixins),
+        ancestors: named(instance_mixins).uniq,
+        singleton_ancestors: named(singleton_mixins).uniq,
         instance_methods: methods_with_locations(mod, private: true),
         singleton_methods: methods_with_locations(singleton, private: true),
         anonymous_mixin_methods: {

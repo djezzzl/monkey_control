@@ -35,6 +35,21 @@ class MonkeyControl::BootstrapTest < Minitest::Test
     assert_equal 0, status
   end
 
+  def test_bundler_bootstrap_wraps_syntax_errors_in_required_paths
+    skip "fork not supported on this platform" unless Process.respond_to?(:fork)
+
+    broken = File.join(Dir.mktmpdir, "broken.rb")
+    File.write(broken, "def (\n")
+    status = fork_in_dir(File.join(FIXTURES_DIR, "dummy_plain_gem")) do
+      config = MonkeyControl::Config.new("preset" => "core", "bootstrap" => "bundler", "require_paths" => [broken])
+      MonkeyControl::Bootstrap.create_for(config, app_root: Dir.pwd).load!
+    rescue MonkeyControl::BootstrapError
+      exit 0
+    end
+
+    assert_equal 0, status
+  end
+
   def test_rails_bootstrap_requires_environment_rb
     skip "fork not supported on this platform" unless Process.respond_to?(:fork)
 

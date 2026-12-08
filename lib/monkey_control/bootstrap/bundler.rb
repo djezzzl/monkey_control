@@ -12,8 +12,8 @@ module MonkeyControl
         require_gemfile
         @config.require_paths.each do |path|
           require path
-        rescue LoadError => e
-          raise BootstrapError, "Failed to require #{path.inspect}: #{e.message}"
+        rescue StandardError, ScriptError => e
+          raise BootstrapError, "Failed to require #{path.inspect}: #{e.class}: #{e.message}"
         end
       end
 
