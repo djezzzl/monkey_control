@@ -24,7 +24,8 @@ class MonkeyControl::PolicyTest < Minitest::Test
       entry("Array", instance_methods: {map: nil}),
       entry("Object", ancestors: ["Kernel"]),
       entry("Comparable"),
-      entry("Kernel")
+      entry("Kernel"),
+      entry("SyntaxError", anonymous_mixin_methods: {instance_method: {detailed_message: ["/ruby/lib/syntax_suggest/core_ext.rb", 11]}})
     )
     @constant_files = {
       "ActiveRecord::Base" => "#{AR}/base.rb",
@@ -199,5 +200,11 @@ class MonkeyControl::PolicyTest < Minitest::Test
     model = entry("FooClass", instance_methods: {bar: ["/app/app/models/foo_class.rb", 2]},
       singleton_methods: {active: ["#{AR}/enum.rb", 40]})
     assert_empty violations(model)
+  end
+
+  def test_anonymous_mixins_plain_ruby_has_are_not_patches
+    error = entry("SyntaxError",
+      anonymous_mixin_methods: {instance_method: {detailed_message: ["/ruby/lib/syntax_suggest/core_ext.rb", 11]}})
+    assert_empty violations(error)
   end
 end

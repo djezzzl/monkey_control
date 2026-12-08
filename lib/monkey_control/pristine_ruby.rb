@@ -65,7 +65,9 @@ module MonkeyControl
       entry = @classes[class_name]
       return nil if entry.nil?
 
-      (type == :singleton_method) ? entry.singleton_methods : entry.instance_methods
+      own = (type == :singleton_method) ? entry.singleton_methods : entry.instance_methods
+      # Plain Ruby mixes anonymous modules in too (syntax_suggest into SyntaxError).
+      entry.anonymous_mixin_methods.fetch(type, {}).merge(own)
     end
   end
 end
