@@ -432,6 +432,21 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     end
   end
 
+  def test_write_commands_preserve_future_allowlist_versions
+    write_config("bootstrap: rails\n")
+    dir = File.join(@tmpdir, ".monkey_control/allowed")
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "application.yml"), "version: 2\nentries: []\nfuture_metadata: keep\n")
+    before = project_state
+
+    [["review"], ["init", "--force", "--preset", "current"]].each do |args|
+      stdout, stderr, status = run_cli(*args)
+
+      assert_equal 2, status.exitstatus, stdout + stderr
+      assert_equal before, project_state
+    end
+  end
+
   def test_review_refuses_allowlist_directories_and_symlinks_without_changing_files
     write_config("bootstrap: rails\n")
     dir = File.join(@tmpdir, ".monkey_control/allowed")
