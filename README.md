@@ -1,43 +1,281 @@
 # MonkeyControl
 
-TODO: Delete this and the text below, and describe your gem
+Make monkey patches an explicit, reviewed part of your Ruby application's
+dependencies. MonkeyControl boots your application, compares the source of
+methods and mixins with the source that owns their class, and reports
+unapproved cross-source patches.
 
-Welcome to your new gem! In this directory, you'll find the files you need to be able to package up your Ruby library into a gem. Put your Ruby code in the file `lib/monkey_control`. To experiment with that code, run `bin/console` for an interactive prompt.
+The MIT-licensed open-source core supports Ruby **>= 3.2**. The current source
+version is **0.1.0**, unreleased; no RubyGems publication is claimed.
 
-## Installation
+## Install from source
 
-TODO: Replace `UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG` with your gem name right after releasing it to RubyGems.org. Please do not do it earlier due to security reasons. Alternatively, replace this section with instructions to install your gem from git if you don't plan to release to RubyGems.org.
+Until a release is published, use the public GitHub source in your application's
+Gemfile, not `gem install monkey_control` from RubyGems:
 
-Install the gem and add to the application's Gemfile by executing:
-
-```bash
-bundle add UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+```ruby
+gem "monkey_control", git: "https://github.com/djezzzl/monkey_control", branch: "master"
 ```
 
-If bundler is not being used to manage dependencies, install the gem by executing:
+Or use a local checkout:
 
-```bash
-gem install UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+```ruby
+gem "monkey_control", path: "../monkey_control"
 ```
 
-## Usage
+Run `bundle install`. The examples below run from the application's root.
 
-TODO: Write usage instructions here
+## Configure once, then check changes
+
+Initialize after installation, before adding the next dependency:
+
+```sh
+bundle exec monkey_control init
+```
+
+Rails projects (identified by `config/environment.rb`) default to the `rails`
+preset and bootstrap. Other projects default to `current` and `bundler`.
+`init --preset core|rails|current` and `--bootstrap rails|bundler` override them.
+
+Choose the initial trust boundary deliberately:
+
+- **`current`** accepts all currently observed, non-todo patch identities. It is
+  an explicit acceptance of your existing state, not a curated safety judgment.
+- **`core`** and **`rails`** accept only observed identities also present in the
+  selected curated baseline. Everything else needs review; unused baseline
+  entries are not copied into your approvals.
+
+For a non-Rails app, configure `require_paths` to load your actual application
+entry point (see below). If it was not loaded during initialization, load it
+before reviewing the remaining patches.
+
+```sh
+bundle exec monkey_control check
+bundle exec monkey_control review
+# Alternatively, deliberately approve every outstanding identity:
+bundle exec monkey_control review --all --batch allow
+bundle exec monkey_control check
+git add .monkey_control.yml .monkey_control/
+git commit -m "Review initial monkey patches"
+```
+
+Check the config, per-source approvals, and any todo debt into Git. After adding
+or upgrading a dependency, run `check` again to surface **new identities**.
+Do not rerun `init --preset current --force` as an upgrade routine: it would
+approve newly observed patches without individual review.
+
+For example, after the initial setup, add `gem "oj", require: false` to your
+Gemfile and run `bundle install`. Merely installing a gem does not exercise its
+patches. Load and activate the intended integration in your application's boot
+path, for example:
+
+```ruby
+require "oj"
+Oj.mimic_JSON
+```
+
+Then run `bundle exec monkey_control check`, inspect new reports, and explicitly
+review the intended changes. A non-Rails app must load that boot file through
+`require_paths`; Rails can load it from an initializer. The exact findings depend
+on the integration and existing approvals: unchanged, already-approved
+identities are not reported again, even if an upgrade changes their implementation.
+
+## What is detected?
+
+MonkeyControl inspects the **loaded runtime**, not source text. It checks
+instance and singleton methods, named mixins (including singleton-class mixins),
+and methods in anonymous included/prepended modules, even shadowed anonymous
+definitions. It compares each method or mixin's source with the class owner's
+source. Application-owned classes are ignored: a gem generating methods on
+your own model is not a patch to someone else's class. Application code reopening
+`Array`, however, is reported. There are no broad Rails namespace exemptions.
+
+### Source attribution
+
+The public source model is `MonkeyControl::Source`, `SourceAttribution`, and
+`Provenance`. Sources are identified as:
+
+| Source key | Meaning |
+| --- | --- |
+| A gem name, e.g. `activesupport` | Code attributable to that gem's files |
+| `application` | Code in the application, excluding nested dependency roots |
+| `ruby-core` | Ruby's own code |
+| `ruby-stdlib` | Code in Ruby's standard-library paths |
+| `native-extension` | Native code without a more precise attributable source |
+| `unknown` | Untraceable source, such as eval without a usable filename |
+
+RubyGems/Bundler paths and Ruby source locations inform attribution. A clean
+Ruby **subprocess** captures pristine Ruby methods and mixins for comparison.
+Native methods have no Ruby source location: a new native method on a core
+class can be reported as `native-extension`, not a guessed gem name. Ruby
+reflection cannot reliably distinguish every C redefinition, particularly an
+existing native method replaced by another native method.
+
+An approval's stable identity is **class + type + name + source key**. It is
+not a method-body hash or a dependency-version pin. Source locations are
+review context, not part of that identity. Changed implementations of an
+approved identity do **not** require reapproval, and not every dependency
+upgrade will produce a finding.
+
+### Boot and trust
+
+The Bundler bootstrap calls `Bundler.require`, then requires each configured
+`require_paths` entry. The Rails bootstrap loads `config/environment.rb` and
+calls `Rails.application.eager_load!`; `RAILS_ENV` defaults to `test` if unset.
+The executable activates the target bundle before inherited Ruby preloads.
+Application boot output is sent to stderr so stdout can contain the report.
+
+`check`, `init`, and `review` are analysis commands, not installers. MonkeyControl
+disables Bundler's `auto_install` during its bundle setup, even when your
+configuration enables it. Missing dependencies, including a desired Bundler
+version, exit with status **2** and guidance to run `bundle install` first.
+Install explicitly before scanning: installing gems during analysis would
+change the environment being measured.
+
+These commands execute real application/dependency code, initializers, and
+their side effects. Run them only in a **trusted project**, with an appropriate
+environment. They are not a source parser or a sandbox.
+
+## Configuration and stored decisions
+
+An example `.monkey_control.yml` for a non-Rails application:
+
+```yaml
+preset: current
+bootstrap: bundler
+require_paths:
+  - ./config/boot
+watch:
+  exclude_gems: []
+strict: true
+strict_todo: false
+```
+
+For Rails, use `preset: rails` and `bootstrap: rails`; its bootstrap loads the app
+without `require_paths`. Config also accepts `preset: none` (no curated baseline);
+the `init` CLI exposes only `core`, `rails`, and `current`.
+
+Despite its historical name, `watch.exclude_gems` accepts **source keys**, such
+as `application` or a gem name. Excluded sources are ignored entirely: this
+removes their patches from the gate, rather than recording reviewed approvals.
+
+Approvals live in `.monkey_control/allowed/<source-key>.yml`. Each file contains
+version/runtime metadata and `entries` with `class`, `type`, `name`, and
+`source_location`. Types are `instance_method`, `singleton_method`, `ancestor`,
+and `singleton_ancestor`. `.monkey_control/todo.yml` records deferred identities
+with the same fields plus `source_gem` (the source key) and `added_at`.
+Use the CLI to maintain these files.
+
+`init --force` merges explicit approvals while preserving existing config
+settings and todo debt; explicit preset/bootstrap options still override those
+settings. Boot, scan, and preset loading must succeed before init writes any
+files. Both init and review refuse unrecognized files, directories, or symlinks
+in the approval store; move those aside manually rather than overwriting them.
+
+## Checking and reviewing
+
+```sh
+bundle exec monkey_control check                  # human output (default)
+bundle exec monkey_control check --format json
+bundle exec monkey_control check --no-strict      # report without failing the gate
+bundle exec monkey_control check --strict         # override config
+```
+
+An illustrative human report for an application patch (locations vary):
+
+```text
+✗ 1 violation(s):
+  application:
+    Array#example_patch  (/app/config/initializers/patch.rb:3)
+```
+
+A clean report is `✓ No violations found.` JSON contains `count` and a
+`violations` array with `class`, `type`, `name`, `source_gem`, `source_location`,
+and `severity`.
+
+| Exit status | Meaning |
+| --- | --- |
+| `0` | Clean, non-strict findings, or warnings only with `strict_todo: false` |
+| `1` | Strict-mode violations (including todo warnings if `strict_todo: true`) |
+| `2` | Configuration, bootstrap, missing-dependency/baseline, or CLI option errors |
+| `3` | Unexpected failure |
+
+`review` displays each identity and its source location when available:
+
+- **a**: allow; removes the identity from todo debt if present.
+- **t**: defer to todo; `check` reports it as a warning.
+- **s**: skip without approving.
+- **q**: quit and save progress; EOF also saves.
+- **?**: show help.
+
+Todo warnings do not fail by default. `strict_todo: true` makes them fail only
+when strict mode is also enabled. Promote debt through review when ready.
+
+```sh
+bundle exec monkey_control review --gem application
+bundle exec monkey_control review --class Array
+bundle exec monkey_control review --gem activesupport --batch allow
+bundle exec monkey_control review --class Array --batch todo
+bundle exec monkey_control review --all --batch allow
+```
+
+`--gem` filters by source key, including non-gem sources. Combined source/class
+filters intersect. Batch `allow` or `todo` requires a nonblank `--gem` or `--class`
+filter, or explicit `--all` for an unfiltered batch.
+
+## Curated baselines
+
+Only **Ruby 4.0** core and **Ruby 4.0 / Rails 8.1** curated presets currently
+ship. They were generated from the latest stable Ruby **4.0.10** and Rails
+**8.1.4.1** at generation time. Tool support for Ruby >= 3.2 does not mean every
+supported runtime has a shipped baseline.
+
+Selection prefers the closest compatible earlier-or-equal minor within the
+same major (for both Ruby and Rails). Without a matching baseline, initialization
+fails; there is **no silent fallback**. Explicitly choose
+`init --preset current` if accepting the existing state is appropriate.
+Different dependency patch versions or application settings may still need review.
+
+Curated baselines intentionally contain no application approvals. For example,
+Rails' application-specific `ApplicationHelper` mixed into
+`ApplicationController::HelperMethods` requires review.
+
+See [baseline generation and maintenance](docs/baselines.md) for the installed
+`monkey_control:generate_baseline` Rake task and the user-dispatched
+**Generate baselines** workflow. It uploads artifacts and can optionally commit
+the results to the selected branch; it does not release, tag, or merge.
+
+## CI
+
+After preparing your application's environment, run:
+
+```sh
+bundle install
+bundle exec monkey_control check
+```
+
+Commit the config and decisions first. CI must provide any required environment
+variables, secrets, database/services, and other boot prerequisites; the scanner
+does not make an otherwise unbootable application work in an empty CI environment.
 
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
+```sh
+bundle install
+bundle exec rake
+```
 
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
+The default Rake task runs the tests and Standard lint checks. `bin/console`
+provides an interactive development console.
 
 ## Contributing
 
-Bug reports and pull requests are welcome on GitHub at https://github.com/[USERNAME]/monkey_control. This project is intended to be a safe, welcoming space for collaboration, and contributors are expected to adhere to the [code of conduct](https://github.com/[USERNAME]/monkey_control/blob/master/CODE_OF_CONDUCT.md).
+Report bugs or propose changes at
+[djezzzl/monkey_control](https://github.com/djezzzl/monkey_control).
+Contributors and other community participants are expected to follow the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-The gem is available as open source under the terms of the [MIT License](https://opensource.org/licenses/MIT).
-
-## Code of Conduct
-
-Everyone interacting in the MonkeyControl project's codebases, issue trackers, chat rooms and mailing lists is expected to follow the [code of conduct](https://github.com/[USERNAME]/monkey_control/blob/master/CODE_OF_CONDUCT.md).
+Copyright Evgenii Demin. MonkeyControl's open-source core is available under
+the [MIT License](LICENSE.txt).
