@@ -1,5 +1,12 @@
 # frozen_string_literal: true
 
+# The scanner and its reports must see the same standard-library surface.
+require "json"
+require "psych"
+require "date"
+require "time"
+require "bundler"
+
 require_relative "monkey_control/version"
 require_relative "monkey_control/error"
 require_relative "monkey_control/snapshot"

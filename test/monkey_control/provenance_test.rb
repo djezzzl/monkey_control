@@ -37,6 +37,17 @@ class MonkeyControl::ProvenanceTest < Minitest::Test
     assert_equal Source.gem("json"), p.owner_of("JSON::Ext::Generator")
   end
 
+  def test_explicit_gem_ownership_wins_over_an_application_namespace
+    p = provenance([entry("ReviewApp"), entry("ReviewApp::Client")],
+      constant_files: {
+        "ReviewApp" => "/app/lib/review_app.rb",
+        "ReviewApp::Client" => "/gems/nokogiri-1.16/client.rb"
+      })
+    assert_equal Source.gem("nokogiri"), p.owner_of("ReviewApp::Client")
+    assert_equal Source::APPLICATION,
+      p.method_source("ReviewApp::Client", :instance_method, :patched, ["/app/config/initializers/patch.rb", 1])
+  end
+
   def test_top_level_constant_created_in_c_falls_back_to_dominant_method_source
     p = provenance([entry("Pathname", instance_methods: {
       join: ["/ruby/lib/pathname.rb", 1], find: ["/ruby/lib/pathname.rb", 9], sub: nil
