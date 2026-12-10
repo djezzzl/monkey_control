@@ -17,7 +17,11 @@ module MonkeyControl
         raise ConfigError, "Malformed todo file #{path}: #{e.message}"
       end
 
-      raw_entries = (data && data["entries"]) || []
+      unless data.is_a?(Hash) && data["entries"].is_a?(Array) && [nil, 1].include?(data["version"])
+        raise ConfigError, "Unrecognized todo schema in #{path}; expected version 1 with an entries array."
+      end
+
+      raw_entries = data["entries"]
       entries = raw_entries.map do |raw|
         type = raw.fetch("type").to_sym
         Entry.new(
@@ -40,6 +44,8 @@ module MonkeyControl
     end
 
     def add(class_name:, type:, name:, source_gem:, source_location:, added_at: nil)
+      return if present?(class_name, type, name, source_gem)
+
       @entries << Entry.new(
         class_name: class_name,
         type: type,
@@ -52,6 +58,12 @@ module MonkeyControl
 
     def present?(class_name, type, name, gem)
       @entries.any? do |e|
+        e.class_name == class_name && e.type == type && e.name == name && e.source_gem == gem
+      end
+    end
+
+    def remove(class_name, type, name, gem)
+      @entries.reject! do |e|
         e.class_name == class_name && e.type == type && e.name == name && e.source_gem == gem
       end
     end

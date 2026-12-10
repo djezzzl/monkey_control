@@ -8,6 +8,29 @@ module MonkeyControl
   class Allowlist
     Entry = Data.define(:class_name, :type, :name, :source_location)
 
+    def self.validate_files!(dir)
+      if File.symlink?(dir) || (File.exist?(dir) && !File.directory?(dir))
+        raise ConfigError, "Unrecognized allowlist directory #{dir}. Move it aside before writing approvals."
+      end
+      return unless Dir.exist?(dir)
+
+      unexpected = Dir.children(dir).reject do |name|
+        path = File.join(dir, name)
+        name.end_with?(".yml") && File.file?(path) && !File.symlink?(path) && allowlist_file?(path)
+      end
+      return if unexpected.empty?
+
+      raise ConfigError, "Unrecognized files in #{dir}: #{unexpected.sort.join(", ")}. Move them aside before writing approvals."
+    end
+
+    def self.allowlist_file?(path)
+      data = YAML.safe_load_file(path, permitted_classes: [Symbol])
+      data.is_a?(Hash) && data["entries"].is_a?(Array) && [nil, 1].include?(data["version"])
+    rescue Psych::Exception
+      false
+    end
+    private_class_method :allowlist_file?
+
     def self.load(dir)
       list = new
       return list unless Dir.exist?(dir)

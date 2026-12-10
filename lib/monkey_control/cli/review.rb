@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "scan"
+
 module MonkeyControl
   class CLI
     class Review
@@ -11,8 +13,74 @@ module MonkeyControl
       end
 
       def run
-        @stderr.puts "review not yet implemented"
-        MonkeyControl::CLI::EXIT_USER_ERROR
+        validate_batch!
+        config = Config.load(Scan::CONFIG_FILE)
+        Allowlist.validate_files!(Scan::ALLOWED_DIR)
+        allowlist = Allowlist.load(Scan::ALLOWED_DIR)
+        todolist = Todolist.load(Scan::TODO_FILE)
+        scan = Scan.new(config, @stderr)
+        patches = scan.call(allowlist: allowlist, todolist: todolist).uniq.select do |patch|
+          (!filter?(:gem) || patch.source_gem == @options[:gem]) &&
+            (!filter?(:class) || patch.class_name == @options[:class])
+        end
+        patches.sort_by! { |patch| [patch.class_name, patch.type.to_s, patch.name.to_s, patch.source_gem] }
+        patches.each do |patch|
+          action = @options[:batch] || prompt(patch)
+          break if action == "quit"
+
+          attributes = {class_name: patch.class_name, type: patch.type, name: patch.name,
+                        source_location: patch.source_location}
+          case action
+          when "allow"
+            allowlist.add(**attributes, gem: patch.source_gem)
+            todolist.remove(patch.class_name, patch.type, patch.name, patch.source_gem)
+          when "todo"
+            todolist.add(**attributes, source_gem: patch.source_gem)
+          end
+        end
+        allowlist.save(Scan::ALLOWED_DIR, ruby_version: RUBY_VERSION, rails_version: scan.rails_version)
+        todolist.save(Scan::TODO_FILE)
+        @stdout.puts "Review progress saved."
+        CLI::EXIT_SUCCESS
+      end
+
+      private
+
+      def filter?(name)
+        !@options[name].to_s.strip.empty?
+      end
+
+      def validate_batch!
+        return unless @options[:batch]
+
+        unless %w[allow todo].include?(@options[:batch])
+          raise ConfigError, "--batch must be allow or todo."
+        end
+        unless @options[:all] || filter?(:gem) || filter?(:class)
+          raise ConfigError, "--batch requires --gem or --class, or explicit --all for an unfiltered batch."
+        end
+      end
+
+      def prompt(patch)
+        @stdout.puts "#{patch.class_name} #{patch.type} #{patch.name} (#{patch.source_gem}, #{patch.severity})"
+        @stdout.puts "  #{patch.source_location.join(":")}" if patch.source_location
+        loop do
+          @stdout.print "[a]llow, [t]odo, [s]kip, [q]uit, [?]help: "
+          @stdout.flush
+          input = @stdin.gets
+          return "quit" if input.nil?
+
+          case input.strip.downcase
+          when "a" then return "allow"
+          when "t" then return "todo"
+          when "s" then return "skip"
+          when "q" then return "quit"
+          when "?"
+            @stdout.puts "allow approves this patch; todo records debt (a check warning); skip leaves it unapproved; quit saves progress."
+          else
+            @stdout.puts "Invalid action. Enter a, t, s, q, or ?."
+          end
+        end
       end
     end
   end

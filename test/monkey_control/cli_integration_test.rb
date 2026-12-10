@@ -25,9 +25,10 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     File.write(File.join(@tmpdir, ".monkey_control.yml"), yaml)
   end
 
-  def run_cli(*args, env: {})
+  def run_cli(*args, env: {}, input: "")
+    preload = @baseline_setup ? ["-r", @baseline_setup] : []
     Open3.capture3(env, "ruby", "-I", File.expand_path("../../lib", __dir__),
-      MONKEY_CONTROL_EXE, *args, chdir: @tmpdir)
+      *preload, MONKEY_CONTROL_EXE, *args, chdir: @tmpdir, stdin_data: input)
   end
 
   def reported(*args)
@@ -158,13 +159,32 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
 
   def test_boot_output_does_not_corrupt_the_report
     write_config("bootstrap: rails\n")
-    File.write(File.join(@tmpdir, "config", "environment.rb"), "puts 'booting'\n", mode: "a")
+    File.write(File.join(@tmpdir, "config", "environment.rb"), <<~RUBY, mode: "a")
+      puts "booting"
+      STDOUT.puts "direct boot output"
+      require "logger"
+      Logger.new(STDOUT).info("logger boot output")
+    RUBY
 
     stdout, stderr, status = run_cli("check", "--format", "json")
 
     assert_includes [0, 1], status.exitstatus, "check crashed: #{stderr}"
     assert JSON.parse(stdout).key?("violations")
     assert_includes stderr, "booting"
+    assert_includes stderr, "direct boot output"
+    assert_includes stderr, "logger boot output"
+  end
+
+  def test_review_displays_the_patch_source_before_prompting
+    write_config("bootstrap: rails\n")
+    patch = find(reported, "Array", "dummy_rails_app_sum_squares")
+    path, line = patch.fetch("source_location")
+
+    stdout, stderr, status = run_cli("review", "--gem", "application", "--class", "Array", input: "q\n")
+
+    assert status.success?, stderr
+    assert_includes stdout, "#{path}:#{line}"
+    assert_operator stdout.index("#{path}:#{line}"), :<, stdout.index("[a]llow")
   end
 
   def test_rails_application_is_eager_loaded_before_scanning
@@ -203,5 +223,434 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
 
     assert_equal 2, status.exitstatus
     assert_includes stderr, "SyntaxError"
+  end
+
+  def allowed_entries(source = "application")
+    path = File.join(@tmpdir, ".monkey_control/allowed", "#{source}.yml")
+    YAML.safe_load_file(path).fetch("entries")
+  end
+
+  def todo_entries
+    YAML.safe_load_file(File.join(@tmpdir, ".monkey_control/todo.yml")).fetch("entries")
+  end
+
+  def append_boot(code)
+    File.write(File.join(@tmpdir, "config/environment.rb"), code, mode: "a")
+  end
+
+  def seed_baseline(entries, preset: "rails")
+    dir = File.join(@tmpdir, "baselines")
+    FileUtils.mkdir_p(dir)
+    suffix = (preset == "rails") ? "-rails-8.0" : ""
+    ruby_minor = RUBY_VERSION.split(".").first(2).join(".")
+    File.write(File.join(dir, "ruby-#{ruby_minor}#{suffix}.yml"), {"entries" => entries}.to_yaml)
+    @baseline_setup = File.join(@tmpdir, "baseline_setup.rb")
+    File.write(@baseline_setup, <<~RUBY)
+      require "monkey_control"
+      MonkeyControl::Presets.send(:remove_const, :DEFAULT_BASELINES_DIR)
+      MonkeyControl::Presets.const_set(:DEFAULT_BASELINES_DIR, #{dir.dump})
+    RUBY
+    append_boot("\nmodule Rails; module VERSION; STRING = '8.0.0'; end; end\n")
+  end
+
+  def patch_entry(name = "dummy_rails_app_sum_squares", **overrides)
+    {"class" => "Array", "type" => "instance_method", "name" => name,
+     "source_gem" => "application"}.merge(overrides.transform_keys(&:to_s))
+  end
+
+  def test_init_current_seeds_observed_sources_without_blanket_exclusions
+    append_boot("puts 'booting init'\n")
+    stdout, stderr, status = run_cli("init", "--preset", "current")
+    assert_equal 0, status.exitstatus, stderr
+    assert_match(/allowed.*review/i, stdout)
+    refute_includes stdout, "booting init"
+    assert_includes stderr, "booting init"
+    config = YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))
+    assert_equal "rails", config["bootstrap"]
+    assert_empty config.fetch("watch").fetch("exclude_gems")
+    assert_includes allowed_entries.map { |e| e["name"] }, "dummy_rails_app_sum_squares"
+    refute_includes allowed_entries.map { |e| e["class"] }, "FooClass"
+    _stdout, stderr, status = run_cli("check")
+    assert_equal 0, status.exitstatus, stderr
+
+    append_boot("class Array; def later_application_patch; end; end\n")
+    patch = find(reported, "Array", "later_application_patch")
+    refute_nil patch
+    assert_equal "application", patch["source_gem"]
+  end
+
+  def test_init_non_rails_defaults_to_current
+    FileUtils.rm_r(File.join(@tmpdir, "config"))
+    _stdout, stderr, status = run_cli("init")
+    assert_equal 0, status.exitstatus, stderr
+    config = YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))
+    assert_equal "bundler", config["bootstrap"]
+    assert_equal "current", config["preset"]
+    assert Dir.exist?(File.join(@tmpdir, ".monkey_control/allowed"))
+  end
+
+  def test_init_rails_default_intersects_combined_baseline_by_all_identity_fields
+    append_boot(<<~RUBY)
+      module PatchExtension; def example; end; end
+      Array.extend(PatchExtension)
+      class Array
+        def wrong_source; end
+        def wrong_type; end
+        def wrong_class; end
+        def not_in_baseline; end
+      end
+    RUBY
+    seed_baseline([
+      patch_entry,
+      patch_entry("PatchExtension", type: "singleton_ancestor"),
+      patch_entry("wrong_source", source_gem: "other"),
+      patch_entry("wrong_type", type: "singleton_method"),
+      patch_entry("wrong_class", class: "String"),
+      patch_entry("not_observed")
+    ])
+    _stdout, stderr, status = run_cli("init")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal "rails", YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))["preset"]
+    names = allowed_entries.map { |e| e["name"] }
+    assert_equal %w[PatchExtension dummy_rails_app_sum_squares], names.sort
+    assert_equal "singleton_ancestor", allowed_entries.find { |e| e["name"] == "PatchExtension" }["type"]
+    violations = reported
+    %w[wrong_source wrong_type wrong_class not_in_baseline].each do |name|
+      refute_nil find(violations, "Array", name), "expected #{name} to need review"
+    end
+  end
+
+  def test_init_core_uses_combined_baseline_too
+    seed_baseline([patch_entry], preset: "core")
+    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal ["dummy_rails_app_sum_squares"], allowed_entries.map { |e| e["name"] }
+  end
+
+  def test_init_refuses_existing_config_before_boot
+    write_config("bootstrap: rails\n")
+    append_boot("raise 'must not boot'\n")
+    before = project_state
+    _stdout, stderr, status = run_cli("init")
+    assert_equal 2, status.exitstatus
+    assert_match(/existing|already exists/i, stderr)
+    assert_equal before, project_state
+  end
+
+  def project_state
+    Dir.glob(File.join(@tmpdir, "**", "*"), File::FNM_DOTMATCH)
+      .select { |path| File.file?(path) }.to_h { |path| [path, File.binread(path)] }
+  end
+
+  def test_init_failure_leaves_no_config_or_allowlist
+    append_boot("raise 'broken boot'\n")
+    before = project_state
+    _stdout, stderr, status = run_cli("init", "--preset", "current")
+    assert_equal 2, status.exitstatus
+    assert_includes stderr, "broken boot"
+    assert_equal before, project_state
+    refute File.exist?(File.join(@tmpdir, ".monkey_control"))
+  end
+
+  def test_missing_preset_leaves_no_initialization
+    before = project_state
+    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    assert_equal 2, status.exitstatus
+    assert_includes stderr, "No baseline found"
+    assert_equal before, project_state
+    refute File.exist?(File.join(@tmpdir, ".monkey_control"))
+  end
+
+  def test_force_preserves_explicit_approvals_todo_and_config_exclusions
+    write_config("preset: current\nbootstrap: rails\nwatch:\n  exclude_gems: [native-extension]\n")
+    _stdout, stderr, status = run_cli("review", "--all", "--batch", "todo")
+    assert_equal 0, status.exitstatus, stderr
+    path = File.join(@tmpdir, ".monkey_control/allowed")
+    FileUtils.mkdir_p(path)
+    File.write(File.join(path, "old.yml"), {"entries" => [patch_entry("previous_approval")]}.to_yaml)
+    debt = todo_entries
+    _stdout, stderr, status = run_cli("init", "--force")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal ["previous_approval"], allowed_entries("old").map { |e| e["name"] }
+    assert_equal debt, todo_entries
+    assert_equal ["native-extension"], YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml")).dig("watch", "exclude_gems")
+    refute_nil find(reported, "Array", "dummy_rails_app_sum_squares")
+  end
+
+  def test_force_refuses_unrecognized_allowlist_files_without_deleting_them
+    write_config("preset: current\nbootstrap: rails\n")
+    dir = File.join(@tmpdir, ".monkey_control/allowed")
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "stale.txt"), "keep me")
+    before = project_state
+    _stdout, stderr, status = run_cli("init", "--force")
+    assert_equal 2, status.exitstatus
+    assert_match(/unrecognized|unexpected/i, stderr)
+    assert_equal before, project_state
+  end
+
+  def test_force_refuses_arbitrary_yaml_in_allowed_without_changing_files
+    write_config("preset: current\nbootstrap: rails\n")
+    dir = File.join(@tmpdir, ".monkey_control/allowed")
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "stale.yml"), "generated_by_old_tool: true\n")
+    before = project_state
+    _stdout, stderr, status = run_cli("init", "--force")
+    assert_equal 2, status.exitstatus
+    assert_match(/unrecognized|invalid/i, stderr)
+    assert_equal before, project_state
+  end
+
+  def test_review_accepts_one_patch_and_quit_saves_progress
+    write_config("bootstrap: rails\n")
+    append_boot("class Array; def z_later_patch; end; end\n")
+    stdout, stderr, status = run_cli("review", "--class", "Array", input: "?\nbogus\na\nq\n")
+    assert_equal 0, status.exitstatus, stderr
+    assert_match(/allow.*todo.*skip.*quit/i, stdout)
+    assert_match(/invalid/i, stdout)
+    assert_equal ["dummy_rails_app_sum_squares"], allowed_entries.map { |e| e["name"] }
+    assert_nil find(reported, "Array", "dummy_rails_app_sum_squares")
+    refute_nil find(reported, "Array", "z_later_patch")
+  end
+
+  def test_review_refuses_unrecognized_allowlist_on_eof_or_quit_without_changing_bytes
+    write_config("bootstrap: rails\n")
+    dir = File.join(@tmpdir, ".monkey_control/allowed")
+    FileUtils.mkdir_p(dir)
+    File.binwrite(File.join(dir, "application.yml"), "# legacy approvals\ngenerated_by_old_tool: true\n")
+    before = project_state
+
+    ["", "q\n"].each do |input|
+      _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", input: input)
+      assert_equal before, project_state
+      assert_equal 2, status.exitstatus
+      assert_match(/unrecognized|invalid/i, stderr)
+    end
+  end
+
+  def test_write_commands_preserve_future_allowlist_versions
+    write_config("bootstrap: rails\n")
+    dir = File.join(@tmpdir, ".monkey_control/allowed")
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "application.yml"), "version: 2\nentries: []\nfuture_metadata: keep\n")
+    before = project_state
+
+    [["review"], ["init", "--force", "--preset", "current"]].each do |args|
+      stdout, stderr, status = run_cli(*args)
+
+      assert_equal 2, status.exitstatus, stdout + stderr
+      assert_equal before, project_state
+    end
+  end
+
+  def test_review_refuses_allowlist_directories_and_symlinks_without_changing_files
+    write_config("bootstrap: rails\n")
+    dir = File.join(@tmpdir, ".monkey_control/allowed")
+    FileUtils.mkdir_p(dir)
+    path = File.join(dir, "application.yml")
+    target = File.join(@tmpdir, "original.yml")
+    File.write(target, "entries: []\n")
+
+    [:directory, :symlink].each do |kind|
+      (kind == :directory) ? Dir.mkdir(path) : File.symlink(target, path)
+      before = project_state
+      _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", input: "a\n")
+      assert_equal 2, status.exitstatus, stderr
+      assert_match(/unrecognized|invalid/i, stderr)
+      assert_equal before, project_state
+      assert File.symlink?(path) if kind == :symlink
+      (kind == :directory) ? Dir.rmdir(path) : File.unlink(path)
+    end
+  end
+
+  def test_review_refuses_a_symlinked_allowlist_directory
+    write_config("bootstrap: rails\n")
+    target = File.join(@tmpdir, "original")
+    FileUtils.mkdir_p(target)
+    File.write(File.join(target, "application.yml"), "entries: []\n")
+    FileUtils.mkdir_p(File.join(@tmpdir, ".monkey_control"))
+    File.symlink(target, File.join(@tmpdir, ".monkey_control/allowed"))
+    before = project_state
+
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", input: "a\n")
+
+    assert_equal before, project_state
+    assert_equal 2, status.exitstatus, stderr
+    assert_match(/unrecognized|invalid/i, stderr)
+  end
+
+  def test_review_eof_and_skip_do_not_approve_patches
+    write_config("bootstrap: rails\n")
+    stdout, stderr, status = run_cli("review", "--class", "Array", input: "")
+    assert_equal 0, status.exitstatus, stderr
+    assert_includes stdout, "dummy_rails_app_sum_squares"
+    _stdout, stderr, status = run_cli("review", "--class", "Array", input: "s\n")
+    assert_equal 0, status.exitstatus, stderr
+    refute_nil find(reported, "Array", "dummy_rails_app_sum_squares")
+  end
+
+  def test_review_preserves_unrecognized_todo_schemas
+    write_config("bootstrap: rails\n")
+    path = File.join(@tmpdir, ".monkey_control", "todo.yml")
+    FileUtils.mkdir_p(File.dirname(path))
+    ["generated_by_old_tool: true\n", "version: 2\nentries: []\n"].each do |original|
+      File.write(path, original)
+
+      stdout, stderr, status = run_cli("review")
+
+      assert_equal 2, status.exitstatus, stdout + stderr
+      assert_includes stderr, "todo"
+      assert_equal original, File.read(path)
+    end
+  end
+
+  def test_review_eof_saves_prior_decisions
+    write_config("bootstrap: rails\n")
+    append_boot("class Array; def z_later_patch; end; end\n")
+    _stdout, stderr, status = run_cli("review", "--class", "Array", input: "a\n")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal ["dummy_rails_app_sum_squares"], allowed_entries.map { |e| e["name"] }
+    refute_nil find(reported, "Array", "z_later_patch")
+  end
+
+  def test_review_todo_is_deduplicated_and_promoting_it_removes_debt
+    _stdout, stderr, status = run_cli("init", "--preset", "current")
+    assert_equal 0, status.exitstatus, stderr
+    append_boot("class Array; def later_application_patch; end; end\n")
+    2.times do
+      _stdout, stderr, status = run_cli("review", "--class", "Array", input: "t\n")
+      assert_equal 0, status.exitstatus, stderr
+    end
+    assert_equal ["later_application_patch"], todo_entries.map { |e| e["name"] }
+    timestamp = todo_entries.first.fetch("added_at")
+    refute_empty timestamp
+    patch = find(reported, "Array", "later_application_patch")
+    refute_nil patch
+    assert_equal "warning", patch["severity"]
+    _stdout, stderr, status = run_cli("check")
+    assert_equal 0, status.exitstatus, stderr
+    File.write(File.join(@tmpdir, ".monkey_control.yml"), "strict_todo: true\n", mode: "a")
+    _stdout, stderr, status = run_cli("check")
+    assert_equal 1, status.exitstatus, stderr
+    _stdout, stderr, status = run_cli("review", "--gem", "application", "--batch", "todo")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal timestamp, todo_entries.first.fetch("added_at")
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    assert_empty todo_entries
+    assert_empty reported
+  end
+
+  def append_duplicate_anonymous_patches
+    append_boot(<<~RUBY)
+      class Array
+        remove_method :dummy_rails_app_sum_squares
+        include(Module.new do
+          def duplicate_application_patch; end
+        end)
+        include(Module.new do
+          def duplicate_application_patch; end
+        end)
+      end
+    RUBY
+  end
+
+  def test_review_prompts_once_per_persisted_identity_for_shadowed_anonymous_methods
+    write_config("bootstrap: rails\n")
+    append_duplicate_anonymous_patches
+    duplicates = reported.select { |entry| entry["class"] == "Array" && entry["name"] == "duplicate_application_patch" }
+    assert_equal 2, duplicates.length
+    assert_equal 2, duplicates.map { |entry| entry["source_location"] }.uniq.length
+
+    stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", input: "a\nt\n")
+
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal 1, stdout.scan("[a]llow").length
+    assert_equal ["duplicate_application_patch"], allowed_entries.map { |entry| entry["name"] }
+    assert_empty todo_entries
+  end
+
+  def test_init_allows_shadowed_anonymous_methods_once_per_persisted_identity
+    append_duplicate_anonymous_patches
+
+    _stdout, stderr, status = run_cli("init", "--preset", "current")
+
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal ["duplicate_application_patch"], allowed_entries.map { |entry| entry["name"] }
+  end
+
+  def test_review_filters_intersect_and_batch_allow_accepts_all_matching_items
+    write_config("bootstrap: rails\n")
+    append_boot("class String; def other_class_patch; end; end\n")
+    _stdout, stderr, status = run_cli("review", "--gem", "other", "--class", "Array", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    refute_nil find(reported, "Array", "dummy_rails_app_sum_squares")
+    _stdout, stderr, status = run_cli("review", "--gem", "application", "--class", "Array", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    assert_nil find(reported, "Array", "dummy_rails_app_sum_squares")
+    refute_nil find(reported, "String", "other_class_patch")
+  end
+
+  def test_review_promotes_singleton_mixin_todo_without_removing_unrelated_debt
+    write_config("bootstrap: rails\n")
+    append_boot(<<~RUBY)
+      module PatchExtension; def example; end; end
+      Array.extend(PatchExtension)
+      class String; def unrelated_patch; end; end
+    RUBY
+    _stdout, stderr, status = run_cli("review", "--all", "--batch", "todo")
+    assert_equal 0, status.exitstatus, stderr
+    mixin = todo_entries.find { |entry| entry["class"] == "Array" && entry["type"] == "singleton_ancestor" }
+    refute_nil mixin
+    assert_equal "PatchExtension", mixin["name"]
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    refute todo_entries.any? { |entry| entry["class"] == "Array" }
+    assert todo_entries.any? { |entry| entry["name"] == "unrelated_patch" }
+    assert allowed_entries.any? { |entry| entry["type"] == "singleton_ancestor" && entry["name"] == "PatchExtension" }
+    assert_empty reported.select { |entry| entry["class"] == "Array" }
+  end
+
+  def test_review_explicit_all_allows_unfiltered_batch
+    write_config("bootstrap: rails\n")
+    _stdout, stderr, status = run_cli("review", "--all", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    assert_empty reported
+    stdout, _stderr, status = run_cli("help", "review")
+    assert_equal 0, status.exitstatus
+    assert_match(/--all/, stdout)
+    assert_match(/unfiltered/i, stdout)
+  end
+
+  def test_review_rejects_unsafe_or_invalid_batch_before_boot
+    write_config("bootstrap: rails\n")
+    append_boot("raise 'must not boot'\n")
+    [["--batch", "allow"], ["--gem", "", "--batch", "todo"], ["--all", "--batch", "invalid"]].each do |args|
+      _stdout, stderr, status = run_cli("review", *args)
+      assert_equal 2, status.exitstatus
+      assert_match(/--gem|--class|--all|--batch/, stderr)
+      refute_includes stderr, "must not boot"
+    end
+  end
+
+  def test_review_respects_excluded_sources
+    write_config("bootstrap: rails\nwatch:\n  exclude_gems: [application]\n")
+    stdout, stderr, status = run_cli("review", "--gem", "application", input: "a\n")
+    assert_equal 0, status.exitstatus, stderr
+    refute_includes stdout, "dummy_rails_app_sum_squares"
+    refute File.exist?(File.join(@tmpdir, ".monkey_control/allowed/application.yml"))
+  end
+
+  def test_boot_failure_preserves_existing_files_for_force_init_and_review
+    _stdout, stderr, status = run_cli("init", "--preset", "current")
+    assert_equal 0, status.exitstatus, stderr
+    append_boot("raise 'broken boot'\n")
+    before = project_state
+    [["init", "--force"], ["review", "--all", "--batch", "allow"]].each do |args|
+      _stdout, stderr, status = run_cli(*args)
+      assert_equal 2, status.exitstatus
+      assert_includes stderr, "broken boot"
+      assert_equal before, project_state
+    end
   end
 end
