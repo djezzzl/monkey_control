@@ -5,8 +5,14 @@ dependencies. MonkeyControl boots your application, compares the source of
 methods and mixins with the source that owns their class, and reports
 unapproved cross-source patches.
 
-The MIT-licensed open-source core supports Ruby **>= 3.2**. The current source
+The MIT-licensed open-source core supports Ruby **>= 3.3**, with CI covering
+Ruby **3.3, 3.4, and 4.0**. The current source
 version is **0.1.0**, unreleased; no RubyGems publication is claimed.
+
+Ruby 3.2 is end-of-life and reports untraceable `(eval)` source locations for
+some JSON and Psych methods. Ruby 3.3+ supplies eval caller locations, allowing
+baseline generation to retain strict source attribution without forcing
+dependency upgrades in applications.
 
 ## Install from source
 
@@ -227,7 +233,7 @@ filter, or explicit `--all` for an unfiltered batch.
 
 Only **Ruby 4.0** core and **Ruby 4.0 / Rails 8.1** curated presets currently
 ship. They were generated from the latest stable Ruby **4.0.10** and Rails
-**8.1.4.1** at generation time. Tool support for Ruby >= 3.2 does not mean every
+**8.1.4.1** at generation time. Tool support for Ruby >= 3.3 does not mean every
 supported runtime has a shipped baseline.
 
 Selection prefers the closest compatible earlier-or-equal minor within the

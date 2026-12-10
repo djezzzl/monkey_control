@@ -65,6 +65,7 @@ The manual **Generate baselines** workflow performs the same recipe against
 an installed gem built from the checkout (materializing its installed gemspec
 for Bundler's local path source), uploads each matrix result, and
 optionally commits the consolidated files to the selected branch. Only the
-optional commit job has repository write permission. Rails 8.0 and 8.1 both
-require Ruby >= 3.2. A newly added workflow may need to reach the default branch
-before GitHub offers its Run workflow button. It never merges a PR.
+optional commit job has repository write permission. The matrix covers Ruby
+3.3, 3.4, and 4.0, both without Rails and with Rails 8.1. A newly added workflow
+may need to reach the default branch before GitHub offers its Run workflow
+button. It never merges a PR.

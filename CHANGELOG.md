@@ -4,6 +4,9 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- Require Ruby >= 3.3 and run the test/style CI matrix on Ruby 3.3, 3.4, and 4.0.
+  Drop end-of-life Ruby 3.2 before release: its untraceable `(eval)` locations
+  for JSON and Psych methods prevent strict baseline generation.
 - Detect cross-source methods and mixins in loaded Ruby applications using
   class ownership, source attribution, and a pristine Ruby subprocess snapshot.
   Cover named singleton mixins and shadowed anonymous-module methods; ignore

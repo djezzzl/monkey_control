@@ -12,7 +12,7 @@ Gem::Specification.new do |spec|
   spec.description = "MonkeyControl inspects loaded Ruby applications and compares method and mixin sources with class ownership. It reports unapproved patch identities from gems, application code, Ruby libraries, and native or unknown sources, with checked-in approvals, todo debt, and configurable CI gating."
   spec.homepage = "https://github.com/djezzzl/monkey_control"
   spec.license = "MIT"
-  spec.required_ruby_version = ">= 3.2.0"
+  spec.required_ruby_version = ">= 3.3.0"
 
   spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = spec.homepage
