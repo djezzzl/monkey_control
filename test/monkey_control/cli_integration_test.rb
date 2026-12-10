@@ -132,7 +132,10 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
   def test_bundler_bootstrap_loads_the_gemfile_outside_bundle_exec
     Dir.mktmpdir do |app|
       FileUtils.mkdir_p(File.join(app, "patcher", "lib"))
-      File.write(File.join(app, "Gemfile"), %(gem "patcher", path: "patcher"\n))
+      File.write(File.join(app, "Gemfile"), <<~RUBY)
+        gem "monkey_control", path: #{File.expand_path("../..", __dir__).dump}
+        gem "patcher", path: "patcher"
+      RUBY
       File.write(File.join(app, "patcher", "patcher.gemspec"), <<~RUBY)
         Gem::Specification.new do |s|
           s.name = "patcher"

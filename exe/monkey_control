@@ -1,6 +1,35 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# Activate the application's bundle in a fresh Ruby before loading any CLI gems.
+# A RubyGems executable wrapper may already have activated incompatible versions.
+require "rbconfig"
+require "bundler"
+
+begin
+  # Bundler memoizes a successful, complete setup here; BUNDLE_GEMFILE alone
+  # only selects a Gemfile and does not mean that its bundle is active.
+  unless Bundler.instance_variable_get(:@setup)
+    gemfile = begin
+      Bundler.default_gemfile
+    rescue Bundler::GemfileNotFound
+      raise unless ENV.fetch("BUNDLE_GEMFILE", "").empty?
+    end
+
+    if gemfile
+      # Command-line preloads run before RUBYOPT preloads. Let Ruby parse its
+      # own option syntax instead of translating environment tokens into argv.
+      exec({"BUNDLE_GEMFILE" => gemfile.to_s}, RbConfig.ruby,
+        "-I", File.expand_path("../lib", __dir__),
+        "-r", File.expand_path("../lib/monkey_control/bundle_setup", __dir__),
+        File.realpath(__FILE__), *ARGV)
+    end
+  end
+rescue Bundler::BundlerError, SystemCallError => e
+  warn "Error: #{e.message}"
+  exit 2
+end
+
 require "monkey_control"
 require "monkey_control/cli"
 
