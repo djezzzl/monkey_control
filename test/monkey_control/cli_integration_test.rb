@@ -366,6 +366,17 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal ["dummy_rails_app_sum_squares"], allowed_entries.map { |e| e["name"] }
   end
 
+  def test_init_core_uses_shipped_baseline
+    FileUtils.rm_r(File.join(@tmpdir, "config"))
+    FileUtils.rm_f(File.join(@tmpdir, "Gemfile.lock"))
+    gemfile = File.join(@tmpdir, "Gemfile")
+    File.write(gemfile, "source 'https://rubygems.org'\ngem 'monkey_control', path: #{File.expand_path("../..", __dir__).dump}\n")
+    _stdout, stderr, status = run_cli("init", "--preset", "core", env: {"BUNDLE_GEMFILE" => gemfile})
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal "core", YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))["preset"]
+    assert_includes allowed_entries("ruby-stdlib").map { |e| e["name"] }, "JSON"
+  end
+
   def test_init_refuses_existing_config_before_boot
     write_config("bootstrap: rails\n")
     append_boot("raise 'must not boot'\n")

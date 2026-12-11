@@ -50,11 +50,16 @@ class MonkeyControl::PresetsTest < Minitest::Test
 
   def test_shipped_current_runtime_baselines_are_nonempty_and_portable
     presets = MonkeyControl::Presets.new
-    {nil => "ruby-4.0.yml", "8.1.4.1" => "ruby-4.0-rails-8.1.yml"}.each do |rails, filename|
-      path = presets.find(preset: rails ? "rails" : "core", ruby: "4.0.10", rails: rails)
+    [
+      ["3.3.14", nil, "ruby-3.3.yml"],
+      ["3.4.13", nil, "ruby-3.4.yml"],
+      ["4.0.10", nil, "ruby-4.0.yml"],
+      ["4.0.10", "8.1.4.1", "ruby-4.0-rails-8.1.yml"]
+    ].each do |ruby, rails, filename|
+      path = presets.find(preset: rails ? "rails" : "core", ruby: ruby, rails: rails)
       assert_equal filename, File.basename(path)
       data = YAML.safe_load_file(path)
-      assert_equal "4.0.10", data.fetch("ruby")
+      assert_equal ruby, data.fetch("ruby")
       assert rails ? data.fetch("rails").start_with?("8.1.") : data.fetch("rails").nil?
       refute_empty data.fetch("entries")
       data["entries"].each do |entry|

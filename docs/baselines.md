@@ -1,9 +1,10 @@
 # Generating curated baselines
 
-Use the target Ruby, not the development bundle's Ruby. The shipped snapshots
-were generated with Ruby **4.0.10** and Rails **8.1.4.1**; their `gems` maps record
-the resolved dependency versions. They are observations, not compatibility claims
-for every dependency version or Rails application configuration.
+Use the target Ruby, not the development bundle's Ruby. The shipped core snapshots
+were generated with Ruby **3.3.14**, **3.4.13**, and **4.0.10**; the Rails snapshot
+uses Ruby **4.0.10** and Rails **8.1.4.1**. Their `gems` maps record the resolved
+dependency versions. They are observations, not compatibility claims for every
+dependency version or Rails application configuration.
 
 The installed gem exposes a standalone Rake task. No Railtie is necessary:
 
@@ -40,7 +41,8 @@ The policy itself has no standard-library exemptions.
 1. Make a fresh directory with a Gemfile containing `monkey_control` (a path to
    the checkout) and `rake, require: false`; run `bundle install`.
 2. From there, run the standalone task with
-   `OUTPUT=/checkout/lib/monkey_control/baselines/ruby-4.0.yml`.
+   `OUTPUT=/checkout/lib/monkey_control/baselines/ruby-<minor>.yml`, using
+   each target Ruby version for its corresponding core snapshot.
 3. In a separate Rails 8.1 generator bundle, run
    `bundle exec rails new /fresh/app --minimal --skip-bundle --skip-git`.
    Add the checkout's `monkey_control` path to that app's Gemfile and bundle.
