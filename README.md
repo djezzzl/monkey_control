@@ -120,10 +120,8 @@ the top-level `main` object, `ENV`, `ARGF`, `ARGV`, `STDIN`, `STDOUT`, and
 top-level `extend Helpers` as `main.singleton_class <- Helpers`
 (`singleton_ancestor`). `$stdin`, `$stdout`, and `$stderr` are checked through
 the `STD*` objects they normally refer to; a replacement stream assigned to
-them is not. MonkeyControl reopens `STDOUT` to keep boot output out of the
-report, and `IO#reopen` discards singleton methods, so methods defined on
-`STDOUT` before the application boots (e.g. by a `RUBYOPT=-r` preload) are not
-seen.
+them is not. Boot diagnostics are redirected without reopening the `STDOUT`
+object itself, preserving singleton methods defined on it.
 Methods can be taken away as well as added. A method plain Ruby defines on a
 class (e.g. `String#squeeze` or `File.exist?`) that is missing after boot,
 whether removed with `remove_method` or undefined with `undef_method`/`undef`,
@@ -325,7 +323,8 @@ Then run your suite normally, for example `bundle exec rake test`. The adapter
 also works when required before `minitest/autorun`. Requiring the adapter
 installs it once; ordinary `require "monkey_control"` does not enable scanning,
 and no environment variable is needed. The report goes to stdout after the
-suite and its `Minitest.after_run` callbacks complete; errors go to stderr.
+suite and its `Minitest.after_run` callbacks complete; errors and any output
+from lazy Bundler discovery go to stderr.
 The application root is captured when the integration is required, so a later
 `Dir.chdir` does not change which configuration or decisions it reads.
 

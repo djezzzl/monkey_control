@@ -13,8 +13,8 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   application-owned classes while reporting application patches to other classes.
 - Detect methods and mixins added to Ruby's global objects (`main`, `ENV`,
   `ARGF`, `ARGV`, `STDIN`, `STDOUT`, `STDERR`), reported under those labels,
-  e.g. `ENV.feature_flag`. Scan before restoring the boot-time output redirect,
-  which would otherwise discard methods the boot defined on `STDOUT`.
+  e.g. `ENV.feature_flag`. Redirect boot diagnostics without discarding
+  singleton methods on `STDOUT`, including definitions present before boot.
 - Report plain-Ruby methods removed or undefined after boot, including
   inherited methods a plain-Ruby class had and newly undefines, as
   `removed_instance_method`/`removed_singleton_method` identities attributed to
@@ -56,6 +56,8 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
 - Add an opt-in, read-only post-suite scan in the free core gem to catch
   late-loaded patches exercised by tests, reusing check's approvals, todo debt,
   source exclusions, and strict policy without rebooting the application.
+  Preserve existing test failures and isolate Bundler discovery diagnostics
+  from human/JSON reports, including when using custom output streams.
 - Preserve config and todo during forced initialization; refuse unrecognized
   approval-store contents before writing and avoid writes on init boot/preset
   failures.

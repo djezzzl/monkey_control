@@ -201,6 +201,93 @@ class MonkeyControl::TestSuiteTest < Minitest::Test
     assert_equal "violation", patch.fetch("severity")
   end
 
+  def write_noisy_gemfile
+    File.write(File.join(@root, "Gemfile"), <<~RUBY)
+      source "https://rubygems.org"
+      puts "Gemfile global stdout"
+      STDOUT.puts "Gemfile direct stdout"
+    RUBY
+  end
+
+  def test_gemfile_output_goes_to_stderr_without_corrupting_json_or_stdout_singleton
+    write_noisy_gemfile
+    stdout, stderr, status = run_script(<<~RUBY, env: MonkeyControl::PristineRuby::CLEAN_ENV)
+      require "monkey_control/test_suite"
+      require_relative "late"
+      def STDOUT.monkey_control_stdout_marker
+        true
+      end
+      status = MonkeyControl::TestSuite.check(format: :json)
+      abort "stdout singleton lost" unless STDOUT.monkey_control_stdout_marker
+      exit status
+    RUBY
+    assert_equal 1, status.exitstatus, "#{stdout}\n#{stderr}"
+    assert_match(/\A\{/, stdout)
+    violations = JSON.parse(stdout).fetch("violations")
+    assert violations.any? { |v| v["class"] == "STDOUT" && v["name"] == "monkey_control_stdout_marker" }
+    assert_includes stderr, "Gemfile global stdout"
+    assert_includes stderr, "Gemfile direct stdout"
+  end
+
+  def test_gemfile_output_respects_custom_report_and_diagnostic_streams
+    write_noisy_gemfile
+    stdout, stderr, status = run_script(<<~RUBY, env: MonkeyControl::PristineRuby::CLEAN_ENV)
+      require "monkey_control/test_suite"
+      require "stringio"
+      require_relative "late"
+      def STDOUT.monkey_control_stdout_marker
+        true
+      end
+      report = StringIO.new
+      errors = StringIO.new
+      original = $stdout
+      status = MonkeyControl::TestSuite.check(stdout: report, stderr: errors, format: :json)
+      abort "stdout reassigned" unless $stdout.equal?(original)
+      abort "stdout singleton lost" unless STDOUT.monkey_control_stdout_marker
+      STDOUT.puts JSON.generate(report: JSON.parse(report.string), diagnostics: errors.string)
+      exit status
+    RUBY
+    assert_equal 1, status.exitstatus, "#{stdout}\n#{stderr}"
+    assert_match(/\A\{/, stdout)
+    result = JSON.parse(stdout)
+    assert result.fetch("report").fetch("violations").any? { |v| v["name"] == PATCH }
+    assert_includes result.fetch("diagnostics"), "Gemfile global stdout"
+    assert_includes result.fetch("diagnostics"), "Gemfile direct stdout"
+    assert_empty stderr
+  end
+
+  def test_failing_gemfile_restores_stdout_and_drains_diagnostics_before_reporting_error
+    write_noisy_gemfile
+    File.write(File.join(@root, "Gemfile"), <<~RUBY, mode: "a")
+      STDOUT.write "x" * 100_000
+      raise "Gemfile failed"
+    RUBY
+    stdout, stderr, status = run_script(<<~RUBY, env: MonkeyControl::PristineRuby::CLEAN_ENV)
+      require "monkey_control/test_suite"
+      require "stringio"
+      def STDOUT.monkey_control_stdout_marker
+        true
+      end
+      report = StringIO.new
+      errors = StringIO.new
+      original = $stdout
+      status = MonkeyControl::TestSuite.check(stdout: report, stderr: errors, format: :json)
+      abort "stdout reassigned" unless $stdout.equal?(original)
+      abort "stdout singleton lost" unless STDOUT.monkey_control_stdout_marker
+      STDOUT.puts JSON.generate(report: report.string, diagnostics: errors.string)
+      exit status
+    RUBY
+    assert_equal 2, status.exitstatus, stderr
+    result = JSON.parse(stdout)
+    assert_empty result.fetch("report")
+    diagnostics = result.fetch("diagnostics")
+    assert_includes diagnostics, "Gemfile global stdout"
+    assert_includes diagnostics, "Gemfile direct stdout"
+    assert_includes diagnostics, "x" * 100_000
+    assert_operator diagnostics.index("Gemfile direct stdout"), :<, diagnostics.index("Error:")
+    assert_empty stderr
+  end
+
   def test_after_run_patches_are_included_and_root_is_captured
     stdout, = assert_run(1, suite(body: "assert true", after: <<~RUBY))
       Minitest.after_run do

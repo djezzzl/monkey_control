@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "runtime_evaluation"
+require_relative "boot_output"
 
 module MonkeyControl
   # Explicit, read-only check of the exercised runtime, without booting it again.
@@ -20,9 +21,11 @@ module MonkeyControl
       allowlist = Allowlist.load(File.join(@app_root, RuntimeEvaluation::ALLOWED_DIR))
       todolist = Todolist.load(File.join(@app_root, RuntimeEvaluation::TODO_FILE))
       # Bundler may discover its Gemfile lazily, after the suite has changed cwd.
-      violations = Dir.chdir(@app_root) do
-        RuntimeEvaluation.violations(snapshot: Scanner.new.call, config: config,
-          allowlist: allowlist, todolist: todolist, app_root: @app_root)
+      violations = BootOutput.redirect_to(stderr) do
+        Dir.chdir(@app_root) do
+          RuntimeEvaluation.violations(snapshot: Scanner.new.call, config: config,
+            allowlist: allowlist, todolist: todolist, app_root: @app_root)
+        end
       end
       Reporter.new(io: stdout, format: format).report(violations)
       RuntimeEvaluation.exit_status(violations, strict: config.strict, strict_todo: config.strict_todo)
