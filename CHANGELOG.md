@@ -27,6 +27,8 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
 - Preserve config and todo during forced initialization; refuse unrecognized
   approval-store contents before writing and avoid writes on init boot/preset
   failures.
+- Leave unchanged approval files untouched on init/review, preserving `generated_at`
+  until entries or runtime metadata change.
 - Provide an installed baseline-generation Rake task and manual GitHub workflow
   with artifacts and optional baseline commits, without release or merge actions.
 - Document source installation, initial trust choices, dependency-change checks,
