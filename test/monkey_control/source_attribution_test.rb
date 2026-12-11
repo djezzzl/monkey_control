@@ -122,6 +122,64 @@ class MonkeyControl::SourceAttributionTest < Minitest::Test
     assert_equal Source::UNKNOWN, @attr.source_for("/application/x.rb")
   end
 
+  def test_deepest_of_overlapping_roots_wins_regardless_of_spec_order
+    roots = [FakeSpec.new("outer", "/gems/outer"), FakeSpec.new("inner", "/gems/outer/vendor/inner")]
+    [roots, roots.reverse].each do |specs|
+      attribution = MonkeyControl::SourceAttribution.new(specs: specs, app_root: "/app", stdlib_dirs: [])
+
+      assert_equal Source.gem("inner"), attribution.source_for("/gems/outer/vendor/inner/lib/x.rb")
+      assert_equal Source.gem("inner"), attribution.source_for("/gems/outer/vendor/inner")
+      assert_equal Source.gem("outer"), attribution.source_for("/gems/outer/vendor/inner2/x.rb")
+      assert_equal Source.gem("outer"), attribution.source_for("/gems/outer/lib/x.rb")
+    end
+  end
+
+  def test_roots_are_matched_textually_after_expansion
+    attribution = MonkeyControl::SourceAttribution.new(
+      specs: [FakeSpec.new("widget", "/gems/widget/lib/../")], app_root: "/app", stdlib_dirs: []
+    )
+
+    assert_equal Source.gem("widget"), attribution.source_for("/gems/widget/")
+    assert_equal Source.gem("widget"), attribution.source_for("/gems/widget//lib/x.rb")
+    assert_equal Source.gem("widget"), attribution.source_for("/gems/widget/lib/../x.rb")
+    assert_equal Source::UNKNOWN, attribution.source_for("/gems/./widget/x.rb")
+  end
+
+  def test_gem_root_equal_to_the_app_root_owns_app_paths
+    attribution = MonkeyControl::SourceAttribution.new(
+      specs: [FakeSpec.new("enclosing", "/work"), FakeSpec.new("same", "/work/app")],
+      app_root: "/work/app", stdlib_dirs: []
+    )
+
+    assert_equal Source.gem("same"), attribution.source_for("/work/app/lib/x.rb")
+    assert_equal Source.gem("enclosing"), attribution.source_for("/work/lib/x.rb")
+  end
+
+  def test_non_ascii_paths_match_roots_in_compatible_encodings
+    attribution = MonkeyControl::SourceAttribution.new(
+      specs: [FakeSpec.new("café", "/gems/café-1.0.0")], app_root: "/app", stdlib_dirs: []
+    )
+    assert_equal Source.gem("café"), attribution.source_for("/gems/café-1.0.0/lib/café.rb")
+  end
+
+  def test_incompatible_non_ascii_path_raises_like_prefix_matching
+    attribution = MonkeyControl::SourceAttribution.new(
+      specs: [FakeSpec.new("café", "/gems/café-1.0.0")], app_root: "/app", stdlib_dirs: []
+    )
+    assert_raises(Encoding::CompatibilityError) do
+      attribution.source_for("/gems/café-1.0.0/lib/x.rb".encode("ISO-8859-1"))
+    end
+  end
+
+  def test_incompatible_non_ascii_app_root_raises_on_construction
+    assert_raises(Encoding::CompatibilityError) do
+      MonkeyControl::SourceAttribution.new(
+        specs: [FakeSpec.new("café", "/gems/café-1.0.0")],
+        app_root: "/work/naïve".encode("ISO-8859-1"), stdlib_dirs: []
+      )
+    end
+  end
+
   def test_factory_from_bundler
     skip "requires Bundler" unless defined?(::Bundler)
     assert_kind_of MonkeyControl::SourceAttribution, MonkeyControl::SourceAttribution.from_bundler(app_root: Dir.pwd)

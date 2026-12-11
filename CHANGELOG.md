@@ -16,6 +16,8 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   dependencies vendored inside applications.
 - Cache source attribution per path and precompute root matching for faster
   initialization, checks, and reviews in large bundles.
+- Index attribution roots by path so lookup walks a file's parent directories
+  instead of scanning every gem root, without changing attribution results.
 - Index approval identities per source for constant-time average lookups without
   changing approval-file order or source-location handling.
 - Index todo identities for constant-time average lookups, additions, and
