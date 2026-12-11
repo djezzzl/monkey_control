@@ -14,6 +14,8 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
 - Attribute code to gems, the application, Ruby core/stdlib, native extensions,
   or unknown sources, including applications nested in gem checkouts and
   dependencies vendored inside applications.
+- Cache source attribution per path and precompute root matching for faster
+  initialization, checks, and reviews in large bundles.
 - Boot Bundler or Rails applications (with Rails eager loading), activating the
   target bundle before inherited Ruby preloads and preserving Ruby options.
 - Initialize explicit per-source approvals from the current runtime or the
