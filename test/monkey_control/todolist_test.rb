@@ -103,6 +103,21 @@ class MonkeyControl::TodolistTest < Minitest::Test
     assert_empty todo.entries
   end
 
+  def test_mutating_caller_strings_after_remove_still_removes_the_entry
+    todo = MonkeyControl::Todolist.new
+    todo.add(class_name: "String", type: :ancestor, name: "Devise::Models", source_gem: "devise", source_location: nil)
+    class_name = +"String"
+    name = +"Devise::Models"
+    source_gem = +"devise"
+    todo.remove(class_name, :ancestor, name, source_gem)
+    class_name << "X"
+    name << "X"
+    source_gem << "X"
+
+    refute todo.present?("String", :ancestor, "Devise::Models", "devise")
+    assert_empty todo.entries
+  end
+
   def test_remove_drops_loaded_duplicates_and_preserves_order_of_the_rest
     File.write(@path, <<~YAML)
       version: 1

@@ -74,7 +74,7 @@ module MonkeyControl
     # Removal is recorded and applied in one pass on the next read or save, so
     # batch reviews do not rescan every entry per removed patch.
     def remove(class_name, type, name, gem)
-      key = [class_name, type, name, gem]
+      key = [own(class_name), type, own(name), own(gem)]
       @removed[key] = true if @identities.delete(key)
     end
 
