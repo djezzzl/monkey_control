@@ -37,35 +37,45 @@ module MonkeyControl
       new(entries: entries)
     end
 
-    attr_reader :entries
-
     def initialize(entries: [])
-      @entries = entries
+      @entries = entries.map { |entry| owned(entry) }
+      @identities = {}
+      @entries.each { |entry| @identities[identity(entry)] = true }
+      @removed = {}
+    end
+
+    def entries
+      compact!
+      @entries.dup
     end
 
     def add(class_name:, type:, name:, source_gem:, source_location:, added_at: nil)
       return if present?(class_name, type, name, source_gem)
 
-      @entries << Entry.new(
+      entry = owned(Entry.new(
         class_name: class_name,
         type: type,
         name: name,
         source_gem: source_gem,
         source_location: source_location,
         added_at: added_at || Time.now.utc.iso8601
-      )
+      ))
+      key = identity(entry)
+      # A pending removal of this identity must not drop the entry appended now.
+      compact! if @removed.key?(key)
+      @entries << entry
+      @identities[key] = true
     end
 
     def present?(class_name, type, name, gem)
-      @entries.any? do |e|
-        e.class_name == class_name && e.type == type && e.name == name && e.source_gem == gem
-      end
+      @identities.key?([class_name, type, name, gem])
     end
 
+    # Removal is recorded and applied in one pass on the next read or save, so
+    # batch reviews do not rescan every entry per removed patch.
     def remove(class_name, type, name, gem)
-      @entries.reject! do |e|
-        e.class_name == class_name && e.type == type && e.name == name && e.source_gem == gem
-      end
+      key = [own(class_name), type, own(name), own(gem)]
+      @removed[key] = true if @identities.delete(key)
     end
 
     def save(path)
@@ -73,13 +83,34 @@ module MonkeyControl
       tmp = "#{path}.tmp"
       body = {
         "version" => 1,
-        "entries" => @entries.map { |e| serialize(e) }
+        "entries" => entries.map { |e| serialize(e) }
       }
       File.write(tmp, body.to_yaml)
       File.rename(tmp, path)
     end
 
     private
+
+    def compact!
+      return if @removed.empty?
+
+      removed = @removed
+      @removed = {}
+      @entries.reject! { |entry| removed.key?(identity(entry)) }
+    end
+
+    def identity(entry)
+      [entry.class_name, entry.type, entry.name, entry.source_gem]
+    end
+
+    # Own frozen copies so later mutation cannot desynchronize the identity index.
+    def owned(entry)
+      entry.with(class_name: own(entry.class_name), name: own(entry.name), source_gem: own(entry.source_gem))
+    end
+
+    def own(value)
+      value.is_a?(String) ? -value : value
+    end
 
     def serialize(entry)
       {
