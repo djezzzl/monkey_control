@@ -65,17 +65,19 @@ module MonkeyControl
 
     def initialize
       @by_gem = Hash.new { |h, k| h[k] = [] }
+      @identities_by_gem = Hash.new { |h, k| h[k] = {} }
     end
 
     def add(gem:, class_name:, type:, name:, source_location:)
       @by_gem[gem] << Entry.new(class_name: class_name, type: type, name: name, source_location: source_location)
+      @identities_by_gem[gem][[class_name, type, name]] = true
     end
 
     def allowed?(class_name, type, name, gem)
       entries = @by_gem[gem]
       return false if entries.empty?
 
-      entries.any? { |e| e.class_name == class_name && e.type == type && e.name == name }
+      @identities_by_gem[gem].key?([class_name, type, name])
     end
 
     def entries_for(gem)

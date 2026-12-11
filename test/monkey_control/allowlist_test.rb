@@ -184,6 +184,53 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     assert_equal 2, list.entries_for("devise").length
   end
 
+  def test_added_approvals_match_only_their_full_identity
+    list = MonkeyControl::Allowlist.new
+    list.add(gem: "application", class_name: "String", type: :instance_method,
+      name: :blank?, source_location: "original.rb:1")
+    list.add(gem: "devise", class_name: "User", type: :ancestor,
+      name: "Devise::Models", source_location: nil)
+
+    assert list.allowed?("String", :instance_method, :blank?, "application")
+    assert list.allowed?("User", :ancestor, "Devise::Models", "devise")
+    refute list.allowed?("Array", :instance_method, :blank?, "application")
+    refute list.allowed?("String", :singleton_method, :blank?, "application")
+    refute list.allowed?("String", :instance_method, :other, "application")
+    refute list.allowed?("String", :instance_method, :blank?, "devise")
+    refute list.allowed?("String", :instance_method, "blank?", "application")
+    refute list.allowed?("User", :ancestor, :"Devise::Models", "devise")
+  end
+
+  def test_duplicate_identities_preserve_entry_order_and_locations_after_loading_and_adding
+    write_yaml("devise.yml", <<~YAML)
+      version: 1
+      entries:
+        - {class: "User", type: instance_method, name: encrypt_password, source_location: "old.rb:1"}
+        - {class: "User", type: instance_method, name: encrypt_password, source_location: "new.rb:2"}
+    YAML
+    list = MonkeyControl::Allowlist.load(@dir)
+    list.add(gem: "devise", class_name: "User", type: :singleton_method,
+      name: :encrypt_password, source_location: "singleton.rb:3")
+    assert list.allowed?("User", :instance_method, :encrypt_password, "devise")
+    assert list.allowed?("User", :singleton_method, :encrypt_password, "devise")
+
+    list.save(@dir, ruby_version: "3.4.0", rails_version: nil)
+    written = YAML.safe_load_file(File.join(@dir, "devise.yml"))
+    assert_equal ["old.rb:1", "new.rb:2", "singleton.rb:3"],
+      written["entries"].map { |entry| entry["source_location"] }
+    assert_equal [:instance_method, :instance_method, :singleton_method],
+      list.entries_for("devise").map(&:type)
+  end
+
+  def test_lookup_preserves_empty_source_buckets
+    list = MonkeyControl::Allowlist.new
+    refute list.allowed?("String", :instance_method, :blank?, "missing")
+    assert_equal ["missing"], list.gems
+    list.add(gem: "missing", class_name: "String", type: :instance_method,
+      name: :blank?, source_location: nil)
+    assert list.allowed?("String", :instance_method, :blank?, "missing")
+  end
+
   def test_raises_on_malformed_yaml
     write_yaml("broken.yml", "version: 1\nentries: [\n  not yaml")
     assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Allowlist.load(@dir) }
