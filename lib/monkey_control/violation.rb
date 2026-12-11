@@ -9,7 +9,9 @@ module MonkeyControl
     VISIBILITY_TYPES = %i[instance_method singleton_method].flat_map do |type|
       %i[public protected private].map { |visibility| :"#{type}_visibility_#{visibility}" }
     end.freeze
-    VALID_TYPES = (%i[instance_method singleton_method] + MIXIN_TYPES + REMOVAL_TYPES + VISIBILITY_TYPES).freeze
+    # Changes that leave no source location, so they are always unknown.
+    UNTRACEABLE_TYPES = (REMOVAL_TYPES + VISIBILITY_TYPES).freeze
+    VALID_TYPES = (%i[instance_method singleton_method] + MIXIN_TYPES + UNTRACEABLE_TYPES).freeze
     VALID_SEVERITIES = %i[violation warning].freeze
 
     attr_reader :class_name, :type, :name, :source_gem, :source_location, :severity

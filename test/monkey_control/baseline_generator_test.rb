@@ -56,6 +56,7 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
         end
         class Integer
           undef_method :frozen?
+          private :clamp
         end
       RUBY
       output = File.join(dir, "baseline.yml")
@@ -69,9 +70,11 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
       assert File.exist?(marker), "Rails application was not eager loaded"
       entries = YAML.safe_load_file(output).fetch("entries")
       refute entries.any? { |entry| entry["source_gem"] == "application" || entry["name"] == "application_patch" }
-      # Removals are untraceable, so the clean boot curates them as unknown.
-      assert_includes entries.map { |entry| entry.values_at("class", "type", "name", "source_gem") },
-        ["Integer", "removed_instance_method", "frozen?", "unknown"]
+      # Removals and visibility changes are untraceable, so the clean boot
+      # curates them as unknown.
+      identities = entries.map { |entry| entry.values_at("class", "type", "name", "source_gem") }
+      assert_includes identities, ["Integer", "removed_instance_method", "frozen?", "unknown"]
+      assert_includes identities, ["Integer", "instance_method_visibility_private", "clamp", "unknown"]
     end
   end
 
