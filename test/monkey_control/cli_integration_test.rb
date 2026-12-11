@@ -504,7 +504,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     append_boot("class String; remove_method :squeeze; end\nclass << File; undef_method :exist?; end\n" \
       "class Array; undef_method :frozen?; end\n" \
       "class Object; def dummy_rails_app_helper; end; end\nclass Integer; undef_method :dummy_rails_app_helper; end\n" \
-      "class String; include Enumerable; undef_method :each_slice; end\n")
+      "class String; include Enumerable; undef_method :each_slice; end\nclass << ENV; undef_method :frozen?; end\n")
 
     violations = reported
     assert_equal "removed_instance_method", find(violations, "String", "squeeze")&.fetch("type")
@@ -512,11 +512,12 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal "removed_instance_method", find(violations, "Array", "frozen?")&.fetch("type")
     assert_equal ["instance_method"], violations.select { |v| v["name"] == "dummy_rails_app_helper" }.map { |v| v["type"] }
     assert_nil find(violations, "String", "each_slice"), "String had no each_slice in plain Ruby"
+    assert_equal "removed_singleton_method", find(violations, "ENV", "frozen?")&.fetch("type")
 
     _stdout, stderr, status = run_cli("review", "--gem", "unknown", "--batch", "allow")
     assert_equal 0, status.exitstatus, stderr
-    assert_equal [%w[Array removed_instance_method frozen?], %w[File removed_singleton_method exist?],
-      %w[String removed_instance_method squeeze]],
+    assert_equal [%w[Array removed_instance_method frozen?], %w[ENV removed_singleton_method frozen?],
+      %w[File removed_singleton_method exist?], %w[String removed_instance_method squeeze]],
       allowed_entries("unknown").map { |e| e.values_at("class", "type", "name") }.sort
     assert_empty reported.select { |v| v["source_gem"] == "unknown" }
   end

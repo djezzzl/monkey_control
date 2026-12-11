@@ -133,9 +133,8 @@ So is an inherited method the class had in plain Ruby and newly undefines
 only gained during boot takes nothing away from plain Ruby and is not
 reported: ActiveSupport, for instance, undefines its own `Object#with` on
 `Integer`, `nil` and other immutable values.
-Only classes plain Ruby defines are covered, plus the singleton methods of the
-global objects above: for other classes MonkeyControl has no record of their
-original methods. A removal leaves no source location,
+Only classes plain Ruby defines and the global objects above are covered: for
+other classes MonkeyControl has no record of their original methods. A removal leaves no source location,
 so it is always attributed to `unknown` (approvals go to
 `.monkey_control/allowed/unknown.yml`); the culprit has to be found by hand,
 for example by searching dependencies for `remove_method`/`undef_method`.

@@ -104,7 +104,10 @@ module MonkeyControl
         singleton_ancestors: named(mixins).uniq,
         instance_methods: {},
         singleton_methods: methods_with_locations(singleton, private: true),
-        anonymous_mixin_methods: {singleton_method: mixin_methods(anonymous(mixins), private: true)}
+        anonymous_mixin_methods: {singleton_method: mixin_methods(anonymous(mixins), private: true)},
+        undefined_methods: {singleton_method: hiding_undefinitions(singleton)},
+        # The anonymous singleton class is known by its label.
+        resolution_order: {singleton_method: [[label, :singleton_method].freeze] + resolution_order(singleton)}
       )
     end
 

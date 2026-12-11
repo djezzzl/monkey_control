@@ -131,6 +131,9 @@ module MonkeyControlScannerFixtures
     def extended_anonymously
     end
   })
+  class << GLOBAL
+    undef_method :frozen?
+  end
 
   class OverridesReflection
     def self.name(_locale)
@@ -291,6 +294,9 @@ class MonkeyControl::ScannerTest < Minitest::Test
     assert_equal [:extended_anonymously], entry.anonymous_mixin_methods.fetch(:singleton_method).map(&:first)
     assert_empty entry.instance_methods
     assert_empty entry.ancestors
+    assert_equal({singleton_method: [:frozen?]}, entry.undefined_methods)
+    assert_equal [["GLOBAL", :singleton_method], ["MonkeyControlScannerFixtures::Mixin", :instance_method], ["Object", :instance_method]],
+      entry.resolution_order.fetch(:singleton_method).first(3)
   end
 
   def test_well_known_global_objects_are_scanned_by_default
