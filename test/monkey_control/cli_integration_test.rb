@@ -286,8 +286,8 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     @baseline_setup = File.join(@tmpdir, "baseline_setup.rb")
     File.write(@baseline_setup, <<~RUBY)
       require "monkey_control"
-      MonkeyControl::Presets.send(:remove_const, :DEFAULT_BASELINES_DIR)
-      MonkeyControl::Presets.const_set(:DEFAULT_BASELINES_DIR, #{dir.dump})
+      MonkeyControl::Presets.register_baselines_dir(#{dir.dump})
+      MonkeyControl::Presets.register_baselines_dir(#{dir.dump})
     RUBY
     append_boot("\nmodule Rails; module VERSION; STRING = '8.0.0'; end; end\n")
   end
@@ -318,9 +318,51 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal "application", patch["source_gem"]
   end
 
-  def test_init_non_rails_defaults_to_current
+  def test_init_requires_explicit_preset_before_boot_or_writes
+    append_boot("raise 'must not boot'\n")
+    before = project_state
+    _stdout, stderr, status = run_cli("init")
+    assert_equal 2, status.exitstatus
+    %w[none current core rails].each { |preset| assert_includes stderr, preset }
+    assert_includes stderr, "MonkeyControl Pro"
+    refute_includes stderr, "must not boot"
+    assert_equal before, project_state
+  end
+
+  def test_force_requires_explicit_preset_even_with_existing_selection
+    write_config("preset: current\nbootstrap: rails\n")
+    before = project_state
+    _stdout, stderr, status = run_cli("init", "--force")
+    assert_equal 2, status.exitstatus
+    assert_includes stderr, "--preset"
+    assert_equal before, project_state
+  end
+
+  def test_init_help_explains_free_and_paid_choices
+    stdout, stderr, status = run_cli("help", "init")
+    assert_equal 0, status.exitstatus, stderr
+    %w[none current core rails].each { |preset| assert_includes stdout, preset }
+    assert_includes stdout, "MonkeyControl Pro"
+    assert_includes stdout, "free"
+  end
+
+  def test_init_none_approves_nothing_and_leaves_findings_for_review
+    stdout, stderr, status = run_cli("init", "--preset", "none")
+    assert_equal 0, status.exitstatus, stderr
+    assert_match(/0 allowed/, stdout)
+    assert_equal "none", YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))["preset"]
+    Dir.glob(File.join(@tmpdir, ".monkey_control/allowed/*.yml")).each do |path|
+      assert_empty YAML.safe_load_file(path).fetch("entries")
+    end
+    refute_nil find(reported, "Array", "dummy_rails_app_sum_squares")
+  end
+
+  def test_init_non_rails_requires_explicit_preset
     FileUtils.rm_r(File.join(@tmpdir, "config"))
     _stdout, stderr, status = run_cli("init")
+    assert_equal 2, status.exitstatus, stderr
+    refute File.exist?(File.join(@tmpdir, ".monkey_control.yml"))
+    _stdout, stderr, status = run_cli("init", "--preset", "current")
     assert_equal 0, status.exitstatus, stderr
     config = YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))
     assert_equal "bundler", config["bootstrap"]
@@ -328,7 +370,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert Dir.exist?(File.join(@tmpdir, ".monkey_control/allowed"))
   end
 
-  def test_init_rails_default_intersects_combined_baseline_by_all_identity_fields
+  def test_init_registered_rails_baseline_intersects_by_all_identity_fields
     append_boot(<<~RUBY)
       module PatchExtension; def example; end; end
       Array.extend(PatchExtension)
@@ -347,7 +389,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       patch_entry("wrong_class", class: "String"),
       patch_entry("not_observed")
     ])
-    _stdout, stderr, status = run_cli("init")
+    _stdout, stderr, status = run_cli("init", "--preset", "rails")
     assert_equal 0, status.exitstatus, stderr
     assert_equal "rails", YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))["preset"]
     names = allowed_entries.map { |e| e["name"] }
@@ -370,7 +412,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     write_config("bootstrap: rails\n")
     append_boot("raise 'must not boot'\n")
     before = project_state
-    _stdout, stderr, status = run_cli("init")
+    _stdout, stderr, status = run_cli("init", "--preset", "current")
     assert_equal 2, status.exitstatus
     assert_match(/existing|already exists/i, stderr)
     assert_equal before, project_state
@@ -391,12 +433,13 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     refute File.exist?(File.join(@tmpdir, ".monkey_control"))
   end
 
-  def test_missing_preset_leaves_no_initialization
-    seed_baseline([]) # Only a fixture Rails baseline, regardless of shipped core files.
+  def test_missing_rails_baseline_promotes_pro_without_writing_files
+    append_boot("\nmodule Rails; module VERSION; STRING = '8.1.4.1'; end; end\n")
     before = project_state
-    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    _stdout, stderr, status = run_cli("init", "--preset", "rails")
     assert_equal 2, status.exitstatus
-    assert_includes stderr, "No baseline found"
+    assert_includes stderr, "MonkeyControl Pro"
+    %w[none current core].each { |preset| assert_includes stderr, preset }
     assert_equal before, project_state
     refute File.exist?(File.join(@tmpdir, ".monkey_control"))
   end
@@ -409,7 +452,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     FileUtils.mkdir_p(path)
     File.write(File.join(path, "old.yml"), {"entries" => [patch_entry("previous_approval")]}.to_yaml)
     debt = todo_entries
-    _stdout, stderr, status = run_cli("init", "--force")
+    _stdout, stderr, status = run_cli("init", "--force", "--preset", "current")
     assert_equal 0, status.exitstatus, stderr
     assert_equal ["previous_approval"], allowed_entries("old").map { |e| e["name"] }
     assert_equal debt, todo_entries
@@ -423,7 +466,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     FileUtils.mkdir_p(dir)
     File.write(File.join(dir, "stale.txt"), "keep me")
     before = project_state
-    _stdout, stderr, status = run_cli("init", "--force")
+    _stdout, stderr, status = run_cli("init", "--force", "--preset", "current")
     assert_equal 2, status.exitstatus
     assert_match(/unrecognized|unexpected/i, stderr)
     assert_equal before, project_state
@@ -435,7 +478,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     FileUtils.mkdir_p(dir)
     File.write(File.join(dir, "stale.yml"), "generated_by_old_tool: true\n")
     before = project_state
-    _stdout, stderr, status = run_cli("init", "--force")
+    _stdout, stderr, status = run_cli("init", "--force", "--preset", "current")
     assert_equal 2, status.exitstatus
     assert_match(/unrecognized|invalid/i, stderr)
     assert_equal before, project_state
@@ -686,7 +729,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal 0, status.exitstatus, stderr
     append_boot("raise 'broken boot'\n")
     before = project_state
-    [["init", "--force"], ["review", "--all", "--batch", "allow"]].each do |args|
+    [["init", "--force", "--preset", "current"], ["review", "--all", "--batch", "allow"]].each do |args|
       _stdout, stderr, status = run_cli(*args)
       assert_equal 2, status.exitstatus
       assert_includes stderr, "broken boot"

@@ -43,6 +43,15 @@ module MonkeyControl
       private
 
       def configuration
+        unless @options[:preset]
+          raise ConfigError, <<~MESSAGE.chomp
+            Choose an explicit preset: `monkey_control init --preset none|current|core|rails`.
+              none: approve nothing; review every finding.
+              current: trust everything observed now, not a curated judgment.
+              core: free curated Ruby-library baseline shipped with this gem.
+              rails: curated Rails baseline from MonkeyControl Pro (paid).
+          MESSAGE
+        end
         existing = File.exist?(Scan::CONFIG_FILE)
         if existing && !@options[:force]
           raise ConfigError, "#{Scan::CONFIG_FILE} already exists; use --force to merge explicit approvals and preserve todo."
@@ -51,7 +60,7 @@ module MonkeyControl
         Config.load(Scan::CONFIG_FILE) if existing
         data = existing ? YAML.safe_load_file(Scan::CONFIG_FILE) || {} : {}
         rails_app = File.file?("config/environment.rb")
-        data["preset"] = @options[:preset] || data["preset"] || (rails_app ? "rails" : "current")
+        data["preset"] = @options[:preset]
         data["bootstrap"] = @options[:bootstrap] || data["bootstrap"] || (rails_app ? "rails" : "bundler")
         data["watch"] ||= {"exclude_gems" => []}
         data["strict"] = true unless data.key?("strict")

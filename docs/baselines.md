@@ -1,8 +1,13 @@
 # Generating curated baselines
 
-Use the target Ruby, not the development bundle's Ruby. The shipped snapshots
-were generated with Ruby **4.0.10** and Rails **8.1.4.1**; their `gems` maps record
-the resolved dependency versions. They are observations, not compatibility claims
+The free gem ships only curated **core** baselines; curated Rails baselines
+belong to **MonkeyControl Pro (paid)**. Free Rails boot/scanning and the generic
+generation task remain available. Generation does not install or activate Pro,
+or make a locally generated snapshot a Pro-curated baseline.
+
+Use the target Ruby, not the development bundle's Ruby. The shipped core snapshot
+was generated with Ruby **4.0.10**; its `gems` map records
+the resolved dependency versions. Baselines are observations, not compatibility claims
 for every dependency version or Rails application configuration.
 
 The installed gem exposes a standalone Rake task. No Railtie is necessary:
@@ -35,24 +40,21 @@ generated app's ordinary dependencies. Native code has no source location;
 its entries retain the detector's `native-extension` source, not a guessed gem.
 The policy itself has no standard-library exemptions.
 
-## Reproduce the shipped files
+## Reproduce the shipped core baseline
 
 1. Make a fresh directory with a Gemfile containing `monkey_control` (a path to
    the checkout) and `rake, require: false`; run `bundle install`.
 2. From there, run the standalone task with
    `OUTPUT=/checkout/lib/monkey_control/baselines/ruby-4.0.yml`.
-3. In a separate Rails 8.1 generator bundle, run
-   `bundle exec rails new /fresh/app --minimal --skip-bundle --skip-git`.
-   Add the checkout's `monkey_control` path to that app's Gemfile and bundle.
-4. From the generated app, run the standalone task with
-   `OUTPUT=/checkout/lib/monkey_control/baselines/ruby-4.0-rails-8.1.yml`.
-5. In both environments, run `bundle exec monkey_control init --preset core`
-   (or `rails`), then `bundle exec monkey_control check --format json`.
-   The core report should contain no violations. Rails application-specific
-   patches, including `ApplicationHelper` mixed into the framework-generated
-   `ApplicationController::HelperMethods`, require explicit review. A new
-   application patch must still be reported. Different dependency versions
-   may need review.
+3. Run `bundle exec monkey_control init --preset core`, then
+   `bundle exec monkey_control check --format json`.
+   The core report should contain no violations. A new application patch must
+   still be reported. Different dependency versions may need review.
+
+For private Rails baseline generation, use the same standalone task in a fresh
+generated Rails app and save outside this repository's shipped baseline directory.
+Application-specific patches, including `ApplicationHelper` mixed into
+`ApplicationController::HelperMethods`, are excluded and require explicit review.
 
 The combined YAML uses `version`, `ruby`, `rails`, `gems` and `entries`. Each
 entry has `class`, `type`, `name`, `source_gem` (the actual Source key), and
@@ -66,6 +68,35 @@ an installed gem built from the checkout (materializing its installed gemspec
 for Bundler's local path source), uploads each matrix result, and
 optionally commits the consolidated files to the selected branch. Only the
 optional commit job has repository write permission. The matrix covers Ruby
-3.3, 3.4, and 4.0, both without Rails and with Rails 8.1. A newly added workflow
+3.3, 3.4, and 4.0, for **core only**. A newly added workflow
 may need to reach the default branch before GitHub offers its Run workflow
 button. It never merges a PR.
+
+## Pro baseline-provider API
+
+A provider gem can register its baseline directory when required:
+
+```ruby
+require "monkey_control"
+MonkeyControl::Presets.register_baselines_dir(File.expand_path("baselines", __dir__))
+```
+
+The future private `monkey_control-pro` gem should do this in its entry point;
+ensure that entry point is required during application boot, before init resolves
+the preset (for example via Bundler's `require:` option or an explicit application
+require). Merely installing a gem does not register it. No provider is downloaded,
+auto-installed, or silently substituted by the free gem.
+
+Use the existing combined YAML format and filenames `ruby-X.Y.yml` or
+`ruby-X.Y-rails-A.B.yml`. Registered directories augment the bundled core files;
+paths are expanded and duplicate registrations are ignored. Selection considers
+all directories and chooses the closest compatible earlier-or-equal minors
+within the same major. Equal-version ties prefer the first registered directory,
+then later registrations, then bundled files. Register only trusted providers:
+their entries become candidate approvals, not a security certification.
+
+`Presets.baselines_dirs` returns the ordered search paths. Instances capture
+these paths at construction; register before constructing a resolver.
+The explicit `Presets.new(baselines_dir: path)` override searches only that
+directory, useful for isolated generation and tests. Neither `check` nor `review`
+resolves presets, so stored approvals continue working without a provider.
