@@ -69,6 +69,9 @@ module MonkeyControl
     end
 
     def add(gem:, class_name:, type:, name:, source_location:)
+      # Own frozen copies so later mutation cannot desynchronize the identity index.
+      class_name = -class_name if class_name.is_a?(String)
+      name = -name if name.is_a?(String)
       @by_gem[gem] << Entry.new(class_name: class_name, type: type, name: name, source_location: source_location)
       @identities_by_gem[gem][[class_name, type, name]] = true
     end

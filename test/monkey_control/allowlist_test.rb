@@ -222,6 +222,20 @@ class MonkeyControl::AllowlistTest < Minitest::Test
       list.entries_for("devise").map(&:type)
   end
 
+  def test_added_identity_strings_are_owned_and_immutable
+    class_name = +"User"
+    name = +"Devise::Models"
+    list = MonkeyControl::Allowlist.new
+    list.add(gem: "devise", class_name: class_name, type: :ancestor, name: name, source_location: nil)
+    class_name.replace("Other")
+    name.replace("Other::Models")
+
+    assert list.allowed?("User", :ancestor, "Devise::Models", "devise")
+    entry = list.entries_for("devise").first
+    assert_raises(FrozenError) { entry.name.replace("Other::Models") }
+    assert_raises(FrozenError) { entry.class_name.replace("Other") }
+  end
+
   def test_lookup_preserves_empty_source_buckets
     list = MonkeyControl::Allowlist.new
     refute list.allowed?("String", :instance_method, :blank?, "missing")
