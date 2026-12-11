@@ -35,6 +35,17 @@ module MonkeyControl
       native_method_source(class_name)
     end
 
+    def removed_methods(entry, type)
+      @pristine.removed_methods(entry, type)
+    end
+
+    # A removal leaves no source location behind, and Ruby offers no cheap,
+    # complete way to see who performed it, so it is never attributed to a
+    # party that could vouch for it.
+    def removal_source
+      Source::UNKNOWN
+    end
+
     # Mixed in by plain Ruby itself (e.g. Kernel into Object)?
     def natural_mixin?(class_name, type, module_name)
       @pristine.mixin?(class_name, type, module_name)

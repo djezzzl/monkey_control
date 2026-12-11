@@ -4,6 +4,18 @@ require "test_helper"
 require "monkey_control/scanner"
 
 module MonkeyControlScannerFixtures
+  class Undefining
+    undef_method :frozen?
+
+    def temporary_helper
+    end
+    undef_method :temporary_helper
+
+    class << self
+      undef_method :allocate
+    end
+  end
+
   class Plain
     def regular_method
     end
@@ -119,6 +131,9 @@ module MonkeyControlScannerFixtures
     def extended_anonymously
     end
   })
+  class << GLOBAL
+    undef_method :frozen?
+  end
 
   class OverridesReflection
     def self.name(_locale)
@@ -235,6 +250,21 @@ class MonkeyControl::ScannerTest < Minitest::Test
     assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
   end
 
+  def test_captures_undefined_methods_that_hide_an_inherited_definition
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Undefining")
+    assert_equal({instance_method: [:frozen?], singleton_method: [:allocate]}, entry.undefined_methods)
+  end
+
+  def test_captures_the_named_method_resolution_order
+    order = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Undefining").resolution_order
+    assert_equal [["MonkeyControlScannerFixtures::Undefining", :instance_method], ["Object", :instance_method]],
+      order.fetch(:instance_method).first(2)
+    assert_equal [["Kernel", :instance_method], ["BasicObject", :instance_method]], order.fetch(:instance_method).last(2)
+    assert_equal [["MonkeyControlScannerFixtures::Undefining", :singleton_method], ["Object", :singleton_method],
+      ["BasicObject", :singleton_method], ["Class", :instance_method], ["Module", :instance_method]],
+      order.fetch(:singleton_method).first(5)
+  end
+
   def test_captures_private_singleton_methods
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Plain")
     assert_includes entry.singleton_methods.keys, :private_class_method_example
@@ -264,6 +294,9 @@ class MonkeyControl::ScannerTest < Minitest::Test
     assert_equal [:extended_anonymously], entry.anonymous_mixin_methods.fetch(:singleton_method).map(&:first)
     assert_empty entry.instance_methods
     assert_empty entry.ancestors
+    assert_equal({singleton_method: [:frozen?]}, entry.undefined_methods)
+    assert_equal [["GLOBAL", :singleton_method], ["MonkeyControlScannerFixtures::Mixin", :instance_method], ["Object", :instance_method]],
+      entry.resolution_order.fetch(:singleton_method).first(3)
   end
 
   def test_well_known_global_objects_are_scanned_by_default

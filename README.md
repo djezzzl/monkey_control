@@ -124,6 +124,20 @@ them is not. MonkeyControl reopens `STDOUT` to keep boot output out of the
 report, and `IO#reopen` discards singleton methods, so methods defined on
 `STDOUT` before the application boots (e.g. by a `RUBYOPT=-r` preload) are not
 seen.
+Methods can be taken away as well as added. A method plain Ruby defines on a
+class (e.g. `String#squeeze` or `File.exist?`) that is missing after boot,
+whether removed with `remove_method` or undefined with `undef_method`/`undef`,
+is reported as `removed_instance_method` or `removed_singleton_method`.
+So is an inherited method the class had in plain Ruby and newly undefines
+(e.g. `class String; undef_method :tap; end`). Undefining a method the class
+only gained during boot takes nothing away from plain Ruby and is not
+reported: ActiveSupport, for instance, undefines its own `Object#with` on
+`Integer`, `nil` and other immutable values.
+Only classes plain Ruby defines and the global objects above are covered: for
+other classes MonkeyControl has no record of their original methods. A removal leaves no source location,
+so it is always attributed to `unknown` (approvals go to
+`.monkey_control/allowed/unknown.yml`); the culprit has to be found by hand,
+for example by searching dependencies for `remove_method`/`undef_method`.
 
 ### Source attribution
 
@@ -198,7 +212,7 @@ removes their patches from the gate, rather than recording reviewed approvals.
 Approvals live in `.monkey_control/allowed/<source-key>.yml`. Each file contains
 version/runtime metadata and `entries` with `class`, `type`, `name`, and
 `source_location`. Types are `instance_method`, `singleton_method`, `ancestor`,
-and `singleton_ancestor`. `.monkey_control/todo.yml` records deferred identities
+`singleton_ancestor`, `removed_instance_method`, and `removed_singleton_method`. `.monkey_control/todo.yml` records deferred identities
 with the same fields plus `source_gem` (the source key) and `added_at`.
 Use the CLI to maintain these files. Every command rejects approval, todo, and
 baseline files with an unsupported `version` (only `1` or none is understood),

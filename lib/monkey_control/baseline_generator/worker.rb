@@ -22,7 +22,8 @@ module MonkeyControl
           # Rails app's ApplicationHelper mixin. Users review it explicitly.
           next if patch.source_gem == "application"
 
-          if patch.source_gem == "unknown"
+          # Removals are never traceable, so the clean boot itself curates them.
+          if patch.source_gem == "unknown" && !Violation::REMOVAL_TYPES.include?(patch.type)
             raise Error, "Uncurated #{patch.source_gem} patch: #{patch.class_name} #{patch.name}"
           end
           {

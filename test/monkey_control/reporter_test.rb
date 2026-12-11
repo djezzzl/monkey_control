@@ -32,6 +32,19 @@ class MonkeyControl::ReporterTest < Minitest::Test
     assert_match(/ActiveRecord::Base.+Devise::Models/, output)
   end
 
+  def test_human_format_labels_removed_methods
+    io = StringIO.new
+    violations = [
+      make_violation("String", :squeeze, "unknown", type: :removed_instance_method),
+      make_violation("File", :exist?, "unknown", type: :removed_singleton_method)
+    ]
+
+    MonkeyControl::Reporter.new(io: io, format: :human).report(violations)
+
+    assert_match(/String#squeeze \(removed\)/, io.string)
+    assert_match(/File\.exist\? \(removed\)/, io.string)
+  end
+
   def test_human_format_separates_warnings_from_violations
     io = StringIO.new
     v = make_violation("String", :blank?, "activesupport")

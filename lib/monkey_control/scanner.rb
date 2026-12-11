@@ -11,6 +11,11 @@ module MonkeyControl
     INSTANCE_METHOD = Module.instance_method(:instance_method)
     INSTANCE_METHODS = Module.instance_method(:instance_methods)
     PRIVATE_INSTANCE_METHODS = Module.instance_method(:private_instance_methods)
+    UNDEFINED_INSTANCE_METHODS = Module.instance_method(:undefined_instance_methods)
+    METHOD_DEFINED = Module.instance_method(:method_defined?)
+    PRIVATE_METHOD_DEFINED = Module.instance_method(:private_method_defined?)
+    SINGLETON_CLASS_P = Module.instance_method(:singleton_class?)
+    ATTACHED_OBJECT = Class.instance_method(:attached_object)
     SUPERCLASS = Class.instance_method(:superclass)
     SINGLETON_CLASS = Kernel.instance_method(:singleton_class)
     CLASS = Kernel.instance_method(:class)
@@ -38,6 +43,7 @@ module MonkeyControl
 
     def call
       classes = {}
+      @method_owners = {}.compare_by_identity
 
       ObjectSpace.each_object(Module) do |mod|
         name = NAME.bind_call(mod)
@@ -74,6 +80,14 @@ module MonkeyControl
         anonymous_mixin_methods: {
           instance_method: mixin_methods(anonymous(instance_mixins), private: true),
           singleton_method: mixin_methods(anonymous(singleton_mixins), private: true)
+        },
+        undefined_methods: {
+          instance_method: hiding_undefinitions(mod),
+          singleton_method: hiding_undefinitions(singleton)
+        },
+        resolution_order: {
+          instance_method: resolution_order(mod),
+          singleton_method: resolution_order(singleton)
         }
       )
     end
@@ -90,7 +104,10 @@ module MonkeyControl
         singleton_ancestors: named(mixins).uniq,
         instance_methods: {},
         singleton_methods: methods_with_locations(singleton, private: true),
-        anonymous_mixin_methods: {singleton_method: mixin_methods(anonymous(mixins), private: true)}
+        anonymous_mixin_methods: {singleton_method: mixin_methods(anonymous(mixins), private: true)},
+        undefined_methods: {singleton_method: hiding_undefinitions(singleton)},
+        # The anonymous singleton class is known by its label.
+        resolution_order: {singleton_method: [[label, :singleton_method].freeze] + resolution_order(singleton)}
       )
     end
 
@@ -156,6 +173,35 @@ module MonkeyControl
       rescue NameError => e
         raise if e.is_a?(NoMethodError)
         # Method removed between enumeration and lookup; skip.
+      end
+    end
+
+    # Undefined names that hide a definition further up the ancestry. Undefining
+    # the module's own helper with nothing behind it takes nothing away.
+    def hiding_undefinitions(mod)
+      names = UNDEFINED_INSTANCE_METHODS.bind_call(mod)
+      return names if names.empty?
+
+      inherited = ANCESTORS.bind_call(mod).drop_while { |ancestor| !ancestor.equal?(mod) }.drop(1)
+      names.select do |name|
+        inherited.any? do |ancestor|
+          METHOD_DEFINED.bind_call(ancestor, name, false) || PRIVATE_METHOD_DEFINED.bind_call(ancestor, name, false)
+        end
+      end
+    end
+
+    # Named ancestors a method call on the module walks through, nearest first.
+    def resolution_order(mod)
+      ANCESTORS.bind_call(mod).filter_map { |ancestor| method_owner(ancestor) }
+    end
+
+    # How a snapshot refers to an ancestor's methods: a singleton class holds
+    # the singleton methods of the module it is attached to.
+    def method_owner(ancestor)
+      @method_owners.fetch(ancestor) do
+        owner, type = SINGLETON_CLASS_P.bind_call(ancestor) ? [ATTACHED_OBJECT.bind_call(ancestor), :singleton_method] : [ancestor, :instance_method]
+        name = NAME.bind_call(owner) if Module === owner
+        @method_owners[ancestor] = anonymous?(name) ? nil : [name, type].freeze
       end
     end
 

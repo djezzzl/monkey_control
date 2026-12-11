@@ -4,9 +4,12 @@ require_relative "violation"
 
 module MonkeyControl
   # Finds every method or mixin a class carries that its owner didn't write,
-  # and grades each one against the allowlist and todo list.
+  # and every plain-Ruby method it lost, and grades each one against the
+  # allowlist and todo list.
   class Policy
     Patch = Data.define(:class_name, :type, :name, :source, :location)
+
+    REMOVAL_TYPES = {instance_method: :removed_instance_method, singleton_method: :removed_singleton_method}.freeze
 
     # excluded_sources: source keys (gem names, "application"...) whose patches
     # are ignored altogether (watch.exclude_gems).
@@ -36,7 +39,8 @@ module MonkeyControl
       method_patches(entry, :instance_method, entry.instance_methods, owner) +
         method_patches(entry, :singleton_method, entry.singleton_methods, owner) +
         mixin_patches(entry, owner) +
-        anonymous_mixin_patches(entry, owner)
+        anonymous_mixin_patches(entry, owner) +
+        removal_patches(entry)
     end
 
     def method_patches(entry, type, methods, owner)
@@ -69,6 +73,17 @@ module MonkeyControl
     def anonymous_mixin_patches(entry, owner)
       entry.anonymous_mixin_methods.flat_map do |type, methods|
         method_patches(entry, type, methods, owner)
+      end
+    end
+
+    # Only classes plain Ruby defines have a known original state to lose
+    # methods from.
+    def removal_patches(entry)
+      REMOVAL_TYPES.flat_map do |type, removal_type|
+        @provenance.removed_methods(entry, type).map do |name|
+          Patch.new(class_name: entry.name, type: removal_type, name: name,
+            source: @provenance.removal_source, location: nil)
+        end
       end
     end
 
