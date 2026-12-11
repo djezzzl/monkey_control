@@ -23,7 +23,12 @@ class MonkeyControl::PolicyTest < Minitest::Test
       entry("String", instance_methods: {length: nil, upcase: nil}),
       entry("Array", instance_methods: {map: nil}),
       entry("File", instance_methods: {path: nil}, singleton_methods: {exist?: nil, join: nil}),
-      entry("Integer", undefined_methods: {singleton_method: {new: [["Class", :instance_method]]}}),
+      entry("Integer", undefined_methods: {singleton_method: [:new]}, resolution_order: {
+        instance_method: [["Integer", :instance_method], ["Comparable", :instance_method], ["Object", :instance_method], ["Kernel", :instance_method]],
+        singleton_method: [["Integer", :singleton_method], ["Class", :instance_method]]
+      }),
+      entry("Class", instance_methods: {new: nil}),
+      entry("Enumerable", instance_methods: {each_slice: nil}),
       entry("Object", ancestors: ["Kernel"]),
       entry("Comparable"),
       entry("Kernel", instance_methods: {frozen?: nil}),
@@ -38,11 +43,12 @@ class MonkeyControl::PolicyTest < Minitest::Test
     }
   end
 
-  def entry(name, instance_methods: {}, singleton_methods: {}, ancestors: [], singleton_ancestors: [], anonymous_mixin_methods: {}, undefined_methods: {})
+  def entry(name, instance_methods: {}, singleton_methods: {}, ancestors: [], singleton_ancestors: [], anonymous_mixin_methods: {}, undefined_methods: {}, resolution_order: {})
     MonkeyControl::Snapshot::ClassEntry.new(
       name: name, ancestors: ancestors, singleton_ancestors: singleton_ancestors,
       instance_methods: instance_methods, singleton_methods: singleton_methods,
-      anonymous_mixin_methods: anonymous_mixin_methods, undefined_methods: undefined_methods
+      anonymous_mixin_methods: anonymous_mixin_methods, undefined_methods: undefined_methods,
+      resolution_order: resolution_order
     )
   end
 
@@ -235,18 +241,17 @@ class MonkeyControl::PolicyTest < Minitest::Test
   end
 
   def test_newly_undefined_inherited_methods_are_reported_but_plain_ruby_undefinitions_are_not
-    result = violations(entry("Integer", undefined_methods: {
-      instance_method: {frozen?: [["Kernel", :instance_method]]},
-      singleton_method: {new: [["Class", :instance_method]]}
-    }))
+    result = violations(entry("Integer", undefined_methods: {instance_method: [:frozen?], singleton_method: [:new]}))
 
     assert_equal [["Integer", :removed_instance_method, :frozen?, "unknown"]], labels(result)
   end
 
-  def test_undefining_a_method_introduced_after_boot_is_not_a_removal
-    result = violations(entry("Integer", undefined_methods: {instance_method: {with: [["Object", :instance_method]]}}))
+  def test_undefining_a_method_the_class_did_not_have_in_plain_ruby_is_not_a_removal
+    # Object#with appeared during boot; Enumerable#each_slice is plain Ruby,
+    # but Integer only gains Enumerable during boot.
+    result = violations(entry("Integer", ancestors: ["Enumerable"], undefined_methods: {instance_method: [:with, :each_slice]}))
 
-    assert_empty labels(result)
+    assert_empty labels(result).select { |_class, type| type == :removed_instance_method }
   end
 
   def test_removal_is_graded_like_any_other_patch

@@ -43,6 +43,7 @@ module MonkeyControl
 
     def call
       classes = {}
+      @method_owners = {}.compare_by_identity
 
       ObjectSpace.each_object(Module) do |mod|
         name = NAME.bind_call(mod)
@@ -83,6 +84,10 @@ module MonkeyControl
         undefined_methods: {
           instance_method: hiding_undefinitions(mod),
           singleton_method: hiding_undefinitions(singleton)
+        },
+        resolution_order: {
+          instance_method: resolution_order(mod),
+          singleton_method: resolution_order(singleton)
         }
       )
     end
@@ -168,30 +173,33 @@ module MonkeyControl
       end
     end
 
-    # Undefined names that hide a definition further up the ancestry, each with
-    # the named owners of what it hides as [class name, type] pairs. Undefining
+    # Undefined names that hide a definition further up the ancestry. Undefining
     # the module's own helper with nothing behind it takes nothing away.
     def hiding_undefinitions(mod)
       names = UNDEFINED_INSTANCE_METHODS.bind_call(mod)
-      return {} if names.empty?
+      return names if names.empty?
 
       inherited = ANCESTORS.bind_call(mod).drop_while { |ancestor| !ancestor.equal?(mod) }.drop(1)
-      names.each_with_object({}) do |name, hidden|
-        owners = inherited.select { |ancestor| own_method?(ancestor, name) }
-        hidden[name] = owners.filter_map { |owner| owner_key(owner) } unless owners.empty?
+      names.select do |name|
+        inherited.any? do |ancestor|
+          METHOD_DEFINED.bind_call(ancestor, name, false) || PRIVATE_METHOD_DEFINED.bind_call(ancestor, name, false)
+        end
       end
     end
 
-    def own_method?(mod, name)
-      METHOD_DEFINED.bind_call(mod, name, false) || PRIVATE_METHOD_DEFINED.bind_call(mod, name, false)
+    # Named ancestors a method call on the module walks through, nearest first.
+    def resolution_order(mod)
+      ANCESTORS.bind_call(mod).filter_map { |ancestor| method_owner(ancestor) }
     end
 
-    # How a snapshot refers to the methods of an ancestor: a singleton class
-    # holds the singleton methods of the module it is attached to.
-    def owner_key(ancestor)
-      owner, type = SINGLETON_CLASS_P.bind_call(ancestor) ? [ATTACHED_OBJECT.bind_call(ancestor), :singleton_method] : [ancestor, :instance_method]
-      name = NAME.bind_call(owner) if Module === owner
-      [name, type] unless anonymous?(name)
+    # How a snapshot refers to an ancestor's methods: a singleton class holds
+    # the singleton methods of the module it is attached to.
+    def method_owner(ancestor)
+      @method_owners.fetch(ancestor) do
+        owner, type = SINGLETON_CLASS_P.bind_call(ancestor) ? [ATTACHED_OBJECT.bind_call(ancestor), :singleton_method] : [ancestor, :instance_method]
+        name = NAME.bind_call(owner) if Module === owner
+        @method_owners[ancestor] = anonymous?(name) ? nil : [name, type].freeze
+      end
     end
 
     # instance_method resolves through prepended modules; walk past them to the

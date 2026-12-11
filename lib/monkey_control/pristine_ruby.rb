@@ -61,18 +61,15 @@ module MonkeyControl
     end
 
     # Methods the scanned class lost compared with plain Ruby: its own methods
-    # since removed or undefined, and inherited plain-Ruby ones it newly
-    # undefines. Hiding a method that only appeared during boot takes nothing
-    # away from plain Ruby.
+    # since removed or undefined, and inherited ones it newly undefines.
+    # Undefining a method the class only gained during boot takes nothing away.
     def removed_methods(entry, type)
       pristine = @classes[entry.name]
       return [] if pristine.nil?
 
       lost = own_methods(pristine, type).keys - own_methods(entry, type).keys
-      newly_undefined = entry.undefined_methods.fetch(type, {}).reject do |name, owners|
-        pristine.undefined_methods.fetch(type, {}).key?(name) || owners.none? { |owner| defined_in_plain_ruby?(*owner, name) }
-      end
-      lost | newly_undefined.keys
+      newly_undefined = entry.undefined_methods.fetch(type, []).select { |name| had_method?(pristine, type, name) }
+      lost | newly_undefined
     end
 
     # Locations (nil for native code) of every method the class has in plain Ruby.
@@ -89,9 +86,16 @@ module MonkeyControl
       (type == :singleton_method) ? entry.singleton_methods : entry.instance_methods
     end
 
-    def defined_in_plain_ruby?(class_name, type, name)
-      entry = @classes[class_name]
-      !entry.nil? && own_methods(entry, type).key?(name)
+    # Whether method lookup found the name in plain Ruby: the nearest ancestor
+    # that defines or undefines it decides.
+    def had_method?(pristine, type, name)
+      pristine.resolution_order.fetch(type, []).each do |owner_name, owner_type|
+        owner = @classes[owner_name]
+        next if owner.nil?
+        return false if owner.undefined_methods.fetch(owner_type, []).include?(name)
+        return true if own_methods(owner, owner_type).key?(name)
+      end
+      false
     end
   end
 end
