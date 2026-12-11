@@ -14,10 +14,10 @@ module MonkeyControl
     # Ruby 3.3+ labels code eval'd without a file as "(eval at <caller>:<line>)".
     EVAL_CALLER = /\A\(eval at (.+):\d+\)\z/
 
-    Root = Data.define(:path, :prefix) do
-      def self.for(path)
+    Root = Data.define(:path, :prefix, :source) do
+      def self.for(path, source = nil)
         path = File.expand_path(path).freeze
-        new(path: path, prefix: (path + File::SEPARATOR).freeze)
+        new(path: path, prefix: (path + File::SEPARATOR).freeze, source: source)
       end
 
       def include?(candidate)
@@ -41,8 +41,18 @@ module MonkeyControl
       roots << [OWN_ROOT, Source.gem("monkey_control")]
       roots += stdlib_dirs.map { |dir| [dir, Source::STDLIB] }
 
-      @app_root = Root.for(app_root)
-      @root_sources = index_roots(roots)
+      @app_root = Root.for(app_root, Source::APPLICATION)
+      # Longest-first so the deepest root wins on nested paths.
+      @roots = roots
+        .map { |path, source| Root.for(path, source) }
+        .sort_by { |root| -root.path.length }
+        .freeze
+      # A fixture app inside a gem checkout belongs to the app, not that gem.
+      @app_roots = @roots
+        .reject { |root| root.path != @app_root.path && root.include?(@app_root.path) }
+        .freeze
+      @root_sources = @roots.each_with_object({}) { |root, index| index[root.path] ||= root.source }.freeze
+      @non_ascii_roots = @roots.reject { |root| root.prefix.ascii_only? }.freeze
       @sources = {}
       freeze
     end
@@ -74,22 +84,20 @@ module MonkeyControl
       dirs.compact.map { |dir| [dir, Source.gem(spec.name)] }
     end
 
-    # Expanded root path => Source. When several roots share a path, the
-    # longest-first order keeps the winner of the former linear scan.
-    def index_roots(roots)
-      roots
-        .map { |path, source| [File.expand_path(path), source] }
-        .sort_by { |path, _| -path.length }
-        .each_with_object({}) { |(path, source), index| index[path] ||= source }
-        .freeze
+    def root_source(path)
+      in_app = @app_root.include?(path)
+      return scan_roots(in_app ? @app_roots : @roots, path) if encoding_sensitive?(path)
+
+      walk_roots(path, in_app)
     end
 
     # Looks up the path itself, then each prefix ending before a separator,
-    # deepest first, so the longest enclosing root wins. For an app path the
-    # walk stops at the app root: a gem checkout enclosing a fixture app does
-    # not own it, while gems nested inside the app still do.
-    def root_source(path)
-      shortest = @app_root.include?(path) ? @app_root.path.length : 1
+    # deepest first, so the longest enclosing root wins (@root_sources keeps
+    # the first of duplicate roots in longest-first order). For an app path
+    # the walk stops at the app root: a gem checkout enclosing a fixture app
+    # does not own it, while gems nested inside the app still do.
+    def walk_roots(path, in_app)
+      shortest = in_app ? @app_root.path.length : 1
       length = path.length
       while length && length >= shortest
         candidate = (length == path.length) ? path : path[0, length]
@@ -98,6 +106,18 @@ module MonkeyControl
 
         length = path.rindex(File::SEPARATOR, length - 1)
       end
+      nil
+    end
+
+    # Hash lookups never compare encodings, but prefix matching raises
+    # Encoding::CompatibilityError for incompatible non-ASCII strings. Such
+    # paths take the ordered scan so they fail exactly where matching would.
+    def encoding_sensitive?(path)
+      !path.ascii_only? && @non_ascii_roots.any? { |root| !Encoding.compatible?(path, root.prefix) }
+    end
+
+    def scan_roots(roots, path)
+      roots.each { |root| return root.source if root.include?(path) }
       nil
     end
 
