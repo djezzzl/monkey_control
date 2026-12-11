@@ -115,6 +115,42 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_nil find(reported, "Array", "dummy_rails_app_sum_squares")
   end
 
+  def test_check_rejects_unsupported_or_malformed_allowlist_files
+    write_config("bootstrap: rails\n")
+    dir = File.join(@tmpdir, ".monkey_control", "allowed")
+    FileUtils.mkdir_p(dir)
+    path = File.join(dir, "application.yml")
+    entry = "  - {class: Array, type: instance_method, name: dummy_rails_app_sum_squares}\n"
+    {
+      "version: 2\nentries:\n#{entry}" => "Unrecognized allowlist schema in #{path}; expected version 1 with an entries array.",
+      "version: 1\n" => "Unrecognized allowlist schema",
+      "version: 1\nentries: {}\n" => "Unrecognized allowlist schema",
+      "" => "Unrecognized allowlist schema",
+      "version: 1\nentries:\n  - {class: Array, type: instance_method}\n" =>
+        "Malformed allowlist file #{path}: entry 1 must be a mapping with class, type, name."
+    }.each do |body, message|
+      File.write(path, body)
+
+      stdout, stderr, status = run_cli("check")
+
+      assert_equal 2, status.exitstatus, "#{body.inspect}: #{stdout}#{stderr}"
+      assert_includes stderr, message
+    end
+  end
+
+  def test_init_rejects_unsupported_baseline_schema
+    seed_baseline([patch_entry])
+    path = Dir.glob(File.join(@tmpdir, "baselines", "*.yml")).first
+    File.write(path, {"version" => 2, "entries" => [patch_entry]}.to_yaml)
+    before = project_state
+
+    _stdout, stderr, status = run_cli("init")
+
+    assert_equal 2, status.exitstatus, stderr
+    assert_includes stderr, "Unrecognized baseline schema in #{path}; expected version 1 with an entries array."
+    assert_equal before, project_state
+  end
+
   def test_check_json_format_emits_parseable_json
     write_config(<<~YAML)
       preset: rails

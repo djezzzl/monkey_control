@@ -170,7 +170,10 @@ version/runtime metadata and `entries` with `class`, `type`, `name`, and
 `source_location`. Types are `instance_method`, `singleton_method`, `ancestor`,
 and `singleton_ancestor`. `.monkey_control/todo.yml` records deferred identities
 with the same fields plus `source_gem` (the source key) and `added_at`.
-Use the CLI to maintain these files.
+Use the CLI to maintain these files. Every command rejects approval, todo, and
+baseline files with an unsupported `version` (only `1` or none is understood),
+a missing or non-array `entries`, or malformed entries, exiting with status
+**2** rather than honoring decisions it cannot interpret.
 
 `init --force` merges explicit approvals while preserving existing config
 settings and todo debt; explicit preset/bootstrap options still override those
@@ -203,7 +206,7 @@ and `severity`.
 | --- | --- |
 | `0` | Clean, non-strict findings, or warnings only with `strict_todo: false` |
 | `1` | Strict-mode violations (including todo warnings if `strict_todo: true`) |
-| `2` | Configuration, bootstrap, missing-dependency/baseline, or CLI option errors |
+| `2` | Configuration, bootstrap, missing-dependency/baseline, unsupported or malformed approval/todo/baseline file, or CLI option errors |
 | `3` | Unexpected failure |
 
 `review` displays each identity and its source location when available:
