@@ -72,6 +72,10 @@ module MonkeyControl
       lost | newly_undefined
     end
 
+    def visibility(class_name, type, name)
+      @classes[class_name]&.method_visibilities&.fetch(type, {})&.[](name)
+    end
+
     # Locations (nil for native code) of every method the class has in plain Ruby.
     def method_locations(class_name)
       entry = @classes[class_name]

@@ -630,6 +630,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       _stdout, stderr, status = run_cli("review", "--class", "Array", input: "t\n")
       assert_equal 0, status.exitstatus, stderr
     end
+
     assert_equal ["later_application_patch"], todo_entries.map { |e| e["name"] }
     timestamp = todo_entries.first.fetch("added_at")
     refute_empty timestamp
@@ -648,6 +649,60 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal 0, status.exitstatus, stderr
     assert_empty todo_entries
     assert_empty reported
+  end
+
+  def test_visibility_changes_round_trip_through_review_todo_and_approvals
+    _stdout, stderr, status = run_cli("init", "--preset", "current")
+    assert_equal 0, status.exitstatus, stderr
+    append_boot("class String; private :swapcase; end\n")
+
+    patch = find(reported, "String", "swapcase")
+    refute_nil patch
+    assert_equal "instance_method_visibility_private", patch["type"]
+    assert_equal "unknown", patch["source_gem"]
+    assert_nil patch["source_location"]
+    stdout, stderr, status = run_cli("check")
+    assert_equal 1, status.exitstatus, stderr
+    assert_includes stdout, "String#swapcase (visibility: private)"
+
+    _stdout, stderr, status = run_cli("review", "--class", "String", "--gem", "unknown", "--batch", "todo")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal "instance_method_visibility_private", todo_entries.first["type"]
+    assert_equal "warning", find(reported, "String", "swapcase")["severity"]
+    _stdout, stderr, status = run_cli("check")
+    assert_equal 0, status.exitstatus, stderr
+
+    _stdout, stderr, status = run_cli("review", "--class", "String", "--gem", "unknown", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    assert_empty todo_entries
+    assert_equal "instance_method_visibility_private", allowed_entries("unknown").first["type"]
+    assert_empty reported
+
+    append_boot("class String; protected :swapcase; end\n")
+    assert_equal "instance_method_visibility_protected", find(reported, "String", "swapcase")["type"]
+  end
+
+  def test_init_current_accepts_existing_visibility_changes
+    append_boot("class String; public :initialize; end\n")
+    _stdout, stderr, status = run_cli("init", "--preset", "current")
+    assert_equal 0, status.exitstatus, stderr
+    assert allowed_entries("unknown").any? { |entry| entry["type"] == "instance_method_visibility_public" && entry["name"] == "initialize" }
+    assert_empty reported
+  end
+
+  def test_private_class_method_and_module_function_visibility
+    write_config("bootstrap: rails\n")
+    append_boot(<<~RUBY)
+      module Process; private_class_method :pid; end
+      module Kernel; module_function :then; end
+    RUBY
+    patches = reported
+    pid = find(patches, "Process", "pid")
+    refute_nil pid
+    assert_equal "singleton_method_visibility_private", pid["type"]
+    kernel = patches.select { |entry| entry["class"] == "Kernel" && entry["name"] == "then" }
+    assert_includes kernel.map { |entry| entry["type"] }, "instance_method_visibility_private"
+    assert_equal ["instance_method_visibility_private"], kernel.map { |entry| entry["type"] }
   end
 
   def append_duplicate_anonymous_patches

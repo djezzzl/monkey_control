@@ -12,6 +12,8 @@ module MonkeyControl
     INSTANCE_METHODS = Module.instance_method(:instance_methods)
     PRIVATE_INSTANCE_METHODS = Module.instance_method(:private_instance_methods)
     UNDEFINED_INSTANCE_METHODS = Module.instance_method(:undefined_instance_methods)
+    PUBLIC_INSTANCE_METHODS = Module.instance_method(:public_instance_methods)
+    PROTECTED_INSTANCE_METHODS = Module.instance_method(:protected_instance_methods)
     METHOD_DEFINED = Module.instance_method(:method_defined?)
     PRIVATE_METHOD_DEFINED = Module.instance_method(:private_method_defined?)
     SINGLETON_CLASS_P = Module.instance_method(:singleton_class?)
@@ -70,13 +72,23 @@ module MonkeyControl
       singleton = SINGLETON_CLASS.bind_call(mod)
       instance_mixins = own_mixins(mod, inherited_root(mod))
       singleton_mixins = own_mixins(singleton, inherited_singleton_root(mod))
+      instance_methods, instance_overrides = definitions(mod)
+      singleton_methods, singleton_overrides = definitions(singleton)
 
       Snapshot::ClassEntry.new(
         name: name,
         ancestors: named(instance_mixins).uniq,
         singleton_ancestors: named(singleton_mixins).uniq,
-        instance_methods: methods_with_locations(mod, private: true),
-        singleton_methods: methods_with_locations(singleton, private: true),
+        instance_methods: instance_methods,
+        singleton_methods: singleton_methods,
+        method_visibilities: {
+          instance_method: visibilities(mod),
+          singleton_method: visibilities(singleton)
+        },
+        visibility_overrides: {
+          instance_method: instance_overrides,
+          singleton_method: singleton_overrides
+        }.reject { |_, overrides| overrides.empty? },
         anonymous_mixin_methods: {
           instance_method: mixin_methods(anonymous(instance_mixins), private: true),
           singleton_method: mixin_methods(anonymous(singleton_mixins), private: true)
@@ -97,13 +109,16 @@ module MonkeyControl
     def build_global_entry(object, label)
       singleton = SINGLETON_CLASS.bind_call(object)
       mixins = own_mixins(singleton, CLASS.bind_call(object))
+      methods, overrides = definitions(singleton)
 
       Snapshot::ClassEntry.new(
         name: label,
         ancestors: [],
         singleton_ancestors: named(mixins).uniq,
         instance_methods: {},
-        singleton_methods: methods_with_locations(singleton, private: true),
+        singleton_methods: methods,
+        method_visibilities: {singleton_method: visibilities(singleton)},
+        visibility_overrides: overrides.empty? ? {} : {singleton_method: overrides},
         anonymous_mixin_methods: {singleton_method: mixin_methods(anonymous(mixins), private: true)},
         undefined_methods: {singleton_method: hiding_undefinitions(singleton)},
         # The anonymous singleton class is known by its label.
@@ -203,6 +218,68 @@ module MonkeyControl
         name = NAME.bind_call(owner) if Module === owner
         @method_owners[ancestor] = anonymous?(name) ? nil : [name, type].freeze
       end
+    end
+
+    def visibilities(mod)
+      {
+        public: PUBLIC_INSTANCE_METHODS,
+        protected: PROTECTED_INSTANCE_METHODS,
+        private: PRIVATE_INSTANCE_METHODS
+      }.each_with_object({}) do |(visibility, reflector), result|
+        reflector.bind_call(mod, false).each { |name| result[name] = visibility }
+      end
+    end
+
+    # Own methods with their locations, and own entries that only change an
+    # inherited method's visibility, which define no code of their own.
+    def definitions(mod)
+      methods = methods_with_locations(mod, private: true)
+      overrides = visibility_overrides(mod, methods.keys)
+      [methods.except(*overrides.keys), overrides]
+    end
+
+    # Changing the visibility of an inherited method (`private :frozen?` in
+    # String) adds an own entry that reflects as the inherited definition
+    # itself: same body, same location, and this module as its owner.
+    def visibility_overrides(mod, names)
+      parents = lookup_parents(mod)
+      names.each_with_object({}) do |name, overrides|
+        origins = inherited_origins(mod, parents, name)
+        overrides[name] = origins unless origins.empty?
+      end
+    end
+
+    # Where an override's method comes from, nearest first: through further
+    # overrides (`private :frozen?` in both Object and String) down to the
+    # module defining it.
+    def inherited_origins(mod, parents, name)
+      origins = []
+      definition = own_definition(mod, name)
+      while (inherited = inherited_definition(parents, name)) && inherited == definition
+        origin = method_owner(inherited.owner)
+        break unless origin
+
+        origins << origin
+        parents = lookup_parents(inherited.owner)
+        definition = own_definition(inherited.owner, name)
+      end
+      origins
+    end
+
+    # Where method lookup continues after the module itself. Each of these
+    # resolves its own ancestors, so the chain stops at the first class.
+    def lookup_parents(mod)
+      chain = ANCESTORS.bind_call(mod)
+      rest = chain.drop(chain.index(mod) + 1)
+      superclass = rest.index { |ancestor| Class === ancestor }
+      superclass ? rest.first(superclass + 1) : rest
+    end
+
+    def inherited_definition(parents, name)
+      parent = parents.find do |ancestor|
+        METHOD_DEFINED.bind_call(ancestor, name) || PRIVATE_METHOD_DEFINED.bind_call(ancestor, name)
+      end
+      parent && INSTANCE_METHOD.bind_call(parent, name)
     end
 
     # instance_method resolves through prepended modules; walk past them to the

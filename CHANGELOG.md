@@ -19,6 +19,11 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   inherited methods a plain-Ruby class had and newly undefines, as
   `removed_instance_method`/`removed_singleton_method` identities attributed to
   `unknown`, since removals leave no source location.
+- Detect final visibility changes to pristine Ruby's instance/singleton
+  methods, own or inherited, as destination-specific, unknown-source
+  identities, without double-reporting added/redefined method patches. Support
+  approvals, todo, initialization, review, and human/JSON reports; document
+  attribution and scope limitations.
 - Attribute code to gems, the application, Ruby core/stdlib, native extensions,
   or unknown sources, including applications nested in gem checkouts and
   dependencies vendored inside applications.

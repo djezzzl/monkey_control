@@ -36,11 +36,28 @@ module MonkeyControl
       owner = @provenance.owner_of(entry.name)
       return [] if owner.application?
 
-      method_patches(entry, :instance_method, entry.instance_methods, owner) +
-        method_patches(entry, :singleton_method, entry.singleton_methods, owner) +
+      methods = method_patches(entry, :instance_method, entry.instance_methods, owner) +
+        method_patches(entry, :singleton_method, entry.singleton_methods, owner)
+      methods + visibility_patches(entry, methods) +
         mixin_patches(entry, owner) +
         anonymous_mixin_patches(entry, owner) +
         removal_patches(entry)
+    end
+
+    def visibility_patches(entry, method_patches)
+      patched = method_patches.to_h { |patch| [[patch.type, patch.name], true] }
+      entry.method_visibilities.flat_map do |type, methods|
+        overrides = entry.visibility_overrides.fetch(type, {})
+        methods.filter_map do |name, visibility|
+          next if patched.key?([type, name])
+
+          original = @provenance.original_visibility(entry.name, type, name, inherited_from: overrides.fetch(name, []))
+          next if original.nil? || original == visibility
+
+          Patch.new(class_name: entry.name, type: :"#{type}_visibility_#{visibility}",
+            name: name, source: Source::UNKNOWN, location: nil)
+        end
+      end
     end
 
     def method_patches(entry, type, methods, owner)
