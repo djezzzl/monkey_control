@@ -96,6 +96,15 @@ source. Application-owned classes are ignored: a gem generating methods on
 your own model is not a patch to someone else's class. Application code reopening
 `Array`, however, is reported. There are no broad Rails namespace exemptions.
 
+Methods and mixins added directly to Ruby's global objects are checked too:
+the top-level `main` object, `ENV`, `ARGF`, `ARGV`, `STDIN`, `STDOUT`, and
+`STDERR`. Each is reported under that fixed label as its class, so
+`def ENV.feature_flag` appears as `ENV.feature_flag` (`singleton_method`) and a
+top-level `extend Helpers` as `main.singleton_class <- Helpers`
+(`singleton_ancestor`). `$stdin`, `$stdout`, and `$stderr` are checked through
+the `STD*` objects they normally refer to; a replacement stream assigned to
+them is not.
+
 ### Source attribution
 
 The public source model is `MonkeyControl::Source`, `SourceAttribution`, and

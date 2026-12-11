@@ -13,6 +13,28 @@ module MonkeyControl
     PRIVATE_INSTANCE_METHODS = Module.instance_method(:private_instance_methods)
     SUPERCLASS = Class.instance_method(:superclass)
     SINGLETON_CLASS = Kernel.instance_method(:singleton_class)
+    CLASS = Kernel.instance_method(:class)
+
+    # Objects plain Ruby exposes globally, whose singleton classes are
+    # anonymous and so invisible to the module scan. Each is reported under a
+    # fixed label: `def ENV.foo` shows up as ENV.foo. Labels are constant
+    # names or "main", so they never clash with a named module. $stdin,
+    # $stdout and $stderr are these same STD* objects unless reassigned.
+    # standard:disable Style/GlobalStdStream
+    GLOBAL_OBJECTS = {
+      "main" => -> { TOPLEVEL_BINDING.receiver },
+      "ENV" => -> { ::ENV },
+      "ARGF" => -> { ::ARGF },
+      "ARGV" => -> { ::ARGV },
+      "STDIN" => -> { ::STDIN },
+      "STDOUT" => -> { ::STDOUT },
+      "STDERR" => -> { ::STDERR }
+    }.freeze
+    # standard:enable Style/GlobalStdStream
+
+    def initialize(global_objects: GLOBAL_OBJECTS)
+      @global_objects = global_objects
+    end
 
     def call
       classes = {}
@@ -23,6 +45,9 @@ module MonkeyControl
         next if classes.key?(name)
 
         classes[name] = build_entry(mod, name)
+      end
+      @global_objects.each do |label, object|
+        classes[label] ||= build_global_entry(object.call, label)
       end
 
       Snapshot.new(classes: classes)
@@ -50,6 +75,22 @@ module MonkeyControl
           instance_method: mixin_methods(anonymous(instance_mixins), private: true),
           singleton_method: mixin_methods(anonymous(singleton_mixins), private: true)
         }
+      )
+    end
+
+    # Only the object's singleton class is its own; its class is scanned as a
+    # module in its own right.
+    def build_global_entry(object, label)
+      singleton = SINGLETON_CLASS.bind_call(object)
+      mixins = own_mixins(singleton, CLASS.bind_call(object))
+
+      Snapshot::ClassEntry.new(
+        name: label,
+        ancestors: [],
+        singleton_ancestors: named(mixins).uniq,
+        instance_methods: {},
+        singleton_methods: methods_with_locations(singleton, private: true),
+        anonymous_mixin_methods: {singleton_method: mixin_methods(anonymous(mixins), private: true)}
       )
     end
 

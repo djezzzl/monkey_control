@@ -651,6 +651,29 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_empty reported.select { |entry| entry["class"] == "Array" }
   end
 
+  def test_patches_of_global_objects_are_reported_and_can_be_approved
+    write_config("bootstrap: rails\n")
+    append_boot(<<~RUBY)
+      def ENV.app_flag; end
+      def STDOUT.app_log; end
+      module MainHelpers; end
+      extend MainHelpers
+    RUBY
+
+    stdout, _stderr, status = run_cli("check")
+    assert_equal 1, status.exitstatus, stdout
+    assert_match(/ENV\.app_flag/, stdout)
+    assert_match(/STDOUT\.app_log/, stdout)
+    assert_match(/main\.singleton_class <- MainHelpers/, stdout)
+    assert_equal "application", find(reported, "ENV", "app_flag")["source_gem"]
+
+    _stdout, stderr, status = run_cli("review", "--class", "ENV", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal [%w[ENV singleton_method app_flag]], allowed_entries.map { |entry| entry.values_at("class", "type", "name") }
+    assert_nil find(reported, "ENV", "app_flag")
+    refute_nil find(reported, "main", "MainHelpers")
+  end
+
   def test_review_explicit_all_allows_unfiltered_batch
     write_config("bootstrap: rails\n")
     _stdout, stderr, status = run_cli("review", "--all", "--batch", "allow")

@@ -110,6 +110,16 @@ module MonkeyControlScannerFixtures
     include(Module.new { include Mixin })
   end
 
+  GLOBAL_LINE = __LINE__ + 2
+  GLOBAL = Object.new
+  def GLOBAL.added
+  end
+  GLOBAL.extend(Mixin)
+  GLOBAL.extend(Module.new {
+    def extended_anonymously
+    end
+  })
+
   class OverridesReflection
     def self.name(_locale)
       "overridden"
@@ -243,5 +253,22 @@ class MonkeyControl::ScannerTest < Minitest::Test
   def test_a_module_both_included_and_prepended_is_listed_once
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::IncludesAndPrependsTheSame")
     assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
+  end
+
+  def test_global_objects_are_scanned_under_their_label
+    snapshot = MonkeyControl::Scanner.new(global_objects: {"GLOBAL" => -> { MonkeyControlScannerFixtures::GLOBAL }}).call
+    entry = snapshot.classes.fetch("GLOBAL")
+
+    assert_equal [__FILE__, MonkeyControlScannerFixtures::GLOBAL_LINE], entry.singleton_methods[:added]
+    assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.singleton_ancestors
+    assert_equal [:extended_anonymously], entry.anonymous_mixin_methods.fetch(:singleton_method).map(&:first)
+    assert_empty entry.instance_methods
+    assert_empty entry.ancestors
+  end
+
+  def test_well_known_global_objects_are_scanned_by_default
+    assert_equal %w[ARGF ARGV ENV STDERR STDIN STDOUT main],
+      MonkeyControl::Scanner::GLOBAL_OBJECTS.keys.select { |label| @snapshot.classes.key?(label) }.sort
+    assert_includes @snapshot.classes.fetch("ENV").singleton_methods.keys, :fetch
   end
 end
