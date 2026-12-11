@@ -5,8 +5,8 @@ belong to **MonkeyControl Pro (paid)**. Free Rails boot/scanning and the generic
 generation task remain available. Generation does not install or activate Pro,
 or make a locally generated snapshot a Pro-curated baseline.
 
-Use the target Ruby, not the development bundle's Ruby. The shipped core snapshot
-was generated with Ruby **4.0.10**; its `gems` map records
+Use the target Ruby, not the development bundle's Ruby. The shipped core snapshots
+were generated with Ruby **3.3.14**, **3.4.13**, and **4.0.10**; their `gems` maps record
 the resolved dependency versions. Baselines are observations, not compatibility claims
 for every dependency version or Rails application configuration.
 
@@ -40,16 +40,21 @@ generated app's ordinary dependencies. Native code has no source location;
 its entries retain the detector's `native-extension` source, not a guessed gem.
 The policy itself has no standard-library exemptions.
 
-## Reproduce the shipped core baseline
+## Reproduce the shipped core baselines
 
 1. Make a fresh directory with a Gemfile containing `monkey_control` (a path to
-   the checkout) and `rake, require: false`; run `bundle install`.
+   the checkout) and `rake, require: false`; run `bundle install` with the
+   Bundler that the target Ruby ships (e.g. `bundle _2.5.22_ install` on Ruby
+   3.3 if a newer Bundler is installed). A newer Bundler patches RubyGems
+   itself, adding `bundler` entries that a default install never produces.
 2. From there, run the standalone task with
-   `OUTPUT=/checkout/lib/monkey_control/baselines/ruby-4.0.yml`.
+   `OUTPUT=/checkout/lib/monkey_control/baselines/ruby-<minor>.yml`, using
+   each target Ruby version for its corresponding core snapshot.
 3. Run `bundle exec monkey_control init --preset core`, then
    `bundle exec monkey_control check --format json`.
    The core report should contain no violations. A new application patch must
-   still be reported. Different dependency versions may need review.
+   still be reported. Different dependency versions, including a non-default
+   Bundler, may need review.
 
 For private Rails baseline generation, use the same standalone task in a fresh
 generated Rails app and save outside this repository's shipped baseline directory.

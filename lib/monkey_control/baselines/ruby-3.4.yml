@@ -1,0 +1,276 @@
+---
+version: 1
+ruby: 3.4.13
+rails:
+gems:
+  bundler: 2.6.9
+  did_you_mean: 2.0.0
+  error_highlight: 0.7.0
+  monkey_control: 0.1.0
+  pathname: 0.4.0
+  rake: 13.4.2
+  syntax_suggest: 2.0.3
+  thor: 1.5.0
+entries:
+- class: Array
+  type: ancestor
+  name: JSON::Ext::Generator::GeneratorMethods::Array
+  source_gem: ruby-stdlib
+  source_location:
+- class: Class
+  type: instance_method
+  name: json_creatable?
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/json/common.rb
+  - 893
+- class: FalseClass
+  type: ancestor
+  name: JSON::Ext::Generator::GeneratorMethods::FalseClass
+  source_gem: ruby-stdlib
+  source_location:
+- class: Float
+  type: ancestor
+  name: JSON::Ext::Generator::GeneratorMethods::Float
+  source_gem: ruby-stdlib
+  source_location:
+- class: Hash
+  type: ancestor
+  name: JSON::Ext::Generator::GeneratorMethods::Hash
+  source_gem: ruby-stdlib
+  source_location:
+- class: Integer
+  type: ancestor
+  name: JSON::Ext::Generator::GeneratorMethods::Integer
+  source_gem: ruby-stdlib
+  source_location:
+- class: Kernel
+  type: instance_method
+  name: JSON
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/json/common.rb
+  - 873
+- class: Kernel
+  type: instance_method
+  name: Pathname
+  source_gem: native-extension
+  source_location:
+- class: Kernel
+  type: instance_method
+  name: gem
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/bundler/rubygems_integration.rb
+  - 184
+- class: Kernel
+  type: instance_method
+  name: j
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/json/common.rb
+  - 851
+- class: Kernel
+  type: instance_method
+  name: jj
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/json/common.rb
+  - 860
+- class: Kernel
+  type: instance_method
+  name: require
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/bundled_gems.rb
+  - 73
+- class: Kernel
+  type: singleton_method
+  name: Pathname
+  source_gem: native-extension
+  source_location:
+- class: Kernel
+  type: singleton_method
+  name: gem
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/bundler/rubygems_integration.rb
+  - 184
+- class: Kernel
+  type: singleton_method
+  name: no_warning_require
+  source_gem: native-extension
+  source_location:
+- class: Kernel
+  type: singleton_method
+  name: require
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/bundled_gems.rb
+  - 73
+- class: NilClass
+  type: ancestor
+  name: JSON::Ext::Generator::GeneratorMethods::NilClass
+  source_gem: ruby-stdlib
+  source_location:
+- class: Object
+  type: ancestor
+  name: JSON::Ext::Generator::GeneratorMethods::Object
+  source_gem: ruby-stdlib
+  source_location:
+- class: Object
+  type: instance_method
+  name: to_yaml
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych/core_ext.rb
+  - 12
+- class: Object
+  type: singleton_method
+  name: yaml_tag
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych/core_ext.rb
+  - 3
+- class: String
+  type: ancestor
+  name: JSON::Ext::Generator::GeneratorMethods::String
+  source_gem: ruby-stdlib
+  source_location:
+- class: String
+  type: singleton_ancestor
+  name: JSON::Ext::Generator::GeneratorMethods::String::Extend
+  source_gem: ruby-stdlib
+  source_location:
+- class: Time
+  type: instance_method
+  name: httpdate
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 695
+- class: Time
+  type: instance_method
+  name: rfc2822
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 675
+- class: Time
+  type: instance_method
+  name: rfc822
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 675
+- class: Time
+  type: instance_method
+  name: to_date
+  source_gem: native-extension
+  source_location:
+- class: Time
+  type: instance_method
+  name: to_datetime
+  source_gem: native-extension
+  source_location:
+- class: Time
+  type: instance_method
+  name: to_time
+  source_gem: native-extension
+  source_location:
+- class: Time
+  type: singleton_method
+  name: apply_offset
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 154
+- class: Time
+  type: singleton_method
+  name: force_zone!
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 125
+- class: Time
+  type: singleton_method
+  name: httpdate
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 569
+- class: Time
+  type: singleton_method
+  name: iso8601
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 623
+- class: Time
+  type: singleton_method
+  name: make_time
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 198
+- class: Time
+  type: singleton_method
+  name: month_days
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 145
+- class: Time
+  type: singleton_method
+  name: parse
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 382
+- class: Time
+  type: singleton_method
+  name: rfc2822
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 511
+- class: Time
+  type: singleton_method
+  name: rfc822
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 511
+- class: Time
+  type: singleton_method
+  name: strptime
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 459
+- class: Time
+  type: singleton_method
+  name: xmlschema
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 623
+- class: Time
+  type: singleton_method
+  name: zone_offset
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 83
+- class: Time
+  type: singleton_method
+  name: zone_utc?
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/time.rb
+  - 101
+- class: TrueClass
+  type: ancestor
+  name: JSON::Ext::Generator::GeneratorMethods::TrueClass
+  source_gem: ruby-stdlib
+  source_location:

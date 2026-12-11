@@ -87,18 +87,24 @@ class MonkeyControl::PresetsTest < Minitest::Test
     assert_empty MonkeyControl::Presets.new.available.grep(/-rails-/)
   end
 
-  def test_shipped_core_baseline_is_nonempty_and_portable
+  def test_shipped_core_baselines_are_nonempty_and_portable
     presets = MonkeyControl::Presets.new
-    path = presets.find(preset: "core", ruby: "4.0.10", rails: nil)
-    assert_equal "ruby-4.0.yml", File.basename(path)
-    data = YAML.safe_load_file(path)
-    assert_equal "4.0.10", data.fetch("ruby")
-    assert_nil data.fetch("rails")
-    refute_empty data.fetch("entries")
-    data["entries"].each do |entry|
-      assert_includes MonkeyControl::Violation::VALID_TYPES.map(&:to_s), entry.fetch("type")
-      refute_empty entry.fetch("source_gem")
-      refute entry.fetch("source_location")&.first&.start_with?("/")
+    [
+      ["3.3.14", "ruby-3.3.yml"],
+      ["3.4.13", "ruby-3.4.yml"],
+      ["4.0.10", "ruby-4.0.yml"]
+    ].each do |ruby, filename|
+      path = presets.find(preset: "core", ruby: ruby, rails: nil)
+      assert_equal filename, File.basename(path)
+      data = YAML.safe_load_file(path)
+      assert_equal ruby, data.fetch("ruby")
+      assert_nil data.fetch("rails")
+      refute_empty data.fetch("entries")
+      data["entries"].each do |entry|
+        assert_includes MonkeyControl::Violation::VALID_TYPES.map(&:to_s), entry.fetch("type")
+        refute_empty entry.fetch("source_gem")
+        refute entry.fetch("source_location")&.first&.start_with?("/")
+      end
     end
   end
 
