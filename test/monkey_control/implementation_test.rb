@@ -56,6 +56,22 @@ class MonkeyControl::ImplementationTest < Minitest::Test
     refute_equal bare["fingerprint"], explicit["fingerprint"]
   end
 
+  def test_defined_operand_preserves_semantically_significant_parentheses
+    expression = fingerprint("def sample; defined?((nil)); end")
+    statements = fingerprint("def sample; defined?((nil;)); end")
+    assert expression["fingerprint"], expression.inspect
+    assert statements["fingerprint"], statements.inspect
+    refute_equal expression["fingerprint"], statements["fingerprint"]
+
+    ordinary = fingerprint("def sample; (nil); end")
+    formatted = fingerprint("def sample; (nil;); end")
+    assert_equal ordinary["fingerprint"], formatted["fingerprint"]
+
+    argument = fingerprint("def sample; defined?(missing((nil))); end")
+    formatted_argument = fingerprint("def sample; defined?(missing((nil;))); end")
+    assert_equal argument["fingerprint"], formatted_argument["fingerprint"]
+  end
+
   def test_semantic_magic_comments_affect_fingerprints
     copying = fingerprint("# shareable_constant_value: experimental_copy\ndefine_method(:sample) { CONST = [] }", line: 2)
     sharing = fingerprint("# shareable_constant_value: experimental_everything\ndefine_method(:sample) { CONST = [] }", line: 2)

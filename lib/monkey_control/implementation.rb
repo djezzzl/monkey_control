@@ -134,9 +134,11 @@ module MonkeyControl
       node.compact_child_nodes.each { |child| walk(child, &block) }
     end
 
-    def normalize(value)
+    def normalize(value, defined_operand: false)
       case value
       when Prism::Node
+        defined_operand = value.is_a?(Prism::DefinedNode) ||
+          (defined_operand && (value.is_a?(Prism::ParenthesesNode) || value.is_a?(Prism::StatementsNode)))
         attributes = value.deconstruct_keys(nil)
         attributes[:encoding] = value.location.slice.encoding.name if value.is_a?(Prism::SourceEncodingNode)
         fields = attributes.reject do |key, item|
@@ -147,8 +149,12 @@ module MonkeyControl
             (value.is_a?(Prism::SourceLineNode) && key == :value)
         end
         flags = SEMANTIC_FLAGS.select { |flag| value.respond_to?(flag) && value.public_send(flag) }
-        [value.type.to_s, flags.map(&:to_s), fields.map { |key, item| [key.to_s, normalize(item)] }]
-      when Array then value.map { |item| normalize(item) }
+        if defined_operand && value.is_a?(Prism::ParenthesesNode) && value.multiple_statements?
+          flags << :multiple_statements?
+        end
+        [value.type.to_s, flags.map(&:to_s),
+          fields.map { |key, item| [key.to_s, normalize(item, defined_operand: defined_operand)] }]
+      when Array then value.map { |item| normalize(item, defined_operand: defined_operand) }
       when Symbol then ["symbol", normalize(value.to_s)]
       when String then ["string", value.encoding.name, value.bytes]
       when Float then ["float", [value].pack("G").unpack1("H*")]
