@@ -26,9 +26,8 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
   end
 
   def run_cli(*args, env: {}, input: "")
-    preload = @baseline_setup ? ["-r", @baseline_setup] : []
     Open3.capture3(env, "ruby", "-I", File.expand_path("../../lib", __dir__),
-      *preload, MONKEY_CONTROL_EXE, *args, chdir: @tmpdir, stdin_data: input)
+      MONKEY_CONTROL_EXE, *args, chdir: @tmpdir, stdin_data: input)
   end
 
   def reported(*args)
@@ -283,13 +282,17 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     suffix = (preset == "rails") ? "-rails-8.0" : ""
     ruby_minor = RUBY_VERSION.split(".").first(2).join(".")
     File.write(File.join(dir, "ruby-#{ruby_minor}#{suffix}.yml"), {"entries" => entries}.to_yaml)
-    @baseline_setup = File.join(@tmpdir, "baseline_setup.rb")
-    File.write(@baseline_setup, <<~RUBY)
+    baseline_setup = File.join(@tmpdir, "baseline_setup.rb")
+    File.write(baseline_setup, <<~RUBY)
       require "monkey_control"
       MonkeyControl::Presets.register_baselines_dir(#{dir.dump})
       MonkeyControl::Presets.register_baselines_dir(#{dir.dump})
     RUBY
-    append_boot("\nmodule Rails; module VERSION; STRING = '8.0.0'; end; end\n")
+    append_boot(<<~RUBY)
+
+      require #{baseline_setup.dump}
+      module Rails; module VERSION; STRING = '8.0.0'; end; end
+    RUBY
   end
 
   def patch_entry(name = "dummy_rails_app_sum_squares", **overrides)
