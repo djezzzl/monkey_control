@@ -33,23 +33,42 @@ Run `bundle install`. The examples below run from the application's root.
 
 ## Configure once, then check changes
 
-Initialize after installation, before adding the next dependency:
+Initialize after installation, before adding the next dependency. Choose a preset
+explicitly; `init` never decides what you trust for you:
 
 ```sh
-bundle exec monkey_control init
+bundle exec monkey_control init --preset current
 ```
 
-Rails projects (identified by `config/environment.rb`) default to the `rails`
-preset and bootstrap. Other projects default to `current` and `bundler`.
-`init --preset core|rails|current` and `--bootstrap rails|bundler` override them.
+| Preset | Initial approvals | When to choose it | Availability |
+| --- | --- | --- | --- |
+| `none` | Nothing; every finding needs review | Review the entire existing state yourself | Free |
+| `current` | All currently observed patch identities, except existing todo debt | Explicitly trust your existing state and gate future additions | Free |
+| `core` | Observed identities matching the bundled Ruby-library baseline | Start with free curated Ruby-library approvals and review the rest | Free; matching runtime baseline required |
+| `rails` | Observed identities matching a curated Rails baseline | Start with curated Rails approvals and review application-specific differences | **MonkeyControl Pro (paid)**; matching baseline required |
 
-Choose the initial trust boundary deliberately:
+`current` is an explicit acceptance of what is loaded now, **not a curated safety
+judgment**. Curated presets approve only the observed intersection with a
+baseline; unused entries are never copied. MonkeyControl Pro provides paid
+curated Rails baselines; the MIT-licensed free gem ships only core baselines.
+Without a compatible Pro baseline loaded, `--preset rails` exits with status 2
+and free alternatives, never a fallback.
 
-- **`current`** accepts all currently observed, non-todo patch identities. It is
-  an explicit acceptance of your existing state, not a curated safety judgment.
-- **`core`** and **`rails`** accept only observed identities also present in the
-  selected curated baseline. Everything else needs review; unused baseline
-  entries are not copied into your approvals.
+**Recommended free first run, including Rails:** choose `current` if trusting
+your existing state is appropriate. For a deliberate review from zero, use:
+
+```sh
+bundle exec monkey_control init --preset none
+bundle exec monkey_control review --gem activesupport
+# After inspecting a source's findings, explicitly approve that source:
+bundle exec monkey_control review --gem activesupport --batch allow
+bundle exec monkey_control review --gem application
+```
+
+Batch approvals are your decision, not a substitute for Pro curation. `core` is
+also free for Rails users, but curates only Ruby's own libraries, not Rails.
+Bootstrap is still auto-detected: Rails projects (`config/environment.rb`) use
+`rails`; others use `bundler`. Override with `--bootstrap rails|bundler`.
 
 For a non-Rails app, configure `require_paths` to load your actual application
 entry point (see below). If it was not loaded during initialization, load it
@@ -58,8 +77,6 @@ before reviewing the remaining patches.
 ```sh
 bundle exec monkey_control check
 bundle exec monkey_control review
-# Alternatively, deliberately approve every outstanding identity:
-bundle exec monkey_control review --all --batch allow
 bundle exec monkey_control check
 git add .monkey_control.yml .monkey_control/
 git commit -m "Review initial monkey patches"
@@ -96,6 +113,32 @@ source. Application-owned classes are ignored: a gem generating methods on
 your own model is not a patch to someone else's class. Application code reopening
 `Array`, however, is reported. There are no broad Rails namespace exemptions.
 
+Methods and mixins added directly to Ruby's global objects are checked too:
+the top-level `main` object, `ENV`, `ARGF`, `ARGV`, `STDIN`, `STDOUT`, and
+`STDERR`. Each is reported under that fixed label as its class, so
+`def ENV.feature_flag` appears as `ENV.feature_flag` (`singleton_method`) and a
+top-level `extend Helpers` as `main.singleton_class <- Helpers`
+(`singleton_ancestor`). `$stdin`, `$stdout`, and `$stderr` are checked through
+the `STD*` objects they normally refer to; a replacement stream assigned to
+them is not. MonkeyControl reopens `STDOUT` to keep boot output out of the
+report, and `IO#reopen` discards singleton methods, so methods defined on
+`STDOUT` before the application boots (e.g. by a `RUBYOPT=-r` preload) are not
+seen.
+Methods can be taken away as well as added. A method plain Ruby defines on a
+class (e.g. `String#squeeze` or `File.exist?`) that is missing after boot,
+whether removed with `remove_method` or undefined with `undef_method`/`undef`,
+is reported as `removed_instance_method` or `removed_singleton_method`.
+So is an inherited method the class had in plain Ruby and newly undefines
+(e.g. `class String; undef_method :tap; end`). Undefining a method the class
+only gained during boot takes nothing away from plain Ruby and is not
+reported: ActiveSupport, for instance, undefines its own `Object#with` on
+`Integer`, `nil` and other immutable values.
+Only classes plain Ruby defines and the global objects above are covered: for
+other classes MonkeyControl has no record of their original methods. A removal leaves no source location,
+so it is always attributed to `unknown` (approvals go to
+`.monkey_control/allowed/unknown.yml`); the culprit has to be found by hand,
+for example by searching dependencies for `remove_method`/`undef_method`.
+
 ### Source attribution
 
 The public source model is `MonkeyControl::Source`, `SourceAttribution`, and
@@ -122,6 +165,34 @@ not a method-body hash or a dependency-version pin. Source locations are
 review context, not part of that identity. Changed implementations of an
 approved identity do **not** require reapproval, and not every dependency
 upgrade will produce a finding.
+
+Visibility-only changes to methods of classes/modules present in pristine Ruby
+are separate identities. This covers methods the class defines itself and
+methods it inherits (`class String; private :frozen?; end` overrides Kernel's
+public `frozen?` for String only), compared with the visibility plain Ruby
+gives them. An inherited method plain Ruby lacks (one a gem added to `Object`)
+is compared with the visibility the class inherits at scan time. The type encodes both method kind and destination:
+`instance_method_visibility_public`, `_protected`, or `_private`, and the
+corresponding `singleton_method_visibility_*` types. The method name
+stays unchanged. Approving a private method does not approve making it protected.
+An added or redefined method is reported once, as a method patch, whose identity
+(and approval) covers its visibility for as long as that definition remains. A
+visibility change only becomes its own identity once the method is plain Ruby's
+again.
+
+These findings use `unknown` with no source location: reflection retains the
+method body's location, not the caller of `public`, `private`, `protected`,
+`module_function`, or `private_class_method`. MonkeyControl does not monkey-patch
+Ruby or trace every boot-time call to guess that caller. Only the final state is
+compared; temporary changes restored before scanning are invisible. Methods
+inherited from anonymous modules and classes first loaded during application
+boot have no visibility baseline. A same-name alias of an inherited method
+(`alias_method :frozen?, :frozen?` in String) reflects exactly like a
+visibility override, so it is treated as one: reported only if its visibility
+differs.
+Existing method/mixin detection still applies to them.
+As with other runtime reflection, changing methods MonkeyControl or its
+dependencies themselves need can prevent the scan from completing.
 
 ### Boot and trust
 
@@ -157,9 +228,10 @@ strict: true
 strict_todo: false
 ```
 
-For Rails, use `preset: rails` and `bootstrap: rails`; its bootstrap loads the app
-without `require_paths`. Config also accepts `preset: none` (no curated baseline);
-the `init` CLI exposes only `core`, `rails`, and `current`.
+For Rails, use `bootstrap: rails`; its bootstrap loads the app without
+`require_paths`. The preset is still your explicit choice: `none`, `current`,
+`core`, or Pro's `rails`. Rails boot support is free and does not require the
+paid Rails preset.
 
 Despite its historical name, `watch.exclude_gems` accepts **source keys**, such
 as `application` or a gem name. Excluded sources are ignored entirely: this
@@ -168,16 +240,19 @@ removes their patches from the gate, rather than recording reviewed approvals.
 Approvals live in `.monkey_control/allowed/<source-key>.yml`. Each file contains
 version/runtime metadata and `entries` with `class`, `type`, `name`, and
 `source_location`. Types are `instance_method`, `singleton_method`, `ancestor`,
-and `singleton_ancestor`. `.monkey_control/todo.yml` records deferred identities
+`singleton_ancestor`, `removed_instance_method`, `removed_singleton_method`, and the
+visibility types described above. `.monkey_control/todo.yml` records deferred identities
 with the same fields plus `source_gem` (the source key) and `added_at`.
 Use the CLI to maintain these files. Every command rejects approval, todo, and
 baseline files with an unsupported `version` (only `1` or none is understood),
 a missing or non-array `entries`, or malformed entries, exiting with status
 **2** rather than honoring decisions it cannot interpret.
 
-`init --force` merges explicit approvals while preserving existing config
-settings and todo debt; explicit preset/bootstrap options still override those
-settings. Boot, scan, and preset loading must succeed before init writes any
+`init --force --preset <choice>` merges explicit approvals while preserving
+other config settings and todo debt; an explicit preset is required even with
+`--force`, and an explicit bootstrap overrides the existing setting. `none`
+adds no approvals but does not revoke existing ones. Boot, scan, and preset
+loading must succeed before init writes any
 files. Both init and review refuse unrecognized files, directories, or symlinks
 in the approval store; move those aside manually rather than overwriting them.
 
@@ -234,25 +309,35 @@ filter, or explicit `--all` for an unfiltered batch.
 
 ## Curated baselines
 
-Only **Ruby 4.0** core and **Ruby 4.0 / Rails 8.1** curated presets currently
-ship. They were generated from the latest stable Ruby **4.0.10** and Rails
-**8.1.4.1** at generation time. Tool support for Ruby >= 3.3 does not mean every
-supported runtime has a shipped baseline.
+The free gem currently ships a **Ruby 4.0 core** baseline, generated on Ruby
+**4.0.10**. It covers Ruby's own libraries loaded by the tool, not arbitrary gems.
+Tool support for Ruby >= 3.3 does not mean every supported runtime has a shipped
+baseline. Curated **Rails baselines belong to MonkeyControl Pro (paid)** and are
+not bundled in the free gem. Free Rails boot, scanning, checking, reviewing, and
+your own explicit approvals remain available.
 
 Selection prefers the closest compatible earlier-or-equal minor within the
 same major (for both Ruby and Rails). Without a matching baseline, initialization
 fails; there is **no silent fallback**. Explicitly choose
-`init --preset current` if accepting the existing state is appropriate.
+`init --preset current` if accepting the existing state is appropriate, or
+`init --preset none` to review everything yourself.
 Different dependency patch versions or application settings may still need review.
 
 Curated baselines intentionally contain no application approvals. For example,
 Rails' application-specific `ApplicationHelper` mixed into
 `ApplicationController::HelperMethods` requires review.
 
+Presets seed approvals **only during init**. Existing projects keep working:
+`check` and `review` use stored approvals and todo debt, not preset baselines.
+A previously initialized project with `preset: rails` does not need Pro to keep
+checking or reviewing. Reinitializing with `--force` requires a fresh explicit
+choice.
+
 See [baseline generation and maintenance](docs/baselines.md) for the installed
 `monkey_control:generate_baseline` Rake task and the user-dispatched
-**Generate baselines** workflow. It uploads artifacts and can optionally commit
-the results to the selected branch; it does not release, tag, or merge.
+**Generate baselines** workflow, which generates only free core baselines.
+It uploads artifacts and can optionally commit the results to the selected
+branch; it does not release, tag, or merge.
 
 ## CI
 

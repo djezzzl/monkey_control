@@ -11,6 +11,19 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   class ownership, source attribution, and a pristine Ruby subprocess snapshot.
   Cover named singleton mixins and shadowed anonymous-module methods; ignore
   application-owned classes while reporting application patches to other classes.
+- Detect methods and mixins added to Ruby's global objects (`main`, `ENV`,
+  `ARGF`, `ARGV`, `STDIN`, `STDOUT`, `STDERR`), reported under those labels,
+  e.g. `ENV.feature_flag`. Scan before restoring the boot-time output redirect,
+  which would otherwise discard methods the boot defined on `STDOUT`.
+- Report plain-Ruby methods removed or undefined after boot, including
+  inherited methods a plain-Ruby class had and newly undefines, as
+  `removed_instance_method`/`removed_singleton_method` identities attributed to
+  `unknown`, since removals leave no source location.
+- Detect final visibility changes to pristine Ruby's instance/singleton
+  methods, own or inherited, as destination-specific, unknown-source
+  identities, without double-reporting added/redefined method patches. Support
+  approvals, todo, initialization, review, and human/JSON reports; document
+  attribution and scope limitations.
 - Attribute code to gems, the application, Ruby core/stdlib, native extensions,
   or unknown sources, including applications nested in gem checkouts and
   dependencies vendored inside applications.
@@ -24,9 +37,17 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   removals without changing todo-file order or serialization.
 - Boot Bundler or Rails applications (with Rails eager loading), activating the
   target bundle before inherited Ruby preloads and preserving Ruby options.
-- Initialize explicit per-source approvals from the current runtime or the
-  observed intersection with curated core/Rails baselines. Ship baselines
-  generated on Ruby 4.0.10 and Rails 8.1.4.1.
+- Require an explicit `init --preset none|current|core|rails`, including with
+  `--force`: `none` approves nothing, `current` explicitly trusts the observed
+  state, `core` uses the free bundled Ruby-library baseline, and `rails` uses
+  paid MonkeyControl Pro curation. Missing selections exit 2 before boot/writes.
+- Ship only the free core baseline generated on Ruby 4.0.10; remove the bundled
+  Rails baseline and generate only core baselines in the public workflow.
+  Add baseline-directory registration for Pro, retaining compatible-version
+  matching and explicit errors (no fallback) for unavailable Rails baselines.
+- Keep existing projects unaffected: `check` and `review` use persisted approvals
+  and todo debt, not the init preset or its baseline. Existing `preset: rails`
+  configurations do not require Pro unless initializing again with that preset.
 - Review identities interactively or with explicitly scoped batch actions;
   persist approvals and todo debt, display source locations, and save progress
   on quit or EOF. Promote approved todo entries out of debt.

@@ -35,12 +35,40 @@ module MonkeyControl
       native_method_source(class_name)
     end
 
+    def removed_methods(entry, type)
+      @pristine.removed_methods(entry, type)
+    end
+
+    # A removal leaves no source location behind, and Ruby offers no cheap,
+    # complete way to see who performed it, so it is never attributed to a
+    # party that could vouch for it.
+    def removal_source
+      Source::UNKNOWN
+    end
+
     # Mixed in by plain Ruby itself (e.g. Kernel into Object)?
     def natural_mixin?(class_name, type, module_name)
       @pristine.mixin?(class_name, type, module_name)
     end
 
+    # Visibility the method has in plain Ruby, or nil when plain Ruby doesn't
+    # define the class. inherited_from: [class name, method type] pairs the
+    # class inherits the method from, nearest first. When plain Ruby has no
+    # such method (a gem added it to Object), the class is compared with the
+    # visibility it inherits now.
+    def original_visibility(class_name, type, name, inherited_from: [])
+      return nil unless @pristine.defines?(class_name)
+
+      @pristine.visibility(class_name, type, name) ||
+        inherited_from.lazy.filter_map { |origin| @pristine.visibility(*origin, name) }.first ||
+        inherited_from.first&.then { |origin_class, origin_type| current_visibility(origin_class, origin_type, name) }
+    end
+
     private
+
+    def current_visibility(class_name, type, name)
+      @snapshot.classes[class_name]&.method_visibilities&.fetch(type, {})&.[](name)
+    end
 
     def compute_owner(class_name)
       return plain_ruby_owner(class_name) if @pristine.defines?(class_name)

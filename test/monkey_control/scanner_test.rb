@@ -4,6 +4,18 @@ require "test_helper"
 require "monkey_control/scanner"
 
 module MonkeyControlScannerFixtures
+  class Undefining
+    undef_method :frozen?
+
+    def temporary_helper
+    end
+    undef_method :temporary_helper
+
+    class << self
+      undef_method :allocate
+    end
+  end
+
   class Plain
     def regular_method
     end
@@ -15,6 +27,60 @@ module MonkeyControlScannerFixtures
     def self.class_method
     end
   end
+
+  module VisibilityMixin
+    def mixin_method
+    end
+  end
+
+  class VisibilityParent
+    include VisibilityMixin
+
+    def inherited_method
+    end
+
+    def self.inherited_class_method
+    end
+
+    def aliased_original
+    end
+    alias_method :aliased_method, :aliased_original
+  end
+
+  module VisibilityRepeatedMixin
+    def repeated_method
+    end
+  end
+
+  module VisibilityDeepMixin
+    def deep_method
+    end
+  end
+
+  module VisibilityHostMixin
+    def host_mixin_method
+    end
+  end
+
+  class VisibilityMiddle < VisibilityParent
+    include VisibilityDeepMixin
+
+    protected :inherited_method
+  end
+
+  class VisibilityChild < VisibilityMiddle
+    include VisibilityHostMixin
+    include VisibilityRepeatedMixin
+
+    private :inherited_method, :mixin_method, :host_mixin_method, :repeated_method, :deep_method, :aliased_method
+    private_class_method :inherited_class_method
+
+    def overridden_method
+    end
+  end
+
+  # Included again further up, after the child changed its visibility.
+  VisibilityParent.include(VisibilityRepeatedMixin, VisibilityDeepMixin)
 
   module Prependable
     def regular_method
@@ -108,6 +174,20 @@ module MonkeyControlScannerFixtures
       end
     })
     include(Module.new { include Mixin })
+  end
+
+  GLOBAL_LINE = __LINE__ + 2
+  GLOBAL = Object.new
+  def GLOBAL.added
+  end
+  GLOBAL.extend(Mixin)
+  GLOBAL.extend(Module.new {
+    def extended_anonymously
+    end
+  })
+  class << GLOBAL
+    undef_method :frozen?
+    private :to_s
   end
 
   class OverridesReflection
@@ -225,9 +305,50 @@ class MonkeyControl::ScannerTest < Minitest::Test
     assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
   end
 
+  def test_captures_undefined_methods_that_hide_an_inherited_definition
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Undefining")
+    assert_equal({instance_method: [:frozen?], singleton_method: [:allocate]}, entry.undefined_methods)
+  end
+
+  def test_captures_the_named_method_resolution_order
+    order = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Undefining").resolution_order
+    assert_equal [["MonkeyControlScannerFixtures::Undefining", :instance_method], ["Object", :instance_method]],
+      order.fetch(:instance_method).first(2)
+    assert_equal [["Kernel", :instance_method], ["BasicObject", :instance_method]], order.fetch(:instance_method).last(2)
+    assert_equal [["MonkeyControlScannerFixtures::Undefining", :singleton_method], ["Object", :singleton_method],
+      ["BasicObject", :singleton_method], ["Class", :instance_method], ["Module", :instance_method]],
+      order.fetch(:singleton_method).first(5)
+  end
+
   def test_captures_private_singleton_methods
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Plain")
     assert_includes entry.singleton_methods.keys, :private_class_method_example
+  end
+
+  def test_records_visibility_without_changing_method_locations
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Plain")
+    assert_equal :public, entry.method_visibilities.fetch(:instance_method).fetch(:regular_method)
+    assert_equal :private, entry.method_visibilities.fetch(:singleton_method).fetch(:private_class_method_example)
+  end
+
+  def test_visibility_of_inherited_methods_is_an_override_not_a_definition
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::VisibilityChild")
+    fixture = ->(name, type = :instance_method) { ["MonkeyControlScannerFixtures::#{name}", type] }
+    assert_equal({
+      instance_method: {
+        inherited_method: [fixture["VisibilityMiddle"], fixture["VisibilityParent"]],
+        mixin_method: [fixture["VisibilityMixin"]],
+        host_mixin_method: [fixture["VisibilityHostMixin"]],
+        repeated_method: [fixture["VisibilityRepeatedMixin"]],
+        deep_method: [fixture["VisibilityDeepMixin"]],
+        aliased_method: [fixture["VisibilityParent"]]
+      },
+      singleton_method: {inherited_class_method: [fixture["VisibilityParent", :singleton_method]]}
+    }, entry.visibility_overrides)
+    assert_equal [:overridden_method], entry.instance_methods.keys
+    refute_includes entry.singleton_methods.keys, :inherited_class_method
+    assert_equal :private, entry.method_visibilities.fetch(:instance_method).fetch(:inherited_method)
+    assert_equal :private, entry.method_visibilities.fetch(:singleton_method).fetch(:inherited_class_method)
   end
 
   def test_direct_prepend_of_a_module_also_included_transitively_is_kept
@@ -243,5 +364,28 @@ class MonkeyControl::ScannerTest < Minitest::Test
   def test_a_module_both_included_and_prepended_is_listed_once
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::IncludesAndPrependsTheSame")
     assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
+  end
+
+  def test_global_objects_are_scanned_under_their_label
+    snapshot = MonkeyControl::Scanner.new(global_objects: {"GLOBAL" => -> { MonkeyControlScannerFixtures::GLOBAL }}).call
+    entry = snapshot.classes.fetch("GLOBAL")
+
+    assert_equal [__FILE__, MonkeyControlScannerFixtures::GLOBAL_LINE], entry.singleton_methods[:added]
+    assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.singleton_ancestors
+    assert_equal [:extended_anonymously], entry.anonymous_mixin_methods.fetch(:singleton_method).map(&:first)
+    assert_empty entry.instance_methods
+    assert_empty entry.ancestors
+    assert_equal({singleton_method: [:frozen?]}, entry.undefined_methods)
+    assert_equal({singleton_method: {to_s: [["Kernel", :instance_method]]}}, entry.visibility_overrides)
+    assert_equal :private, entry.method_visibilities.fetch(:singleton_method).fetch(:to_s)
+    refute_includes entry.singleton_methods.keys, :to_s
+    assert_equal [["GLOBAL", :singleton_method], ["MonkeyControlScannerFixtures::Mixin", :instance_method], ["Object", :instance_method]],
+      entry.resolution_order.fetch(:singleton_method).first(3)
+  end
+
+  def test_well_known_global_objects_are_scanned_by_default
+    assert_equal %w[ARGF ARGV ENV STDERR STDIN STDOUT main],
+      MonkeyControl::Scanner::GLOBAL_OBJECTS.keys.select { |label| @snapshot.classes.key?(label) }.sort
+    assert_includes @snapshot.classes.fetch("ENV").singleton_methods.keys, :fetch
   end
 end

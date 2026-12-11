@@ -45,7 +45,7 @@ module MonkeyControl
       entry = @classes[class_name]
       return false if entry.nil?
 
-      own = (type == :singleton_method) ? entry.singleton_methods : entry.instance_methods
+      own = own_methods(entry, type)
       return true if own.key?(name) && own[name] == location
 
       # Plain Ruby mixes anonymous modules in too (syntax_suggest into SyntaxError).
@@ -60,12 +60,46 @@ module MonkeyControl
       mixins.include?(module_name)
     end
 
+    # Methods the scanned class lost compared with plain Ruby: its own methods
+    # since removed or undefined, and inherited ones it newly undefines.
+    # Undefining a method the class only gained during boot takes nothing away.
+    def removed_methods(entry, type)
+      pristine = @classes[entry.name]
+      return [] if pristine.nil?
+
+      lost = own_methods(pristine, type).keys - own_methods(entry, type).keys
+      newly_undefined = entry.undefined_methods.fetch(type, []).select { |name| had_method?(pristine, type, name) }
+      lost | newly_undefined
+    end
+
+    def visibility(class_name, type, name)
+      @classes[class_name]&.method_visibilities&.fetch(type, {})&.[](name)
+    end
+
     # Locations (nil for native code) of every method the class has in plain Ruby.
     def method_locations(class_name)
       entry = @classes[class_name]
       return [] if entry.nil?
 
       entry.instance_methods.values + entry.singleton_methods.values
+    end
+
+    private
+
+    def own_methods(entry, type)
+      (type == :singleton_method) ? entry.singleton_methods : entry.instance_methods
+    end
+
+    # Whether method lookup found the name in plain Ruby: the nearest ancestor
+    # that defines or undefines it decides.
+    def had_method?(pristine, type, name)
+      pristine.resolution_order.fetch(type, []).each do |owner_name, owner_type|
+        owner = @classes[owner_name]
+        next if owner.nil?
+        return false if owner.undefined_methods.fetch(owner_type, []).include?(name)
+        return true if own_methods(owner, owner_type).key?(name)
+      end
+      false
     end
   end
 end

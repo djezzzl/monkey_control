@@ -56,6 +56,11 @@ module MonkeyControl
       when :singleton_method then "#{v.class_name}.#{v.name}"
       when :ancestor then "#{v.class_name} <- #{v.name}"
       when :singleton_ancestor then "#{v.class_name}.singleton_class <- #{v.name}"
+      when :removed_instance_method then "#{v.class_name}##{v.name} (removed)"
+      when :removed_singleton_method then "#{v.class_name}.#{v.name} (removed)"
+      when *Violation::VISIBILITY_TYPES
+        separator = v.type.to_s.start_with?("instance_") ? "#" : "."
+        "#{v.class_name}#{separator}#{v.name} (visibility: #{v.type.to_s.split("_").last})"
       end
       loc = v.source_location ? "  (#{v.source_location[0]}:#{v.source_location[1]})" : ""
       "#{label}#{loc}"

@@ -26,9 +26,8 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
   end
 
   def run_cli(*args, env: {}, input: "")
-    preload = @baseline_setup ? ["-r", @baseline_setup] : []
     Open3.capture3(env, "ruby", "-I", File.expand_path("../../lib", __dir__),
-      *preload, MONKEY_CONTROL_EXE, *args, chdir: @tmpdir, stdin_data: input)
+      MONKEY_CONTROL_EXE, *args, chdir: @tmpdir, stdin_data: input)
   end
 
   def reported(*args)
@@ -144,7 +143,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     File.write(path, {"version" => 2, "entries" => [patch_entry]}.to_yaml)
     before = project_state
 
-    _stdout, stderr, status = run_cli("init")
+    _stdout, stderr, status = run_cli("init", "--preset", "rails")
 
     assert_equal 2, status.exitstatus, stderr
     assert_includes stderr, "Unrecognized baseline schema in #{path}; expected version 1 with an entries array."
@@ -283,13 +282,17 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     suffix = (preset == "rails") ? "-rails-8.0" : ""
     ruby_minor = RUBY_VERSION.split(".").first(2).join(".")
     File.write(File.join(dir, "ruby-#{ruby_minor}#{suffix}.yml"), {"entries" => entries}.to_yaml)
-    @baseline_setup = File.join(@tmpdir, "baseline_setup.rb")
-    File.write(@baseline_setup, <<~RUBY)
+    baseline_setup = File.join(@tmpdir, "baseline_setup.rb")
+    File.write(baseline_setup, <<~RUBY)
       require "monkey_control"
-      MonkeyControl::Presets.send(:remove_const, :DEFAULT_BASELINES_DIR)
-      MonkeyControl::Presets.const_set(:DEFAULT_BASELINES_DIR, #{dir.dump})
+      MonkeyControl::Presets.register_baselines_dir(#{dir.dump})
+      MonkeyControl::Presets.register_baselines_dir(#{dir.dump})
     RUBY
-    append_boot("\nmodule Rails; module VERSION; STRING = '8.0.0'; end; end\n")
+    append_boot(<<~RUBY)
+
+      require #{baseline_setup.dump}
+      module Rails; module VERSION; STRING = '8.0.0'; end; end
+    RUBY
   end
 
   def patch_entry(name = "dummy_rails_app_sum_squares", **overrides)
@@ -318,9 +321,51 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal "application", patch["source_gem"]
   end
 
-  def test_init_non_rails_defaults_to_current
+  def test_init_requires_explicit_preset_before_boot_or_writes
+    append_boot("raise 'must not boot'\n")
+    before = project_state
+    _stdout, stderr, status = run_cli("init")
+    assert_equal 2, status.exitstatus
+    %w[none current core rails].each { |preset| assert_includes stderr, preset }
+    assert_includes stderr, "MonkeyControl Pro"
+    refute_includes stderr, "must not boot"
+    assert_equal before, project_state
+  end
+
+  def test_force_requires_explicit_preset_even_with_existing_selection
+    write_config("preset: current\nbootstrap: rails\n")
+    before = project_state
+    _stdout, stderr, status = run_cli("init", "--force")
+    assert_equal 2, status.exitstatus
+    assert_includes stderr, "--preset"
+    assert_equal before, project_state
+  end
+
+  def test_init_help_explains_free_and_paid_choices
+    stdout, stderr, status = run_cli("help", "init")
+    assert_equal 0, status.exitstatus, stderr
+    %w[none current core rails].each { |preset| assert_includes stdout, preset }
+    assert_includes stdout, "MonkeyControl Pro"
+    assert_includes stdout, "free"
+  end
+
+  def test_init_none_approves_nothing_and_leaves_findings_for_review
+    stdout, stderr, status = run_cli("init", "--preset", "none")
+    assert_equal 0, status.exitstatus, stderr
+    assert_match(/0 allowed/, stdout)
+    assert_equal "none", YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))["preset"]
+    Dir.glob(File.join(@tmpdir, ".monkey_control/allowed/*.yml")).each do |path|
+      assert_empty YAML.safe_load_file(path).fetch("entries")
+    end
+    refute_nil find(reported, "Array", "dummy_rails_app_sum_squares")
+  end
+
+  def test_init_non_rails_requires_explicit_preset
     FileUtils.rm_r(File.join(@tmpdir, "config"))
     _stdout, stderr, status = run_cli("init")
+    assert_equal 2, status.exitstatus, stderr
+    refute File.exist?(File.join(@tmpdir, ".monkey_control.yml"))
+    _stdout, stderr, status = run_cli("init", "--preset", "current")
     assert_equal 0, status.exitstatus, stderr
     config = YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))
     assert_equal "bundler", config["bootstrap"]
@@ -328,7 +373,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert Dir.exist?(File.join(@tmpdir, ".monkey_control/allowed"))
   end
 
-  def test_init_rails_default_intersects_combined_baseline_by_all_identity_fields
+  def test_init_registered_rails_baseline_intersects_by_all_identity_fields
     append_boot(<<~RUBY)
       module PatchExtension; def example; end; end
       Array.extend(PatchExtension)
@@ -347,7 +392,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       patch_entry("wrong_class", class: "String"),
       patch_entry("not_observed")
     ])
-    _stdout, stderr, status = run_cli("init")
+    _stdout, stderr, status = run_cli("init", "--preset", "rails")
     assert_equal 0, status.exitstatus, stderr
     assert_equal "rails", YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))["preset"]
     names = allowed_entries.map { |e| e["name"] }
@@ -382,7 +427,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     write_config("bootstrap: rails\n")
     append_boot("raise 'must not boot'\n")
     before = project_state
-    _stdout, stderr, status = run_cli("init")
+    _stdout, stderr, status = run_cli("init", "--preset", "current")
     assert_equal 2, status.exitstatus
     assert_match(/existing|already exists/i, stderr)
     assert_equal before, project_state
@@ -403,12 +448,13 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     refute File.exist?(File.join(@tmpdir, ".monkey_control"))
   end
 
-  def test_missing_preset_leaves_no_initialization
-    seed_baseline([]) # Only a fixture Rails baseline, regardless of shipped core files.
+  def test_missing_rails_baseline_promotes_pro_without_writing_files
+    append_boot("\nmodule Rails; module VERSION; STRING = '8.1.4.1'; end; end\n")
     before = project_state
-    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    _stdout, stderr, status = run_cli("init", "--preset", "rails")
     assert_equal 2, status.exitstatus
-    assert_includes stderr, "No baseline found"
+    assert_includes stderr, "MonkeyControl Pro"
+    %w[none current core].each { |preset| assert_includes stderr, preset }
     assert_equal before, project_state
     refute File.exist?(File.join(@tmpdir, ".monkey_control"))
   end
@@ -421,7 +467,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     FileUtils.mkdir_p(path)
     File.write(File.join(path, "old.yml"), {"entries" => [patch_entry("previous_approval")]}.to_yaml)
     debt = todo_entries
-    _stdout, stderr, status = run_cli("init", "--force")
+    _stdout, stderr, status = run_cli("init", "--force", "--preset", "current")
     assert_equal 0, status.exitstatus, stderr
     assert_equal ["previous_approval"], allowed_entries("old").map { |e| e["name"] }
     assert_equal debt, todo_entries
@@ -435,7 +481,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     FileUtils.mkdir_p(dir)
     File.write(File.join(dir, "stale.txt"), "keep me")
     before = project_state
-    _stdout, stderr, status = run_cli("init", "--force")
+    _stdout, stderr, status = run_cli("init", "--force", "--preset", "current")
     assert_equal 2, status.exitstatus
     assert_match(/unrecognized|unexpected/i, stderr)
     assert_equal before, project_state
@@ -447,7 +493,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     FileUtils.mkdir_p(dir)
     File.write(File.join(dir, "stale.yml"), "generated_by_old_tool: true\n")
     before = project_state
-    _stdout, stderr, status = run_cli("init", "--force")
+    _stdout, stderr, status = run_cli("init", "--force", "--preset", "current")
     assert_equal 2, status.exitstatus
     assert_match(/unrecognized|invalid/i, stderr)
     assert_equal before, project_state
@@ -463,6 +509,29 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal ["dummy_rails_app_sum_squares"], allowed_entries.map { |e| e["name"] }
     assert_nil find(reported, "Array", "dummy_rails_app_sum_squares")
     refute_nil find(reported, "Array", "z_later_patch")
+  end
+
+  def test_removed_core_methods_are_reported_and_can_be_approved
+    write_config("bootstrap: rails\n")
+    append_boot("class String; remove_method :squeeze; end\nclass << File; undef_method :exist?; end\n" \
+      "class Array; undef_method :frozen?; end\n" \
+      "class Object; def dummy_rails_app_helper; end; end\nclass Integer; undef_method :dummy_rails_app_helper; end\n" \
+      "class String; include Enumerable; undef_method :each_slice; end\nclass << ENV; undef_method :frozen?; end\n")
+
+    violations = reported
+    assert_equal "removed_instance_method", find(violations, "String", "squeeze")&.fetch("type")
+    assert_equal "removed_singleton_method", find(violations, "File", "exist?")&.fetch("type")
+    assert_equal "removed_instance_method", find(violations, "Array", "frozen?")&.fetch("type")
+    assert_equal ["instance_method"], violations.select { |v| v["name"] == "dummy_rails_app_helper" }.map { |v| v["type"] }
+    assert_nil find(violations, "String", "each_slice"), "String had no each_slice in plain Ruby"
+    assert_equal "removed_singleton_method", find(violations, "ENV", "frozen?")&.fetch("type")
+
+    _stdout, stderr, status = run_cli("review", "--gem", "unknown", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal [%w[Array removed_instance_method frozen?], %w[ENV removed_singleton_method frozen?],
+      %w[File removed_singleton_method exist?], %w[String removed_instance_method squeeze]],
+      allowed_entries("unknown").map { |e| e.values_at("class", "type", "name") }.sort
+    assert_empty reported.select { |v| v["source_gem"] == "unknown" }
   end
 
   def test_review_refuses_unrecognized_allowlist_on_eof_or_quit_without_changing_bytes
@@ -573,6 +642,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       _stdout, stderr, status = run_cli("review", "--class", "Array", input: "t\n")
       assert_equal 0, status.exitstatus, stderr
     end
+
     assert_equal ["later_application_patch"], todo_entries.map { |e| e["name"] }
     timestamp = todo_entries.first.fetch("added_at")
     refute_empty timestamp
@@ -591,6 +661,60 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal 0, status.exitstatus, stderr
     assert_empty todo_entries
     assert_empty reported
+  end
+
+  def test_visibility_changes_round_trip_through_review_todo_and_approvals
+    _stdout, stderr, status = run_cli("init", "--preset", "current")
+    assert_equal 0, status.exitstatus, stderr
+    append_boot("class String; private :swapcase; end\n")
+
+    patch = find(reported, "String", "swapcase")
+    refute_nil patch
+    assert_equal "instance_method_visibility_private", patch["type"]
+    assert_equal "unknown", patch["source_gem"]
+    assert_nil patch["source_location"]
+    stdout, stderr, status = run_cli("check")
+    assert_equal 1, status.exitstatus, stderr
+    assert_includes stdout, "String#swapcase (visibility: private)"
+
+    _stdout, stderr, status = run_cli("review", "--class", "String", "--gem", "unknown", "--batch", "todo")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal "instance_method_visibility_private", todo_entries.first["type"]
+    assert_equal "warning", find(reported, "String", "swapcase")["severity"]
+    _stdout, stderr, status = run_cli("check")
+    assert_equal 0, status.exitstatus, stderr
+
+    _stdout, stderr, status = run_cli("review", "--class", "String", "--gem", "unknown", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    assert_empty todo_entries
+    assert_equal "instance_method_visibility_private", allowed_entries("unknown").first["type"]
+    assert_empty reported
+
+    append_boot("class String; protected :swapcase; end\n")
+    assert_equal "instance_method_visibility_protected", find(reported, "String", "swapcase")["type"]
+  end
+
+  def test_init_current_accepts_existing_visibility_changes
+    append_boot("class String; public :initialize; end\n")
+    _stdout, stderr, status = run_cli("init", "--preset", "current")
+    assert_equal 0, status.exitstatus, stderr
+    assert allowed_entries("unknown").any? { |entry| entry["type"] == "instance_method_visibility_public" && entry["name"] == "initialize" }
+    assert_empty reported
+  end
+
+  def test_private_class_method_and_module_function_visibility
+    write_config("bootstrap: rails\n")
+    append_boot(<<~RUBY)
+      module Process; private_class_method :pid; end
+      module Kernel; module_function :then; end
+    RUBY
+    patches = reported
+    pid = find(patches, "Process", "pid")
+    refute_nil pid
+    assert_equal "singleton_method_visibility_private", pid["type"]
+    kernel = patches.select { |entry| entry["class"] == "Kernel" && entry["name"] == "then" }
+    assert_includes kernel.map { |entry| entry["type"] }, "instance_method_visibility_private"
+    assert_equal ["instance_method_visibility_private"], kernel.map { |entry| entry["type"] }
   end
 
   def append_duplicate_anonymous_patches
@@ -663,6 +787,29 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_empty reported.select { |entry| entry["class"] == "Array" }
   end
 
+  def test_patches_of_global_objects_are_reported_and_can_be_approved
+    write_config("bootstrap: rails\n")
+    append_boot(<<~RUBY)
+      def ENV.app_flag; end
+      def STDOUT.app_log; end
+      module MainHelpers; end
+      extend MainHelpers
+    RUBY
+
+    stdout, _stderr, status = run_cli("check")
+    assert_equal 1, status.exitstatus, stdout
+    assert_match(/ENV\.app_flag/, stdout)
+    assert_match(/STDOUT\.app_log/, stdout)
+    assert_match(/main\.singleton_class <- MainHelpers/, stdout)
+    assert_equal "application", find(reported, "ENV", "app_flag")["source_gem"]
+
+    _stdout, stderr, status = run_cli("review", "--class", "ENV", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal [%w[ENV singleton_method app_flag]], allowed_entries.map { |entry| entry.values_at("class", "type", "name") }
+    assert_nil find(reported, "ENV", "app_flag")
+    refute_nil find(reported, "main", "MainHelpers")
+  end
+
   def test_review_explicit_all_allows_unfiltered_batch
     write_config("bootstrap: rails\n")
     _stdout, stderr, status = run_cli("review", "--all", "--batch", "allow")
@@ -698,7 +845,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal 0, status.exitstatus, stderr
     append_boot("raise 'broken boot'\n")
     before = project_state
-    [["init", "--force"], ["review", "--all", "--batch", "allow"]].each do |args|
+    [["init", "--force", "--preset", "current"], ["review", "--all", "--batch", "allow"]].each do |args|
       _stdout, stderr, status = run_cli(*args)
       assert_equal 2, status.exitstatus
       assert_includes stderr, "broken boot"

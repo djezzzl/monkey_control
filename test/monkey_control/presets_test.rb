@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "monkey_control/presets"
+require "tmpdir"
 
 class MonkeyControl::PresetsTest < Minitest::Test
   def setup
@@ -41,26 +42,63 @@ class MonkeyControl::PresetsTest < Minitest::Test
       @presets.find(preset: "rails", ruby: "9.9.9", rails: "99.0.0")
     end
     assert_match(/baseline/i, err.message)
-    assert_match(/--preset=current/i, err.message)
+    assert_match(/--preset current/i, err.message)
   end
 
   def test_current_preset_returns_nil_path
     assert_nil @presets.find(preset: "current", ruby: "3.4.0", rails: "8.0.0")
   end
 
-  def test_shipped_current_runtime_baselines_are_nonempty_and_portable
+  def test_none_preset_returns_nil_path
+    assert_nil @presets.find(preset: "none", ruby: "3.4.0", rails: "8.0.0")
+  end
+
+  def test_registered_directories_augment_bundled_baselines_without_duplicates
+    registry = Class.new(MonkeyControl::Presets)
+    registry.register_baselines_dir(@baselines_dir)
+    registry.register_baselines_dir(File.join(@baselines_dir, "."))
+    presets = registry.new
+
+    assert_equal 1, presets.available.count(File.join(@baselines_dir, "ruby-3.4-rails-8.0.yml"))
+    assert_equal File.join(@baselines_dir, "ruby-3.4-rails-8.0.yml"),
+      presets.find(preset: "rails", ruby: "3.4.2", rails: "8.0.1")
+    assert_equal File.join(MonkeyControl::Presets::DEFAULT_BASELINES_DIR, "ruby-4.0.yml"),
+      presets.find(preset: "core", ruby: "4.0.10", rails: nil)
+
+    isolated = registry.new(baselines_dir: MonkeyControl::Presets::DEFAULT_BASELINES_DIR)
+    assert_empty isolated.available.grep(/-rails-/)
+  end
+
+  def test_registration_order_breaks_equal_version_ties_without_affecting_best_match
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "ruby-3.4.yml"), "")
+      File.write(File.join(dir, "ruby-3.5.yml"), "")
+      registry = Class.new(MonkeyControl::Presets)
+      registry.register_baselines_dir(@baselines_dir)
+      registry.register_baselines_dir(dir)
+      assert_equal File.join(@baselines_dir, "ruby-3.4.yml"),
+        registry.new.find(preset: "core", ruby: "3.4.2", rails: nil)
+      assert_equal File.join(dir, "ruby-3.5.yml"),
+        registry.new.find(preset: "core", ruby: "3.5.0", rails: nil)
+    end
+  end
+
+  def test_free_gem_does_not_ship_rails_baselines
+    assert_empty MonkeyControl::Presets.new.available.grep(/-rails-/)
+  end
+
+  def test_shipped_core_baselines_are_nonempty_and_portable
     presets = MonkeyControl::Presets.new
     [
-      ["3.3.14", nil, "ruby-3.3.yml"],
-      ["3.4.13", nil, "ruby-3.4.yml"],
-      ["4.0.10", nil, "ruby-4.0.yml"],
-      ["4.0.10", "8.1.4.1", "ruby-4.0-rails-8.1.yml"]
-    ].each do |ruby, rails, filename|
-      path = presets.find(preset: rails ? "rails" : "core", ruby: ruby, rails: rails)
+      ["3.3.14", "ruby-3.3.yml"],
+      ["3.4.13", "ruby-3.4.yml"],
+      ["4.0.10", "ruby-4.0.yml"]
+    ].each do |ruby, filename|
+      path = presets.find(preset: "core", ruby: ruby, rails: nil)
       assert_equal filename, File.basename(path)
       data = YAML.safe_load_file(path)
       assert_equal ruby, data.fetch("ruby")
-      assert rails ? data.fetch("rails").start_with?("8.1.") : data.fetch("rails").nil?
+      assert_nil data.fetch("rails")
       refute_empty data.fetch("entries")
       data["entries"].each do |entry|
         assert_includes MonkeyControl::Violation::VALID_TYPES.map(&:to_s), entry.fetch("type")

@@ -4,7 +4,14 @@ module MonkeyControl
   class Violation
     # ancestor: included/prepended; singleton_ancestor: extended.
     MIXIN_TYPES = %i[ancestor singleton_ancestor].freeze
-    VALID_TYPES = (%i[instance_method singleton_method] + MIXIN_TYPES).freeze
+    # A plain-Ruby method missing after boot: removed or undefined.
+    REMOVAL_TYPES = %i[removed_instance_method removed_singleton_method].freeze
+    VISIBILITY_TYPES = %i[instance_method singleton_method].flat_map do |type|
+      %i[public protected private].map { |visibility| :"#{type}_visibility_#{visibility}" }
+    end.freeze
+    # Changes that leave no source location, so they are always unknown.
+    UNTRACEABLE_TYPES = (REMOVAL_TYPES + VISIBILITY_TYPES).freeze
+    VALID_TYPES = (%i[instance_method singleton_method] + MIXIN_TYPES + UNTRACEABLE_TYPES).freeze
     VALID_SEVERITIES = %i[violation warning].freeze
 
     attr_reader :class_name, :type, :name, :source_gem, :source_location, :severity

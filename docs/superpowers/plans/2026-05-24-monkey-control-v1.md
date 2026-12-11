@@ -1,5 +1,10 @@
 # MonkeyControl v1 Implementation Plan
 
+> Historical plan: preset/distribution details below are superseded by the
+> [current README](../../../README.md#configure-once-then-check-changes).
+> Init now requires explicit `none|current|core|rails`; only core baselines ship
+> free, Rails curation belongs to paid MonkeyControl Pro, and there is no fallback.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Ship the v1 `monkey_control` gem — a CLI tool that detects unwanted monkey patches in Ruby/Rails projects by comparing loaded application state against a checked-in per-gem allowlist.

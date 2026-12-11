@@ -4,8 +4,18 @@ module MonkeyControl
   class Presets
     DEFAULT_BASELINES_DIR = File.expand_path("baselines", __dir__)
 
-    def initialize(baselines_dir: DEFAULT_BASELINES_DIR)
-      @baselines_dir = baselines_dir
+    def self.register_baselines_dir(path)
+      @registered_dirs ||= []
+      directory = File.expand_path(path)
+      @registered_dirs << directory unless @registered_dirs.include?(directory)
+    end
+
+    def self.baselines_dirs
+      [*(@registered_dirs || []), DEFAULT_BASELINES_DIR].uniq
+    end
+
+    def initialize(baselines_dir: nil)
+      @baselines_dirs = baselines_dir ? [baselines_dir] : self.class.baselines_dirs
     end
 
     def find(preset:, ruby:, rails:)
@@ -14,7 +24,7 @@ module MonkeyControl
       ruby_minor = minor_version(ruby)
       rails_minor = (preset == "rails" && rails) ? minor_version(rails) : nil
 
-      candidates = (preset == "rails") ? find_rails_candidates(rails_minor) : find_core_candidates(ruby_minor)
+      candidates = (preset == "rails") ? find_rails_candidates : find_core_candidates
 
       candidate = best_candidate(candidates, ruby_minor: ruby_minor, rails_minor: rails_minor)
       raise BaselineNotFoundError, baseline_not_found_message(preset, ruby, rails) if candidate.nil?
@@ -23,7 +33,7 @@ module MonkeyControl
     end
 
     def available
-      Dir.glob(File.join(@baselines_dir, "*.yml")).sort
+      @baselines_dirs.flat_map { |dir| Dir.glob(File.join(dir, "*.yml")).sort }.uniq
     end
 
     private
@@ -33,12 +43,12 @@ module MonkeyControl
       "#{parts[0]}.#{parts[1] || "0"}"
     end
 
-    def find_rails_candidates(rails_minor)
-      Dir.glob(File.join(@baselines_dir, "ruby-*-rails-*.yml"))
+    def find_rails_candidates
+      available.select { |p| File.basename(p).include?("-rails-") }
     end
 
-    def find_core_candidates(ruby_minor)
-      Dir.glob(File.join(@baselines_dir, "ruby-*.yml")).reject { |p| p =~ /-rails-/ }
+    def find_core_candidates
+      available.reject { |p| File.basename(p).include?("-rails-") }
     end
 
     def best_candidate(paths, ruby_minor:, rails_minor:)
@@ -88,6 +98,13 @@ module MonkeyControl
     end
 
     def baseline_not_found_message(preset, ruby, rails)
+      if preset == "rails"
+        return "No compatible Rails baseline for ruby=#{ruby}, rails=#{rails.inspect}. " \
+          "Curated Rails baselines are available in MonkeyControl Pro (paid). " \
+          "Load Pro with a compatible baseline, or use `monkey_control init --preset none`, " \
+          "`--preset current`, or `--preset core` as free alternatives."
+      end
+
       available_list = available.map { |p| File.basename(p) }
       msg = "No baseline found for preset=#{preset}, ruby=#{ruby}, rails=#{rails.inspect}.\n"
       msg << "Available baselines: #{available_list.empty? ? "(none)" : available_list.join(", ")}\n"
