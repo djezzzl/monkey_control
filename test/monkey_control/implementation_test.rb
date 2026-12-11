@@ -167,6 +167,14 @@ class MonkeyControl::ImplementationTest < Minitest::Test
     refute_equal original["fingerprint"], changed["fingerprint"]
   end
 
+  def test_source_encoding_literal_tracks_the_file_encoding
+    utf8 = fingerprint("# encoding: UTF-8\ndef sample; __ENCODING__; end", line: 2)
+    ascii = fingerprint("# encoding: US-ASCII\ndef sample; __ENCODING__; end", line: 2)
+    assert utf8["fingerprint"], utf8.inspect
+    assert ascii["fingerprint"], ascii.inspect
+    refute_equal utf8["fingerprint"], ascii["fingerprint"]
+  end
+
   def test_deeply_nested_method_bodies_are_fingerprinted_without_truncation
     body = "[" * 30 + "1" + "]" * 30
     original = fingerprint("def sample; #{body}; end")

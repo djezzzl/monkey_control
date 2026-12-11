@@ -138,6 +138,7 @@ module MonkeyControl
       case value
       when Prism::Node
         attributes = value.deconstruct_keys(nil)
+        attributes[:encoding] = value.location.slice.encoding.name if value.is_a?(Prism::SourceEncodingNode)
         fields = attributes.reject do |key, item|
           key == :node_id || key == :location || key.to_s.end_with?("_loc") ||
             # Prism 2 adds raw source accessors alongside location fields.
