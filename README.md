@@ -307,6 +307,61 @@ bundle exec monkey_control review --all --batch allow
 filters intersect. Batch `allow` or `todo` requires a nonblank `--gem` or `--class`
 filter, or explicit `--all` for an unfiltered batch.
 
+### Patches loaded by tests
+
+Boot-time `check` cannot see a file required lazily or a patch applied on first
+call unless boot exercises it. The free core gem also supports an **opt-in,
+one-shot post-suite scan** of the test process. It inspects the runtime the
+tests leave behind instead of booting the application again.
+
+For Minitest, add this to your test helper, loaded from the application root:
+
+```ruby
+require "minitest/autorun"
+require "monkey_control/minitest"
+```
+
+Then run your suite normally, for example `bundle exec rake test`. The adapter
+also works when required before `minitest/autorun`. Requiring the adapter
+installs it once; ordinary `require "monkey_control"` does not enable scanning,
+and no environment variable is needed. The report goes to stdout after the
+suite and its `Minitest.after_run` callbacks complete; errors go to stderr.
+The application root is captured when the integration is required, so a later
+`Dir.chdir` does not change which configuration or decisions it reads.
+
+The scan uses the same patch identities, source exclusions, approvals, todo
+debt, and `strict`/`strict_todo` policy as `check`. It only reports: it never
+creates or updates approval or todo files. Initialize and commit the project's
+configuration and decisions before enabling it. An otherwise successful run
+exits **1** on strict violations, or **2** on configuration/scan errors. Clean,
+non-strict, or warning-only results leave a successful run successful, unless
+`strict_todo` makes the warnings fail. Existing nonzero exit statuses and
+uncaught exceptions are preserved, even if the scan fails too.
+
+Other runners can explicitly `require "monkey_control/test_suite"` from the
+application root and invoke `MonkeyControl::TestSuite.check` after the suite.
+It returns `0`, `1`, or `2` with the semantics above, without exiting; the runner
+must combine that status with its own result without replacing an existing
+test failure. Optional `stdout:`, `stderr:`, and `format: :json` arguments
+control reporting. The first call scans and reports; later calls return the
+cached status, so do not invoke it before the suite ends. There is no automatic
+RSpec integration.
+
+This is not continuous monitoring. It covers only code actually loaded and
+exercised in that process, and temporary patches restored before the scan are
+invisible. Test frameworks and test helpers can introduce findings too; review
+them rather than automatically approving the entire test runtime. The pristine
+Ruby comparison still runs in a clean subprocess, not a second application
+boot. Continuous production monitoring belongs to MonkeyControl Pro.
+
+Parallel threads in the same process must finish before the scan. Separate
+test processes need their own integration and reports; results are not merged.
+Inherited hooks and explicit checks are skipped in forked children, whose
+patches are not visible in the parent. Use independently started worker
+processes if each worker needs coverage. `exit!`, forced termination, or a
+callback that aborts Minitest's shutdown before its scan hook runs can bypass
+the scan. Patches made by later process-exit handlers may also be missed.
+
 ## Curated baselines
 
 The free gem currently ships a **Ruby 4.0 core** baseline, generated on Ruby

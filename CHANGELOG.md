@@ -53,6 +53,9 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   on quit or EOF. Promote approved todo entries out of debt.
 - Check with human/JSON reports, strict-mode gating, optional strict todo debt,
   source exclusions, and distinct violation/user-error/unexpected exit statuses.
+- Add an opt-in, read-only post-suite scan in the free core gem to catch
+  late-loaded patches exercised by tests, reusing check's approvals, todo debt,
+  source exclusions, and strict policy without rebooting the application.
 - Preserve config and todo during forced initialization; refuse unrecognized
   approval-store contents before writing and avoid writes on init boot/preset
   failures.

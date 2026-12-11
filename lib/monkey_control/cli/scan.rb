@@ -2,14 +2,15 @@
 
 require_relative "../../monkey_control"
 require_relative "../boot_output"
+require_relative "../runtime_evaluation"
 
 module MonkeyControl
   class CLI
     # All commands must see the same attributed patches, including app boot hooks.
     class Scan
-      CONFIG_FILE = ".monkey_control.yml"
-      ALLOWED_DIR = ".monkey_control/allowed"
-      TODO_FILE = ".monkey_control/todo.yml"
+      CONFIG_FILE = RuntimeEvaluation::CONFIG_FILE
+      ALLOWED_DIR = RuntimeEvaluation::ALLOWED_DIR
+      TODO_FILE = RuntimeEvaluation::TODO_FILE
 
       def initialize(config, stderr)
         @config = config
@@ -23,15 +24,8 @@ module MonkeyControl
           Bootstrap.create_for(@config, app_root: Dir.pwd).load!
           Scanner.new.call
         end
-        provenance = Provenance.new(
-          snapshot: snapshot,
-          pristine: PristineRuby.capture,
-          attribution: SourceAttribution.from_bundler(app_root: Dir.pwd)
-        )
-        Policy.new(
-          snapshot: snapshot, allowlist: allowlist, todolist: todolist, provenance: provenance,
-          excluded_sources: @config.exclude_gems
-        ).violations
+        RuntimeEvaluation.violations(snapshot: snapshot, config: @config,
+          allowlist: allowlist, todolist: todolist, app_root: Dir.pwd)
       end
 
       def rails_version
