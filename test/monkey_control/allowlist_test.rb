@@ -4,6 +4,7 @@ require "test_helper"
 require "monkey_control/allowlist"
 require "tmpdir"
 require "fileutils"
+require "minitest/mock"
 
 class MonkeyControl::AllowlistTest < Minitest::Test
   def setup
@@ -103,6 +104,72 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     written = YAML.load_file(File.join(@dir, "activesupport.yml"))
     assert_equal 2, written["entries"].length
     assert_nil written["rails"] # rails is absent or null
+  end
+
+  def test_save_leaves_unchanged_file_and_timestamp_untouched
+    list = MonkeyControl::Allowlist.new
+    list.add(gem: "devise", class_name: "User", type: :instance_method,
+      name: :encrypt_password, source_location: "devise/models.rb:1")
+    Time.stub(:now, Time.utc(2026, 1, 1)) do
+      list.save(@dir, ruby_version: "3.4.0", rails_version: nil)
+    end
+    path = File.join(@dir, "devise.yml")
+    original = File.binread(path)
+    modified_at = Time.utc(2026, 1, 2)
+    File.utime(modified_at, modified_at, path)
+
+    Time.stub(:now, Time.utc(2026, 2, 1)) do
+      MonkeyControl::Allowlist.load(@dir).save(@dir, ruby_version: "3.4.0", rails_version: nil)
+    end
+
+    assert_equal original, File.binread(path)
+    assert_equal modified_at, File.mtime(path)
+    refute File.exist?("#{path}.tmp")
+  end
+
+  def test_save_refreshes_only_the_changed_gem_timestamp
+    list = MonkeyControl::Allowlist.new
+    %w[devise activesupport].each do |gem|
+      list.add(gem: gem, class_name: "String", type: :instance_method,
+        name: :blank?, source_location: "#{gem}/blank.rb:1")
+    end
+    Time.stub(:now, Time.utc(2026, 1, 1)) do
+      list.save(@dir, ruby_version: "3.4.0", rails_version: "8.0.0")
+    end
+    unchanged_path = File.join(@dir, "devise.yml")
+    original = File.binread(unchanged_path)
+
+    list.add(gem: "activesupport", class_name: "Array", type: :instance_method,
+      name: :sum, source_location: "activesupport/array.rb:2")
+    Time.stub(:now, Time.utc(2026, 2, 1)) do
+      list.save(@dir, ruby_version: "3.4.0", rails_version: "8.0.0")
+    end
+
+    changed = YAML.safe_load_file(File.join(@dir, "activesupport.yml"))
+    assert_equal "2026-02-01T00:00:00Z", changed["generated_at"]
+    assert_equal 2, changed["entries"].size
+    assert_equal original, File.binread(unchanged_path)
+  end
+
+  def test_save_refreshes_timestamp_when_runtime_metadata_changes
+    list = MonkeyControl::Allowlist.new
+    list.add(gem: "devise", class_name: "User", type: :ancestor,
+      name: "Devise::Models", source_location: nil)
+    Time.stub(:now, Time.utc(2026, 1, 1)) do
+      list.save(@dir, ruby_version: "3.4.0", rails_version: nil)
+    end
+
+    [["3.4.1", nil], ["3.4.1", "8.0.0"]].each_with_index do |(ruby, rails), index|
+      now = Time.utc(2026, 2, index + 1)
+      Time.stub(:now, now) do
+        list.save(@dir, ruby_version: ruby, rails_version: rails)
+      end
+
+      written = YAML.safe_load_file(File.join(@dir, "devise.yml"))
+      assert_equal now.iso8601, written["generated_at"]
+      assert_equal ruby, written["ruby"]
+      rails ? assert_equal(rails, written["rails"]) : assert_nil(written["rails"])
+    end
   end
 
   def test_entries_for_gem

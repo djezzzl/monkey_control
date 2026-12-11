@@ -101,6 +101,7 @@ module MonkeyControl
           "generated_at" => generated_at,
           "entries" => entries.map { |e| serialize_entry(e) }
         }
+        next if unchanged?(path, body)
 
         File.write(tmp_path, body.to_yaml)
         File.rename(tmp_path, path)
@@ -108,6 +109,15 @@ module MonkeyControl
     end
 
     private
+
+    def unchanged?(path, body)
+      return false unless File.file?(path)
+
+      existing = YAML.safe_load_file(path, permitted_classes: [Symbol])
+      existing.is_a?(Hash) && existing.except("generated_at") == body.except("generated_at")
+    rescue Psych::SyntaxError => e
+      raise ConfigError, "Malformed allowlist file #{path}: #{e.message}"
+    end
 
     def serialize_entry(entry)
       {
