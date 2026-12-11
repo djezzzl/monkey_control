@@ -14,7 +14,12 @@ module MonkeyControl
     # Ruby 3.3+ labels code eval'd without a file as "(eval at <caller>:<line>)".
     EVAL_CALLER = /\A\(eval at (.+):\d+\)\z/
 
-    Root = Data.define(:path, :prefix, :source) do
+    Root = Data.define(:path, :prefix) do
+      def self.for(path)
+        path = File.expand_path(path).freeze
+        new(path: path, prefix: (path + File::SEPARATOR).freeze)
+      end
+
       def include?(candidate)
         candidate == path || candidate.start_with?(prefix)
       end
@@ -36,16 +41,8 @@ module MonkeyControl
       roots << [OWN_ROOT, Source.gem("monkey_control")]
       roots += stdlib_dirs.map { |dir| [dir, Source::STDLIB] }
 
-      @app_root = source_root(app_root, Source::APPLICATION)
-      # Longest-first so the deepest root wins on nested paths.
-      @roots = roots
-        .map { |path, source| source_root(path, source) }
-        .sort_by { |root| -root.path.length }
-        .freeze
-      # A fixture app inside a gem checkout belongs to the app, not that gem.
-      @app_roots = @roots
-        .reject { |root| root.path != @app_root.path && root.include?(@app_root.path) }
-        .freeze
+      @app_root = Root.for(app_root)
+      @root_sources = index_roots(roots)
       @sources = {}
       freeze
     end
@@ -70,11 +67,6 @@ module MonkeyControl
         Source::UNKNOWN
     end
 
-    def source_root(path, source)
-      path = File.expand_path(path).freeze
-      Root.new(path: path, prefix: (path + File::SEPARATOR).freeze, source: source)
-    end
-
     # Compiled extensions install outside full_gem_path (…/extensions/<platform>/…).
     def gem_roots(spec)
       dirs = [spec.full_gem_path]
@@ -82,10 +74,29 @@ module MonkeyControl
       dirs.compact.map { |dir| [dir, Source.gem(spec.name)] }
     end
 
+    # Expanded root path => Source. When several roots share a path, the
+    # longest-first order keeps the winner of the former linear scan.
+    def index_roots(roots)
+      roots
+        .map { |path, source| [File.expand_path(path), source] }
+        .sort_by { |path, _| -path.length }
+        .each_with_object({}) { |(path, source), index| index[path] ||= source }
+        .freeze
+    end
+
+    # Looks up the path itself, then each prefix ending before a separator,
+    # deepest first, so the longest enclosing root wins. For an app path the
+    # walk stops at the app root: a gem checkout enclosing a fixture app does
+    # not own it, while gems nested inside the app still do.
     def root_source(path)
-      roots = @app_root.include?(path) ? @app_roots : @roots
-      roots.each do |root|
-        return root.source if root.include?(path)
+      shortest = @app_root.include?(path) ? @app_root.path.length : 1
+      length = path.length
+      while length && length >= shortest
+        candidate = (length == path.length) ? path : path[0, length]
+        source = @root_sources[candidate]
+        return source if source
+
+        length = path.rindex(File::SEPARATOR, length - 1)
       end
       nil
     end
