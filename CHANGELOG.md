@@ -11,6 +11,10 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   class ownership, source attribution, and a pristine Ruby subprocess snapshot.
   Cover named singleton mixins and shadowed anonymous-module methods; ignore
   application-owned classes while reporting application patches to other classes.
+- Detect methods and mixins added to Ruby's global objects (`main`, `ENV`,
+  `ARGF`, `ARGV`, `STDIN`, `STDOUT`, `STDERR`), reported under those labels,
+  e.g. `ENV.feature_flag`. Scan before restoring the boot-time output redirect,
+  which would otherwise discard methods the boot defined on `STDOUT`.
 - Attribute code to gems, the application, Ruby core/stdlib, native extensions,
   or unknown sources, including applications nested in gem checkouts and
   dependencies vendored inside applications.

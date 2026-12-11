@@ -17,8 +17,12 @@ module MonkeyControl
       end
 
       def call(allowlist:, todolist:)
-        BootOutput.redirect_to(@stderr) { Bootstrap.create_for(@config, app_root: Dir.pwd).load! }
-        snapshot = Scanner.new.call
+        # Scan before STDOUT is restored: IO#reopen resets its class, dropping
+        # any singleton methods the boot defined on it.
+        snapshot = BootOutput.redirect_to(@stderr) do
+          Bootstrap.create_for(@config, app_root: Dir.pwd).load!
+          Scanner.new.call
+        end
         provenance = Provenance.new(
           snapshot: snapshot,
           pristine: PristineRuby.capture,
