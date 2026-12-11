@@ -249,7 +249,8 @@ class MonkeyControl::ScannerTest < Minitest::Test
 
   def test_captures_undefined_methods_that_hide_an_inherited_definition
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Undefining")
-    assert_equal({instance_method: [:frozen?], singleton_method: [:allocate]}, entry.undefined_methods)
+    assert_equal({instance_method: {frozen?: [["Kernel", :instance_method]]}, singleton_method: {allocate: [["Class", :instance_method]]}},
+      entry.undefined_methods)
   end
 
   def test_captures_private_singleton_methods

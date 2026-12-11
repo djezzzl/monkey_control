@@ -45,7 +45,7 @@ module MonkeyControl
       entry = @classes[class_name]
       return false if entry.nil?
 
-      own = (type == :singleton_method) ? entry.singleton_methods : entry.instance_methods
+      own = own_methods(entry, type)
       return true if own.key?(name) && own[name] == location
 
       # Plain Ruby mixes anonymous modules in too (syntax_suggest into SyntaxError).
@@ -61,15 +61,18 @@ module MonkeyControl
     end
 
     # Methods the scanned class lost compared with plain Ruby: its own methods
-    # since removed or undefined, and inherited ones it newly undefines.
+    # since removed or undefined, and inherited plain-Ruby ones it newly
+    # undefines. Hiding a method that only appeared during boot takes nothing
+    # away from plain Ruby.
     def removed_methods(entry, type)
       pristine = @classes[entry.name]
       return [] if pristine.nil?
 
-      own = (type == :singleton_method) ? :singleton_methods : :instance_methods
-      lost = pristine.public_send(own).keys - entry.public_send(own).keys
-      newly_undefined = entry.undefined_methods.fetch(type, []) - pristine.undefined_methods.fetch(type, [])
-      lost | newly_undefined
+      lost = own_methods(pristine, type).keys - own_methods(entry, type).keys
+      newly_undefined = entry.undefined_methods.fetch(type, {}).reject do |name, owners|
+        pristine.undefined_methods.fetch(type, {}).key?(name) || owners.none? { |owner| defined_in_plain_ruby?(*owner, name) }
+      end
+      lost | newly_undefined.keys
     end
 
     # Locations (nil for native code) of every method the class has in plain Ruby.
@@ -78,6 +81,17 @@ module MonkeyControl
       return [] if entry.nil?
 
       entry.instance_methods.values + entry.singleton_methods.values
+    end
+
+    private
+
+    def own_methods(entry, type)
+      (type == :singleton_method) ? entry.singleton_methods : entry.instance_methods
+    end
+
+    def defined_in_plain_ruby?(class_name, type, name)
+      entry = @classes[class_name]
+      !entry.nil? && own_methods(entry, type).key?(name)
     end
   end
 end

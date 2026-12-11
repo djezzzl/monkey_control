@@ -14,6 +14,8 @@ module MonkeyControl
     UNDEFINED_INSTANCE_METHODS = Module.instance_method(:undefined_instance_methods)
     METHOD_DEFINED = Module.instance_method(:method_defined?)
     PRIVATE_METHOD_DEFINED = Module.instance_method(:private_method_defined?)
+    SINGLETON_CLASS_P = Module.instance_method(:singleton_class?)
+    ATTACHED_OBJECT = Class.instance_method(:attached_object)
     SUPERCLASS = Class.instance_method(:superclass)
     SINGLETON_CLASS = Kernel.instance_method(:singleton_class)
     CLASS = Kernel.instance_method(:class)
@@ -166,18 +168,30 @@ module MonkeyControl
       end
     end
 
-    # Undefined names that hide a definition further up the ancestry. Undefining
+    # Undefined names that hide a definition further up the ancestry, each with
+    # the named owners of what it hides as [class name, type] pairs. Undefining
     # the module's own helper with nothing behind it takes nothing away.
     def hiding_undefinitions(mod)
       names = UNDEFINED_INSTANCE_METHODS.bind_call(mod)
-      return names if names.empty?
+      return {} if names.empty?
 
       inherited = ANCESTORS.bind_call(mod).drop_while { |ancestor| !ancestor.equal?(mod) }.drop(1)
-      names.select do |name|
-        inherited.any? do |ancestor|
-          METHOD_DEFINED.bind_call(ancestor, name, false) || PRIVATE_METHOD_DEFINED.bind_call(ancestor, name, false)
-        end
+      names.each_with_object({}) do |name, hidden|
+        owners = inherited.select { |ancestor| own_method?(ancestor, name) }
+        hidden[name] = owners.filter_map { |owner| owner_key(owner) } unless owners.empty?
       end
+    end
+
+    def own_method?(mod, name)
+      METHOD_DEFINED.bind_call(mod, name, false) || PRIVATE_METHOD_DEFINED.bind_call(mod, name, false)
+    end
+
+    # How a snapshot refers to the methods of an ancestor: a singleton class
+    # holds the singleton methods of the module it is attached to.
+    def owner_key(ancestor)
+      owner, type = SINGLETON_CLASS_P.bind_call(ancestor) ? [ATTACHED_OBJECT.bind_call(ancestor), :singleton_method] : [ancestor, :instance_method]
+      name = NAME.bind_call(owner) if Module === owner
+      [name, type] unless anonymous?(name)
     end
 
     # instance_method resolves through prepended modules; walk past them to the

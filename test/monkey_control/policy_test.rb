@@ -23,10 +23,10 @@ class MonkeyControl::PolicyTest < Minitest::Test
       entry("String", instance_methods: {length: nil, upcase: nil}),
       entry("Array", instance_methods: {map: nil}),
       entry("File", instance_methods: {path: nil}, singleton_methods: {exist?: nil, join: nil}),
-      entry("Integer", undefined_methods: {singleton_method: [:new]}),
+      entry("Integer", undefined_methods: {singleton_method: {new: [["Class", :instance_method]]}}),
       entry("Object", ancestors: ["Kernel"]),
       entry("Comparable"),
-      entry("Kernel"),
+      entry("Kernel", instance_methods: {frozen?: nil}),
       entry("SyntaxError", anonymous_mixin_methods: {instance_method: [[:detailed_message, ["/ruby/lib/syntax_suggest/core_ext.rb", 11]]]})
     )
     @constant_files = {
@@ -235,9 +235,18 @@ class MonkeyControl::PolicyTest < Minitest::Test
   end
 
   def test_newly_undefined_inherited_methods_are_reported_but_plain_ruby_undefinitions_are_not
-    result = violations(entry("Integer", undefined_methods: {instance_method: [:frozen?], singleton_method: [:new]}))
+    result = violations(entry("Integer", undefined_methods: {
+      instance_method: {frozen?: [["Kernel", :instance_method]]},
+      singleton_method: {new: [["Class", :instance_method]]}
+    }))
 
     assert_equal [["Integer", :removed_instance_method, :frozen?, "unknown"]], labels(result)
+  end
+
+  def test_undefining_a_method_introduced_after_boot_is_not_a_removal
+    result = violations(entry("Integer", undefined_methods: {instance_method: {with: [["Object", :instance_method]]}}))
+
+    assert_empty labels(result)
   end
 
   def test_removal_is_graded_like_any_other_patch
