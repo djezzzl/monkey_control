@@ -53,7 +53,7 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
       Dir.chdir(build) { Gem::Package.build(spec, true, false, package) }
       Gem::Installer.at(package, install_dir: File.join(@app, "gems"), ignore_dependencies: true).install
     end
-    @env["GEM_PATH"] = ([File.join(@app, "gems")] + Gem.path).join(File::PATH_SEPARATOR)
+    @env["GEM_PATH"] = ([File.join(@app, "gems")] + Gem.path + [original.base_dir]).uniq.join(File::PATH_SEPARATOR)
   end
 
   def add_installed_dependencies(gem_home)
@@ -156,7 +156,7 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
         env: {"BUNDLE_VERSION" => configured_version, "BUNDLER_VERSION" => nil,
               "BUNDLER_ORIG_PATH" => nil,
               "BUNDLE_PATH" => configured_path,
-              "GEM_PATH" => configured_path ? Gem.path.join(File::PATH_SEPARATOR) : @env["GEM_PATH"],
+              "GEM_PATH" => configured_path ? (Gem.path + [bundler.base_dir]).uniq.join(File::PATH_SEPARATOR) : @env["GEM_PATH"],
               "PATH" => "#{bin}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH")}"})
 
       assert_includes [0, 1], status.exitstatus, stderr
