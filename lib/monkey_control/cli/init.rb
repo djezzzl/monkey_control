@@ -64,15 +64,12 @@ module MonkeyControl
         list = Allowlist.new
         return list unless path
 
-        data = YAML.safe_load_file(path, permitted_classes: [Symbol])
-        (data && data["entries"] || []).each do |raw|
+        Schema.load_entries(path, kind: "baseline", required: %w[class type name source_gem]).each do |raw|
           type = raw.fetch("type").to_sym
           list.add(gem: raw.fetch("source_gem"), class_name: raw.fetch("class"), type: type,
             name: Allowlist.coerce_name(raw.fetch("name"), type), source_location: raw["source_location"])
         end
         list
-      rescue Psych::SyntaxError, KeyError => e
-        raise ConfigError, "Malformed baseline #{path}: #{e.message}"
       end
     end
   end

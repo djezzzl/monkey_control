@@ -3,6 +3,7 @@
 require "yaml"
 require "fileutils"
 require "time"
+require_relative "schema"
 
 module MonkeyControl
   class Allowlist
@@ -24,8 +25,7 @@ module MonkeyControl
     end
 
     def self.allowlist_file?(path)
-      data = YAML.safe_load_file(path, permitted_classes: [Symbol])
-      data.is_a?(Hash) && data["entries"].is_a?(Array) && [nil, 1].include?(data["version"])
+      Schema.supported?(YAML.safe_load_file(path, permitted_classes: [Symbol]))
     rescue Psych::Exception
       false
     end
@@ -37,13 +37,7 @@ module MonkeyControl
 
       Dir.glob(File.join(dir, "*.yml")).sort.each do |path|
         gem = File.basename(path, ".yml")
-        begin
-          data = YAML.safe_load_file(path, permitted_classes: [Symbol])
-        rescue Psych::SyntaxError => e
-          raise ConfigError, "Malformed allowlist file #{path}: #{e.message}"
-        end
-
-        entries = (data && data["entries"]) || []
+        entries = Schema.load_entries(path, kind: "allowlist", required: %w[class type name])
         entries.each do |raw|
           list.add(
             gem: gem,

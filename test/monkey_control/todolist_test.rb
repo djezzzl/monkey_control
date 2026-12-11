@@ -21,6 +21,13 @@ class MonkeyControl::TodolistTest < Minitest::Test
     assert_empty todo.entries
   end
 
+  def test_rejects_entries_missing_required_fields
+    File.write(@path, "version: 1\nentries:\n  - {class: String, type: instance_method, name: blank?}\n")
+
+    error = assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Todolist.load(@path) }
+    assert_includes error.message, "entry 1 must be a mapping with class, type, name, source_gem"
+  end
+
   def test_loads_existing_file
     File.write(@path, <<~YAML)
       version: 1

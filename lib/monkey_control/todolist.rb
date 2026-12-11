@@ -3,6 +3,7 @@
 require "yaml"
 require "fileutils"
 require "time"
+require_relative "schema"
 
 module MonkeyControl
   class Todolist
@@ -11,17 +12,8 @@ module MonkeyControl
     def self.load(path)
       return new(entries: []) unless File.exist?(path)
 
-      data = begin
-        YAML.safe_load_file(path, permitted_classes: [Symbol, Time])
-      rescue Psych::SyntaxError => e
-        raise ConfigError, "Malformed todo file #{path}: #{e.message}"
-      end
-
-      unless data.is_a?(Hash) && data["entries"].is_a?(Array) && [nil, 1].include?(data["version"])
-        raise ConfigError, "Unrecognized todo schema in #{path}; expected version 1 with an entries array."
-      end
-
-      raw_entries = data["entries"]
+      raw_entries = Schema.load_entries(path, kind: "todo", required: %w[class type name source_gem],
+        permitted_classes: [Symbol, Time])
       entries = raw_entries.map do |raw|
         type = raw.fetch("type").to_sym
         Entry.new(
