@@ -79,6 +79,35 @@ class MonkeyControl::SourceAttributionTest < Minitest::Test
     assert_equal Source.gem("oj"), @attr.source_for("/home/me/.gem/ruby/3.4.0/gems/oj-3.16.1/lib/oj.rb")
   end
 
+  def test_reuses_attribution_for_equal_paths
+    path = "/home/me/.gem/ruby/3.4.0/gems/oj-3.16.1/lib/oj.rb"
+    source = @attr.source_for(path)
+
+    assert_equal Source.gem("oj"), source
+    assert_same source, @attr.source_for(path.dup)
+    assert_same source, @attr.source_for("(eval at #{path}:208)")
+  end
+
+  def test_cached_paths_preserve_attribution_when_the_caller_mutates_a_path
+    path = +"/app/lib/my_code.rb"
+    assert_equal Source::APPLICATION, @attr.source_for(path)
+
+    path.replace("/somewhere/else/file.rb")
+    assert_equal Source::UNKNOWN, @attr.source_for(path)
+    assert_equal Source::APPLICATION, @attr.source_for("/app/lib/my_code.rb")
+  end
+
+  def test_cache_is_scoped_to_the_attributions_roots
+    path = "/app/lib/my_code.rb"
+    assert_equal Source::APPLICATION, @attr.source_for(path)
+
+    other = MonkeyControl::SourceAttribution.new(
+      specs: [FakeSpec.new("my_gem", "/app")], app_root: "/other_app", stdlib_dirs: []
+    )
+    assert_equal Source.gem("my_gem"), other.source_for(path)
+    assert_equal Source::APPLICATION, @attr.source_for(path)
+  end
+
   def test_eval_is_attributed_to_the_file_calling_it
     assert_equal Source.gem("activesupport"), @attr.source_for("(eval at /gems/activesupport-7.1.2/lib/foo.rb:208)")
   end

@@ -14,6 +14,13 @@ module MonkeyControl
     # Ruby 3.3+ labels code eval'd without a file as "(eval at <caller>:<line>)".
     EVAL_CALLER = /\A\(eval at (.+):\d+\)\z/
 
+    Root = Data.define(:path, :prefix, :source) do
+      def include?(candidate)
+        candidate == path || candidate.start_with?(prefix)
+      end
+    end
+    private_constant :Root
+
     def self.from_bundler(app_root:)
       require "bundler"
       ::Bundler.ui = ::Bundler::UI::Silent.new # keep stdout for the report
@@ -29,16 +36,27 @@ module MonkeyControl
       roots << [OWN_ROOT, Source.gem("monkey_control")]
       roots += stdlib_dirs.map { |dir| [dir, Source::STDLIB] }
 
+      @app_root = source_root(app_root, Source::APPLICATION)
       # Longest-first so the deepest root wins on nested paths.
       @roots = roots
-        .map { |path, source| [File.expand_path(path).freeze, source] }
-        .sort_by { |path, _| -path.length }
+        .map { |path, source| source_root(path, source) }
+        .sort_by { |root| -root.path.length }
         .freeze
-      @app_root = File.expand_path(app_root).freeze
+      # A fixture app inside a gem checkout belongs to the app, not that gem.
+      @app_roots = @roots
+        .reject { |root| root.path != @app_root.path && root.include?(@app_root.path) }
+        .freeze
+      @sources = {}
       freeze
     end
 
     def source_for(path)
+      @sources.fetch(path) { @sources[path] = compute_source(path) }
+    end
+
+    private
+
+    def compute_source(path)
       return Source::UNKNOWN if path.nil?
       return Source::CORE if path.start_with?("<internal:")
       return source_for(Regexp.last_match(1)) if path =~ EVAL_CALLER
@@ -48,11 +66,14 @@ module MonkeyControl
       # (vendor/bundle) belongs to the gem, not to the application.
       root_source(path) ||
         installed_gem_source(path) ||
-        (inside?(path, @app_root) && Source::APPLICATION) ||
+        (@app_root.include?(path) && Source::APPLICATION) ||
         Source::UNKNOWN
     end
 
-    private
+    def source_root(path, source)
+      path = File.expand_path(path).freeze
+      Root.new(path: path, prefix: (path + File::SEPARATOR).freeze, source: source)
+    end
 
     # Compiled extensions install outside full_gem_path (…/extensions/<platform>/…).
     def gem_roots(spec)
@@ -62,23 +83,16 @@ module MonkeyControl
     end
 
     def root_source(path)
-      @roots.each do |root, source|
-        # A fixture/example app can live inside a gem checkout. Only a gem
-        # nested inside that app, not its enclosing checkout, takes precedence.
-        next if root != @app_root && inside?(@app_root, root) && inside?(path, @app_root)
-
-        return source if inside?(path, root)
+      roots = @app_root.include?(path) ? @app_roots : @roots
+      roots.each do |root|
+        return root.source if root.include?(path)
       end
       nil
     end
 
-    def inside?(path, root)
-      path == root || path.start_with?(root + File::SEPARATOR)
-    end
-
     def installed_gem_source(path)
       # Ignore an enclosing gem checkout, but still recognize gems vendored in the app.
-      path = path.delete_prefix(@app_root) if inside?(path, @app_root)
+      path = path.delete_prefix(@app_root.path) if @app_root.include?(path)
       match = INSTALLED_GEM_PATH.match(path)
       match && Source.gem(match[:name])
     end
