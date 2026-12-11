@@ -103,7 +103,10 @@ the top-level `main` object, `ENV`, `ARGF`, `ARGV`, `STDIN`, `STDOUT`, and
 top-level `extend Helpers` as `main.singleton_class <- Helpers`
 (`singleton_ancestor`). `$stdin`, `$stdout`, and `$stderr` are checked through
 the `STD*` objects they normally refer to; a replacement stream assigned to
-them is not.
+them is not. MonkeyControl reopens `STDOUT` to keep boot output out of the
+report, and `IO#reopen` discards singleton methods, so methods defined on
+`STDOUT` before the application boots (e.g. by a `RUBYOPT=-r` preload) are not
+seen.
 
 ### Source attribution
 
