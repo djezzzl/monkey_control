@@ -26,6 +26,9 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
+          # Generate with the Bundler each Ruby ships; a newer Bundler adds its
+          # own RubyGems patches to the snapshot.
+          bundler: none
       - name: Build and install this checkout
         run: |
           gem build monkey_control.gemspec --output monkey_control.gem

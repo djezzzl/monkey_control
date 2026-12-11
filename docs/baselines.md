@@ -43,14 +43,18 @@ The policy itself has no standard-library exemptions.
 ## Reproduce the shipped core baselines
 
 1. Make a fresh directory with a Gemfile containing `monkey_control` (a path to
-   the checkout) and `rake, require: false`; run `bundle install`.
+   the checkout) and `rake, require: false`; run `bundle install` with the
+   Bundler that the target Ruby ships (e.g. `bundle _2.5.22_ install` on Ruby
+   3.3 if a newer Bundler is installed). A newer Bundler patches RubyGems
+   itself, adding `bundler` entries that a default install never produces.
 2. From there, run the standalone task with
    `OUTPUT=/checkout/lib/monkey_control/baselines/ruby-<minor>.yml`, using
    each target Ruby version for its corresponding core snapshot.
 3. Run `bundle exec monkey_control init --preset core`, then
    `bundle exec monkey_control check --format json`.
    The core report should contain no violations. A new application patch must
-   still be reported. Different dependency versions may need review.
+   still be reported. Different dependency versions, including a non-default
+   Bundler, may need review.
 
 For private Rails baseline generation, use the same standalone task in a fresh
 generated Rails app and save outside this repository's shipped baseline directory.
