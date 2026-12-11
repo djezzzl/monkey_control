@@ -63,13 +63,11 @@ class MonkeyControl::ImplementationTest < Minitest::Test
     assert statements["fingerprint"], statements.inspect
     refute_equal expression["fingerprint"], statements["fingerprint"]
 
-    ordinary = fingerprint("def sample; (nil); end")
-    formatted = fingerprint("def sample; (nil;); end")
-    assert_equal ordinary["fingerprint"], formatted["fingerprint"]
-
-    argument = fingerprint("def sample; defined?(missing((nil))); end")
-    formatted_argument = fingerprint("def sample; defined?(missing((nil;))); end")
-    assert_equal argument["fingerprint"], formatted_argument["fingerprint"]
+    argument = fingerprint("def sample; defined?(foo((missing))); end")
+    statements_argument = fingerprint("def sample; defined?(foo((missing;))); end")
+    assert argument["fingerprint"], argument.inspect
+    assert statements_argument["fingerprint"], statements_argument.inspect
+    refute_equal argument["fingerprint"], statements_argument["fingerprint"]
   end
 
   def test_semantic_magic_comments_affect_fingerprints

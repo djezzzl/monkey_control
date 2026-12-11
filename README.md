@@ -284,6 +284,9 @@ Ordinary comments, whitespace, source positions, and unrelated surrounding
 definitions are excluded; literal types/values/encodings, identifiers,
 parameters, and semantic operators/flags are retained. Semantic magic comments,
 such as frozen-string and shareable-constant directives, can affect fingerprints.
+AST-distinct parentheses such as `(value)` and `(value;)` remain distinct even
+where they return the same value: their distinction can affect Ruby's `defined?`
+semantics, and the fingerprint does not attempt to model every execution context.
 The whole defining method or
 block is covered, not its enclosing file/class. Aliases retain their original
 definition's location. Static attribute generators are represented by their

@@ -12,7 +12,7 @@ module MonkeyControl
     GRAMMAR_VERSION = "3.3.0"
     METHOD_TYPES = %i[instance_method singleton_method].freeze
     ATTRIBUTE_GENERATORS = %i[attr attr_reader attr_writer attr_accessor].freeze
-    SEMANTIC_FLAGS = %i[safe_navigation? attribute_write? ignore_visibility? variable_call? begin_modifier?
+    SEMANTIC_FLAGS = %i[safe_navigation? attribute_write? ignore_visibility? variable_call? begin_modifier? multiple_statements?
       exclude_end? ignore_case? extended? multi_line? once? ascii_8bit?
       euc_jp? utf_8? windows_31j? forced_binary_encoding? forced_us_ascii_encoding?
       forced_utf8_encoding? frozen? mutable? literal? experimental_copy? experimental_everything?].freeze
@@ -134,11 +134,9 @@ module MonkeyControl
       node.compact_child_nodes.each { |child| walk(child, &block) }
     end
 
-    def normalize(value, defined_operand: false)
+    def normalize(value)
       case value
       when Prism::Node
-        defined_operand = value.is_a?(Prism::DefinedNode) ||
-          (defined_operand && (value.is_a?(Prism::ParenthesesNode) || value.is_a?(Prism::StatementsNode)))
         attributes = value.deconstruct_keys(nil)
         attributes[:encoding] = value.location.slice.encoding.name if value.is_a?(Prism::SourceEncodingNode)
         fields = attributes.reject do |key, item|
@@ -149,12 +147,8 @@ module MonkeyControl
             (value.is_a?(Prism::SourceLineNode) && key == :value)
         end
         flags = SEMANTIC_FLAGS.select { |flag| value.respond_to?(flag) && value.public_send(flag) }
-        if defined_operand && value.is_a?(Prism::ParenthesesNode) && value.multiple_statements?
-          flags << :multiple_statements?
-        end
-        [value.type.to_s, flags.map(&:to_s),
-          fields.map { |key, item| [key.to_s, normalize(item, defined_operand: defined_operand)] }]
-      when Array then value.map { |item| normalize(item, defined_operand: defined_operand) }
+        [value.type.to_s, flags.map(&:to_s), fields.map { |key, item| [key.to_s, normalize(item)] }]
+      when Array then value.map { |item| normalize(item) }
       when Symbol then ["symbol", normalize(value.to_s)]
       when String then ["string", value.encoding.name, value.bytes]
       when Float then ["float", [value].pack("G").unpack1("H*")]
