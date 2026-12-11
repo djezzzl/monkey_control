@@ -80,7 +80,7 @@ module MonkeyControl
     private
 
     def digest(algorithm, value)
-      "#{algorithm}:#{Digest::SHA256.hexdigest(JSON.generate(value))}"
+      "#{algorithm}:#{Digest::SHA256.hexdigest(JSON.generate(value, max_nesting: false))}"
     end
 
     def parse(path)
@@ -99,15 +99,9 @@ module MonkeyControl
           (node.is_a?(Prism::CallNode) && ATTRIBUTE_GENERATORS.include?(node.name))
       end
       unless defs.empty?
-        competing = generators.any? do |node|
-          defs.none? do |definition|
-            definition.location.start_offset <= node.location.start_offset &&
-              definition.location.end_offset >= node.location.end_offset
-          end
-        end
         # A runtime source location has no column; an alias can share a name
-        # with another definition on this line. Do not guess which body ran.
-        return [] if defs.length > 1 || competing
+        # with another definition, including a generator inside the def.
+        return [] if defs.length > 1 || !generators.empty?
 
         # Aliases retain the original definition's location/name.
         return defs

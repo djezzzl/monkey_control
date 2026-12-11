@@ -28,13 +28,22 @@ module MonkeyControl
     end
 
     def violations
-      @snapshot.classes.each_value
+      patches = @snapshot.classes.each_value
         .flat_map { |entry| patches_in(entry) }
         .reject { |patch| @excluded_sources.include?(patch.source.key) }
-        .filter_map { |patch| grade(patch) }
+      identities = patches.group_by { |patch| approval_identity(patch) } if @track_changes
+      patches.filter_map do |patch|
+        ambiguous = @track_changes && Implementation::METHOD_TYPES.include?(patch.type) &&
+          identities.fetch(approval_identity(patch)).length > 1
+        grade(patch, ambiguous: ambiguous)
+      end
     end
 
     private
+
+    def approval_identity(patch)
+      [patch.class_name, patch.type, patch.name, patch.source.key]
+    end
 
     # The application's own classes are its business, whatever it mixes in or
     # lets gems generate on them (associations, enums...).
@@ -110,12 +119,17 @@ module MonkeyControl
       end
     end
 
-    def grade(patch)
+    def grade(patch, ambiguous: false)
       key = patch.source.key
       previous = @allowlist.entry_for(patch.class_name, patch.type, patch.name, key)
       if @track_changes
-        metadata = @implementation.capture(type: patch.type, name: patch.name,
-          source: patch.source, location: patch.location)
+        metadata = if ambiguous
+          {"version" => nil, "location" => nil,
+           "unavailable" => "multiple implementations share this approval identity"}
+        else
+          @implementation.capture(type: patch.type, name: patch.name,
+            source: patch.source, location: patch.location)
+        end
       end
       @on_unavailable&.call(patch, metadata["unavailable"]) if metadata && metadata["unavailable"]
       status = :unapproved

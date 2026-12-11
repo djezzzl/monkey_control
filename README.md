@@ -303,9 +303,13 @@ Repeated saves preserve entry order and leave unchanged approval files untouched
 Disabling tracking restores identity-only checking without deleting metadata.
 
 **Coverage limits:** unreadable/missing files, unparseable Ruby, eval/IRB
-pseudo-paths, ambiguous source lines (including multiple candidate definitions
-on one line), unmatchable dynamic/aliased attribute generators, and
-unattributable native methods have no fingerprint. A tracking-enabled scan explains these limitations on stderr,
+pseudo-paths, ambiguous source lines (including generators nested in a method
+on the same line), unmatchable dynamic/aliased attribute generators, and
+unattributable native methods have no fingerprint. Multiple observed
+implementations sharing one approval identity (for example, shadowed methods
+in anonymous mixins) also have unavailable coverage, not a fingerprint of an
+arbitrarily selected body; explicit refresh cannot establish a single-body
+baseline for that identity. A tracking-enabled scan explains these limitations on stderr,
 including for existing approvals. They are not falsely reported as changed,
 do not independently fail the gate, and Ruby source failures **never fall back
 to a gem-version-as-body fingerprint**. Most native patches on core classes

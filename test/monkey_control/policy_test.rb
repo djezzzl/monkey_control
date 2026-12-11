@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "tmpdir"
 
 class MonkeyControl::PolicyTest < Minitest::Test
   FakeSpec = Struct.new(:name, :full_gem_path)
@@ -105,6 +106,65 @@ class MonkeyControl::PolicyTest < Minitest::Test
     assert_equal :refresh, refreshed.status
     assert_nil refreshed.implementation["fingerprint"]
     assert refreshed.implementation["unavailable"]
+  end
+
+  def with_colliding_implementations(type = :instance_method)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "patches.rb")
+      File.write(path, "def sample; :first; end\ndef sample; :second; end\n")
+      @pristine = snapshot(entry("String"))
+      @attribution = MonkeyControl::SourceAttribution.new(specs: [], app_root: dir, stdlib_dirs: [])
+      sources = [[:sample, [path, 1]], [:sample, [path, 2]]]
+      string = entry("String", anonymous_mixin_methods: {type => sources})
+      reversed = string.with(anonymous_mixin_methods: {type => sources.reverse})
+      yield dir, string, reversed
+    end
+  end
+
+  def test_shared_approval_identity_has_no_single_implementation_baseline
+    %i[instance_method singleton_method].each do |type|
+      with_colliding_implementations(type) do |dir, string, reversed|
+        disabled = violations(string)
+        assert_equal 2, disabled.length
+        assert disabled.all? { |patch| patch.implementation.nil? }
+
+        observed = violations(string, track_changes: true).uniq
+        assert_equal 1, observed.length
+        patch = observed.first
+        assert_nil patch.implementation["fingerprint"]
+        assert_match(/multiple implementations/, patch.implementation["unavailable"])
+        assert_equal patch.implementation, violations(reversed, track_changes: true).uniq.first.implementation
+
+        allowed = MonkeyControl::Allowlist.new
+        allowed.add(gem: patch.source_gem, class_name: patch.class_name, type: patch.type, name: patch.name,
+          source_location: patch.source_location, implementation: patch.implementation)
+        allowed.save(File.join(dir, "allowed"), ruby_version: RUBY_VERSION, rails_version: nil)
+        allowed = MonkeyControl::Allowlist.load(File.join(dir, "allowed"))
+        assert_empty violations(string, allowlist: allowed, track_changes: true)
+        assert_empty violations(reversed, allowlist: allowed, track_changes: true)
+      end
+    end
+  end
+
+  def test_existing_fingerprint_does_not_flag_colliding_anonymous_definitions_as_changes
+    with_colliding_implementations do |_dir, string, reversed|
+      source = string.anonymous_mixin_methods.fetch(:instance_method).first
+      single = string.with(anonymous_mixin_methods: {instance_method: [source]})
+      patch = violations(single, track_changes: true).fetch(0)
+      assert patch.implementation["fingerprint"]
+      allowed = MonkeyControl::Allowlist.new
+      allowed.add(gem: patch.source_gem, class_name: patch.class_name, type: patch.type, name: patch.name,
+        source_location: patch.source_location, implementation: patch.implementation)
+
+      limitations = []
+      assert_empty violations(string, allowlist: allowed, track_changes: true,
+        on_unavailable: ->(_patch, reason) { limitations << reason })
+      assert limitations.any? { |reason| reason.include?("multiple implementations") }
+      refreshed = violations(string, allowlist: allowed, track_changes: true, refresh_fingerprints: true).uniq.fetch(0)
+      assert_nil refreshed.implementation["fingerprint"]
+      assert_equal refreshed.implementation,
+        violations(reversed, allowlist: allowed, track_changes: true, refresh_fingerprints: true).uniq.fetch(0).implementation
+    end
   end
 
   def labels(list)

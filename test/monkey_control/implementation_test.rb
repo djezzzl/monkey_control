@@ -71,9 +71,26 @@ class MonkeyControl::ImplementationTest < Minitest::Test
     end
   end
 
+  def test_same_line_generated_methods_never_hash_their_installer_definition
+    ["define_method(:sample) { 1 }", "attr_reader :sample",
+      "callback = proc { 1 }; define_method(:sample, callback)"].each do |generator|
+      result = fingerprint("def self.install; #{generator}; unrelated_work; end")
+      assert_nil result["fingerprint"], generator
+      assert_match(/ambiguous/, result["unavailable"])
+    end
+  end
+
   def test_nonfinite_float_literals_are_supported
     result = fingerprint("def sample; 1e1000; end")
     assert result["fingerprint"], result.inspect
+  end
+
+  def test_deeply_nested_method_bodies_are_fingerprinted_without_truncation
+    body = "[" * 30 + "1" + "]" * 30
+    original = fingerprint("def sample; #{body}; end")
+    assert original["fingerprint"], original.inspect
+    changed = fingerprint("def sample; #{body.sub("1", "2")}; end")
+    refute_equal original["fingerprint"], changed["fingerprint"]
   end
 
   def test_ambiguous_definitions_and_missing_sources_are_not_fingerprinted
