@@ -274,7 +274,7 @@ It still executes application boot code, whose own side effects are outside
 MonkeyControl's control.
 
 Readable Ruby definitions are parsed with Prism and hashed using a versioned,
-SHA-256 normalized AST (`prism-ast-v1`). This format explicitly fixes the
+SHA-256 normalized AST (`prism-ast-v1`), using Prism >= 1.4. This format explicitly fixes the
 **Ruby 3.3.0 grammar**, rather than following changing Prism or Ruby defaults.
 Files rejected by that grammar have unavailable coverage, including otherwise
 valid newer-Ruby syntax; they are never retried using a moving `latest` grammar.

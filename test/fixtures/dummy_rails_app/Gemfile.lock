@@ -2,7 +2,7 @@ PATH
   remote: ../../..
   specs:
     monkey_control (0.1.0)
-      prism (>= 1.0, < 3)
+      prism (>= 1.4, < 3)
       thor (~> 1.3)
 
 GEM

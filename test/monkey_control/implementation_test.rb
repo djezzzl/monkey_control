@@ -98,11 +98,11 @@ class MonkeyControl::ImplementationTest < Minitest::Test
   end
 
   def test_fixed_grammar_is_consistent_across_installed_parser_versions
-    code = "def sample\n  [1].map { it }\nend"
+    code = "def sample\n  [[1].map { it }, defined?((nil)), defined?((nil;))]\nend"
     expected = with_parser_default("3.3.0") { fingerprint(code).fetch("fingerprint") }
     env = MonkeyControl::PristineRuby::CLEAN_ENV
     stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-rjson", "-e", <<~RUBY)
-      versions = Gem::Specification.find_all_by_name("prism", ">= 1.0", "< 3").map { |spec| spec.version.to_s }.uniq
+      versions = Gem::Specification.find_all_by_name("prism", ">= 1.4", "< 3").map { |spec| spec.version.to_s }.uniq
       puts JSON.generate(versions)
     RUBY
     assert status.success?, stderr
