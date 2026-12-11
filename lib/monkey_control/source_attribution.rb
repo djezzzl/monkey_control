@@ -52,7 +52,8 @@ module MonkeyControl
         .reject { |root| root.path != @app_root.path && root.include?(@app_root.path) }
         .freeze
       @root_sources = @roots.each_with_object({}) { |root, index| index[root.path] ||= root.source }.freeze
-      @non_ascii_roots = @roots.reject { |root| root.prefix.ascii_only? }.freeze
+      # Compatibility of two non-ASCII strings depends only on their encodings.
+      @non_ascii_prefixes = @roots.map(&:prefix).reject(&:ascii_only?).uniq(&:encoding).freeze
       @sources = {}
       freeze
     end
@@ -113,7 +114,7 @@ module MonkeyControl
     # Encoding::CompatibilityError for incompatible non-ASCII strings. Such
     # paths take the ordered scan so they fail exactly where matching would.
     def encoding_sensitive?(path)
-      !path.ascii_only? && @non_ascii_roots.any? { |root| !Encoding.compatible?(path, root.prefix) }
+      !path.ascii_only? && @non_ascii_prefixes.any? { |prefix| !Encoding.compatible?(path, prefix) }
     end
 
     def scan_roots(roots, path)
