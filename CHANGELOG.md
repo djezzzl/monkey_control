@@ -24,9 +24,17 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   removals without changing todo-file order or serialization.
 - Boot Bundler or Rails applications (with Rails eager loading), activating the
   target bundle before inherited Ruby preloads and preserving Ruby options.
-- Initialize explicit per-source approvals from the current runtime or the
-  observed intersection with curated core/Rails baselines. Ship baselines
-  generated on Ruby 4.0.10 and Rails 8.1.4.1.
+- Require an explicit `init --preset none|current|core|rails`, including with
+  `--force`: `none` approves nothing, `current` explicitly trusts the observed
+  state, `core` uses the free bundled Ruby-library baseline, and `rails` uses
+  paid MonkeyControl Pro curation. Missing selections exit 2 before boot/writes.
+- Ship only the free core baseline generated on Ruby 4.0.10; remove the bundled
+  Rails baseline and generate only core baselines in the public workflow.
+  Add baseline-directory registration for Pro, retaining compatible-version
+  matching and explicit errors (no fallback) for unavailable Rails baselines.
+- Keep existing projects unaffected: `check` and `review` use persisted approvals
+  and todo debt, not the init preset or its baseline. Existing `preset: rails`
+  configurations do not require Pro unless initializing again with that preset.
 - Review identities interactively or with explicitly scoped batch actions;
   persist approvals and todo debt, display source locations, and save progress
   on quit or EOF. Promote approved todo entries out of debt.

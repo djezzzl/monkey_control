@@ -35,9 +35,9 @@ module MonkeyControl
       EXIT_UNEXPECTED
     end
 
-    desc "init", "Initialize MonkeyControl in this project"
-    option :preset, type: :string, enum: %w[core rails current],
-      desc: "Seed from core, rails (Rails default), or current (non-Rails default)"
+    desc "init --preset none|current|core|rails", "Initialize MonkeyControl with an explicit trust choice"
+    option :preset, type: :string, enum: %w[none current core rails],
+      desc: "Required: none (review all), current (trust observed state), core (free Ruby baseline), rails (paid MonkeyControl Pro)"
     option :bootstrap, type: :string, enum: %w[rails bundler], desc: "Override bootstrap auto-detection"
     option :force, type: :boolean, default: false,
       desc: "Merge explicit approvals, preserve todo/config settings; reject unknown files in allowed/"
