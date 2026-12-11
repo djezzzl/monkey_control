@@ -14,9 +14,11 @@ module MonkeyControl
     VALID_TYPES = (%i[instance_method singleton_method] + MIXIN_TYPES + UNTRACEABLE_TYPES).freeze
     VALID_SEVERITIES = %i[violation warning].freeze
 
-    attr_reader :class_name, :type, :name, :source_gem, :source_location, :severity
+    attr_reader :class_name, :type, :name, :source_gem, :source_location, :severity,
+      :status, :implementation, :previous_implementation
 
-    def initialize(class_name:, type:, name:, source_gem:, source_location:, severity:)
+    def initialize(class_name:, type:, name:, source_gem:, source_location:, severity:,
+      status: :unapproved, implementation: nil, previous_implementation: nil)
       unless VALID_TYPES.include?(type)
         raise ArgumentError, "type must be one of #{VALID_TYPES.inspect}, got #{type.inspect}"
       end
@@ -30,6 +32,9 @@ module MonkeyControl
       @source_gem = source_gem.freeze
       @source_location = source_location.freeze
       @severity = severity
+      @status = status
+      @implementation = implementation
+      @previous_implementation = previous_implementation
       freeze
     end
 

@@ -30,6 +30,7 @@ module MonkeyControl
       by_severity = violations.group_by(&:severity)
       violations_only = by_severity[:violation] || []
       warnings_only = by_severity[:warning] || []
+      changes, warnings_only = warnings_only.partition { |v| v.status == :changed }
 
       unless violations_only.empty?
         @io.puts "✗ #{violations_only.length} violation(s):"
@@ -41,12 +42,23 @@ module MonkeyControl
         @io.puts "⚠ #{warnings_only.length} warning(s) (in todo.yml — debt to address):"
         print_grouped(warnings_only)
       end
+      unless changes.empty?
+        @io.puts
+        @io.puts "⚠ #{changes.length} changed approval(s) (review implementation changes):"
+        print_grouped(changes)
+      end
     end
 
     def print_grouped(list)
       list.group_by(&:source_gem).sort_by { |gem, _| gem.to_s }.each do |gem, vs|
         @io.puts "  #{gem}:"
-        vs.each { |v| @io.puts "    #{format_one(v)}" }
+        vs.each do |v|
+          @io.puts "    #{format_one(v)}"
+          if v.status == :changed
+            @io.puts "      previous: #{Implementation.describe(v.previous_implementation)}"
+            @io.puts "      current: #{Implementation.describe(v.implementation)}"
+          end
+        end
       end
     end
 
@@ -70,7 +82,7 @@ module MonkeyControl
       @io.puts JSON.pretty_generate(
         count: violations.length,
         violations: violations.map do |v|
-          {
+          body = {
             "class" => v.class_name,
             "type" => v.type.to_s,
             "name" => v.name.to_s,
@@ -78,6 +90,10 @@ module MonkeyControl
             "source_location" => v.source_location,
             "severity" => v.severity.to_s
           }
+          body["status"] = v.status.to_s if v.status != :unapproved
+          body["implementation"] = v.implementation if v.implementation
+          body["previous_implementation"] = v.previous_implementation if v.previous_implementation
+          body
         end
       )
     end

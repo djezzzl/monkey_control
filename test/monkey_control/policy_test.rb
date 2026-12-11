@@ -57,7 +57,7 @@ class MonkeyControl::PolicyTest < Minitest::Test
     MonkeyControl::Snapshot.new(classes: entries.to_h { |e| [e.name, e] })
   end
 
-  def violations(*entries, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new, excluded_sources: [])
+  def violations(*entries, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new, excluded_sources: [], **options)
     snap = snapshot(*entries)
     provenance = MonkeyControl::Provenance.new(
       snapshot: snap,
@@ -66,7 +66,45 @@ class MonkeyControl::PolicyTest < Minitest::Test
       constant_locator: @constant_files.method(:[])
     )
     MonkeyControl::Policy.new(snapshot: snap, allowlist: allowlist, todolist: todo, provenance: provenance,
-      excluded_sources: excluded_sources).violations
+      excluded_sources: excluded_sources, **options).violations
+  end
+
+  def test_changed_approval_is_a_separate_status_not_a_todo_warning
+    @pristine = snapshot(entry("String"))
+    old = {"fingerprint" => "prism-ast-v1:#{"a" * 64}", "version" => "1.0", "location" => ["old.rb", 1]}
+    current = old.merge("fingerprint" => "prism-ast-v1:#{"b" * 64}", "version" => "2.0")
+    tracker = Object.new
+    tracker.define_singleton_method(:capture) { |**| current }
+    allowed = MonkeyControl::Allowlist.new
+    allowed.add(gem: "application", class_name: "String", type: :instance_method, name: :sample,
+      source_location: old["location"], implementation: old)
+    string = entry("String", instance_methods: {sample: ["/app/patch.rb", 1]})
+    assert_empty violations(string, allowlist: allowed)
+    changed = violations(string, allowlist: allowed, track_changes: true, implementation: tracker).fetch(0)
+    assert_equal :changed, changed.status
+    assert_equal :instance_method, changed.type
+    assert_equal :warning, changed.severity
+    assert_equal old, changed.previous_implementation
+    assert_equal current, changed.implementation
+    current["fingerprint"] = old["fingerprint"]
+    assert_empty violations(string, allowlist: allowed, track_changes: true, implementation: tracker)
+    current = {"version" => "3.0", "location" => old["location"], "unavailable" => "missing source"}
+    limitations = []
+    assert_empty violations(string, allowlist: allowed, track_changes: true, implementation: tracker,
+      on_unavailable: ->(_patch, reason) { limitations << reason })
+    assert_equal ["missing source"], limitations
+  end
+
+  def test_legacy_and_unavailable_fingerprints_are_not_changes_but_can_be_explicitly_refreshed
+    @pristine = snapshot(entry("String"))
+    allowed = MonkeyControl::Allowlist.new
+    allowed.add(gem: "application", class_name: "String", type: :instance_method, name: :sample, source_location: nil)
+    string = entry("String", instance_methods: {sample: ["/app/missing.rb", 1]})
+    assert_empty violations(string, allowlist: allowed, track_changes: true)
+    refreshed = violations(string, allowlist: allowed, track_changes: true, refresh_fingerprints: true).fetch(0)
+    assert_equal :refresh, refreshed.status
+    assert_nil refreshed.implementation["fingerprint"]
+    assert refreshed.implementation["unavailable"]
   end
 
   def labels(list)

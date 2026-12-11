@@ -21,6 +21,7 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
     File.write(@gemfile, <<~RUBY)
       gem "monkey_control", path: #{ROOT.dump}
       gem "thor", "= #{@thor.version}"
+      gem "prism", "= #{Gem.loaded_specs.fetch("prism").version}"
     RUBY
     _stdout, stderr, status = ruby("-rbundler", "-e", "Bundler.definition.lock")
     assert status.success?, stderr

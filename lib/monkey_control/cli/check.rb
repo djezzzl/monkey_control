@@ -25,9 +25,13 @@ module MonkeyControl
         Reporter.new(io: @stdout, format: format).report(violations)
 
         strict = @options.key?(:strict) ? @options[:strict] : config.strict
-        strict_todo = config.strict_todo
-
-        violations_only = violations.reject { |v| v.severity == :warning && !strict_todo }
+        violations_only = violations.select do |v|
+          if v.status == :changed
+            config.strict_changes
+          else
+            v.severity != :warning || config.strict_todo
+          end
+        end
 
         if violations_only.empty?
           CLI::EXIT_SUCCESS

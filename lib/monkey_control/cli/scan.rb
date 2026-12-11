@@ -16,7 +16,7 @@ module MonkeyControl
         @stderr = stderr
       end
 
-      def call(allowlist:, todolist:)
+      def call(allowlist:, todolist:, refresh_fingerprints: false)
         # Scan before STDOUT is restored: IO#reopen resets its class, dropping
         # any singleton methods the boot defined on it.
         snapshot = BootOutput.redirect_to(@stderr) do
@@ -30,7 +30,11 @@ module MonkeyControl
         )
         Policy.new(
           snapshot: snapshot, allowlist: allowlist, todolist: todolist, provenance: provenance,
-          excluded_sources: @config.exclude_gems
+          excluded_sources: @config.exclude_gems, track_changes: @config.track_changes,
+          refresh_fingerprints: refresh_fingerprints,
+          on_unavailable: ->(patch, reason) {
+            @stderr.puts "Change tracking unavailable for #{patch.class_name} #{patch.type} #{patch.name} (#{patch.source.key}): #{reason}."
+          }
         ).violations
       end
 

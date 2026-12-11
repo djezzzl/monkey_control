@@ -426,6 +426,101 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       .select { |path| File.file?(path) }.to_h { |path| [path, File.binread(path)] }
   end
 
+  def tracking_config(**options)
+    write_config({"bootstrap" => "rails", "track_changes" => true}.merge(options.transform_keys(&:to_s)).to_yaml)
+  end
+
+  def approve_tracked_patch(*extra)
+    stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", "--batch", "allow", *extra)
+    assert_equal 0, status.exitstatus, stdout + stderr
+  end
+
+  def change_tracked_patch
+    path = File.join(@tmpdir, "config", "application.rb")
+    File.write(path, File.read(path).sub("x * x", "x * x * x"))
+  end
+
+  def test_changed_approval_warns_without_writing_and_strict_settings_are_independent
+    tracking_config(strict_todo: true)
+    _stdout, stderr, status = run_cli("review", "--all", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    change_tracked_patch
+    before = project_state
+    stdout, stderr, status = run_cli("check", "--format", "json")
+    assert_equal 0, status.exitstatus, stdout + stderr
+    changed = find(JSON.parse(stdout)["violations"], "Array", "dummy_rails_app_sum_squares")
+    assert_equal "changed", changed["status"]
+    assert_equal "instance_method", changed["type"]
+    assert changed["implementation"]["fingerprint"]
+    refute_equal changed["previous_implementation"]["fingerprint"], changed["implementation"]["fingerprint"]
+    assert_equal before, project_state
+
+    tracking_config(strict_changes: true)
+    _stdout, stderr, status = run_cli("check")
+    assert_equal 1, status.exitstatus, stderr
+    _stdout, stderr, status = run_cli("check", "--no-strict")
+    assert_equal 0, status.exitstatus, stderr
+    tracking_config(track_changes: false, strict_changes: true)
+    assert_nil find(reported, "Array", "dummy_rails_app_sum_squares")
+  end
+
+  def test_reapproval_replaces_fingerprint_and_changed_todo_revokes_old_approval
+    tracking_config
+    approve_tracked_patch
+    change_tracked_patch
+    stdout, stderr, status = run_cli("review", "--class", "Array", input: "a\n")
+    assert_equal 0, status.exitstatus, stderr
+    assert_includes stdout, "changed"
+    assert_includes stdout, "previous"
+    assert_includes stdout, "current"
+    matches = allowed_entries.select { |raw| raw["name"] == "dummy_rails_app_sum_squares" }
+    assert_equal 1, matches.length
+    assert_nil find(reported, "Array", "dummy_rails_app_sum_squares")
+
+    append_boot("class Array; def dummy_rails_app_sum_squares; :changed_again; end; end\n")
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", "--batch", "todo")
+    assert_equal 0, status.exitstatus, stderr
+    patch = find(reported, "Array", "dummy_rails_app_sum_squares")
+    assert_equal "warning", patch["severity"]
+    refute_equal "changed", patch["status"]
+    refute allowed_entries.any? { |raw| raw["name"] == "dummy_rails_app_sum_squares" }
+  end
+
+  def test_legacy_approvals_need_explicit_refresh_before_change_tracking
+    tracking_config(track_changes: false)
+    approve_tracked_patch
+    tracking_config
+    change_tracked_patch
+    before = project_state
+    assert_nil find(reported, "Array", "dummy_rails_app_sum_squares")
+    assert_equal before, project_state
+    approve_tracked_patch("--refresh-fingerprints")
+    assert allowed_entries.find { |raw| raw["name"] == "dummy_rails_app_sum_squares" }["implementation"]["fingerprint"]
+    baseline = project_state
+    approve_tracked_patch("--refresh-fingerprints")
+    assert_equal baseline, project_state
+    append_boot("class Array; def dummy_rails_app_sum_squares; :new_body; end; end\n")
+    assert_equal "changed", find(reported, "Array", "dummy_rails_app_sum_squares")["status"]
+  end
+
+  def test_tracking_init_captures_sources_and_explains_unavailable_eval_coverage
+    tracking_config
+    append_boot('Array.class_eval("def unavailable_patch; :eval_body; end", "(eval)", 1)')
+    _stdout, stderr, status = run_cli("init", "--preset", "current", "--force")
+    assert_equal 0, status.exitstatus, stderr
+    assert_includes stderr, "Change tracking unavailable for Array instance_method unavailable_patch"
+    tracked = allowed_entries.find { |raw| raw["name"] == "dummy_rails_app_sum_squares" }
+    assert tracked["implementation"]["fingerprint"]
+    unavailable = allowed_entries("unknown").find { |raw| raw["name"] == "unavailable_patch" }
+    assert unavailable["implementation"]["unavailable"]
+    refute unavailable["implementation"].key?("fingerprint")
+    before = project_state
+    _stdout, stderr, status = run_cli("check")
+    assert_equal 0, status.exitstatus, stderr
+    assert_includes stderr, "Change tracking unavailable for Array instance_method unavailable_patch"
+    assert_equal before, project_state
+  end
+
   def test_init_failure_leaves_no_config_or_allowlist
     append_boot("raise 'broken boot'\n")
     before = project_state

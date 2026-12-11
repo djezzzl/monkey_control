@@ -80,4 +80,16 @@ class MonkeyControl::ConfigTest < Minitest::Test
     err = assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Config.load(@path) }
     assert_match(/bootstrap/i, err.message)
   end
+
+  def test_change_tracking_is_opt_in_and_requires_booleans
+    config = MonkeyControl::Config.new({})
+    assert_equal false, config.track_changes
+    assert_equal false, config.strict_changes
+    %w[track_changes strict_changes].each do |key|
+      [nil, "true", 1, []].each do |invalid|
+        assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Config.new(key => invalid) }
+      end
+      assert MonkeyControl::Config.new(key => true).public_send(key)
+    end
+  end
 end

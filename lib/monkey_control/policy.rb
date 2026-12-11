@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "violation"
+require_relative "implementation"
 
 module MonkeyControl
   # Finds every method or mixin a class carries that its owner didn't write,
@@ -13,12 +14,17 @@ module MonkeyControl
 
     # excluded_sources: source keys (gem names, "application"...) whose patches
     # are ignored altogether (watch.exclude_gems).
-    def initialize(snapshot:, allowlist:, todolist:, provenance:, excluded_sources: [])
+    def initialize(snapshot:, allowlist:, todolist:, provenance:, excluded_sources: [],
+      track_changes: false, refresh_fingerprints: false, implementation: Implementation.new, on_unavailable: nil)
       @snapshot = snapshot
       @excluded_sources = excluded_sources
       @allowlist = allowlist
       @todolist = todolist
       @provenance = provenance
+      @track_changes = track_changes
+      @refresh_fingerprints = refresh_fingerprints
+      @implementation = implementation
+      @on_unavailable = on_unavailable
     end
 
     def violations
@@ -106,12 +112,31 @@ module MonkeyControl
 
     def grade(patch)
       key = patch.source.key
-      return nil if @allowlist.allowed?(patch.class_name, patch.type, patch.name, key)
+      previous = @allowlist.entry_for(patch.class_name, patch.type, patch.name, key)
+      if @track_changes
+        metadata = @implementation.capture(type: patch.type, name: patch.name,
+          source: patch.source, location: patch.location)
+      end
+      @on_unavailable&.call(patch, metadata["unavailable"]) if metadata && metadata["unavailable"]
+      status = :unapproved
+      if previous
+        old_fingerprint = previous.implementation&.fetch("fingerprint", nil)
+        fingerprint = metadata&.fetch("fingerprint", nil)
+        if old_fingerprint && fingerprint && old_fingerprint != fingerprint
+          status = :changed
+        elsif @refresh_fingerprints && metadata
+          status = :refresh
+        else
+          return nil
+        end
+      end
 
-      severity = @todolist.present?(patch.class_name, patch.type, patch.name, key) ? :warning : :violation
+      severity = (status != :unapproved || @todolist.present?(patch.class_name, patch.type, patch.name, key)) ? :warning : :violation
       Violation.new(
         class_name: patch.class_name, type: patch.type, name: patch.name,
-        source_gem: key, source_location: patch.location, severity: severity
+        source_gem: key, source_location: patch.location, severity: severity,
+        status: status, implementation: metadata,
+        previous_implementation: previous && (previous.implementation || {"location" => previous.source_location})
       )
     end
   end

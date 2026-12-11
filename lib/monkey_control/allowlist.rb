@@ -4,10 +4,15 @@ require "yaml"
 require "fileutils"
 require "time"
 require_relative "schema"
+require_relative "implementation"
 
 module MonkeyControl
   class Allowlist
-    Entry = Data.define(:class_name, :type, :name, :source_location)
+    Entry = Data.define(:class_name, :type, :name, :source_location, :implementation) do
+      def initialize(class_name:, type:, name:, source_location:, implementation: nil)
+        super
+      end
+    end
 
     def self.validate_files!(dir)
       if File.symlink?(dir) || (File.exist?(dir) && !File.directory?(dir))
@@ -39,12 +44,14 @@ module MonkeyControl
         gem = File.basename(path, ".yml")
         entries = Schema.load_entries(path, kind: "allowlist", required: %w[class type name])
         entries.each do |raw|
+          Implementation.validate!(raw["implementation"], path) if raw.key?("implementation")
           list.add(
             gem: gem,
             class_name: raw.fetch("class"),
             type: raw.fetch("type").to_sym,
             name: coerce_name(raw.fetch("name"), raw.fetch("type").to_sym),
-            source_location: raw["source_location"]
+            source_location: raw["source_location"],
+            implementation: raw["implementation"]
           )
         end
       end
@@ -62,12 +69,35 @@ module MonkeyControl
       @identities_by_gem = Hash.new { |h, k| h[k] = {} }
     end
 
-    def add(gem:, class_name:, type:, name:, source_location:)
+    def add(gem:, class_name:, type:, name:, source_location:, implementation: nil)
       # Own frozen copies so later mutation cannot desynchronize the identity index.
       class_name = -class_name if class_name.is_a?(String)
       name = -name if name.is_a?(String)
-      @by_gem[gem] << Entry.new(class_name: class_name, type: type, name: name, source_location: source_location)
-      @identities_by_gem[gem][[class_name, type, name]] = true
+      entry = Entry.new(class_name: class_name, type: type, name: name, source_location: source_location,
+        implementation: implementation)
+      @by_gem[gem] << entry
+      @identities_by_gem[gem][[class_name, type, name]] = entry
+    end
+
+    def entry_for(class_name, type, name, gem)
+      @identities_by_gem[gem][[class_name, type, name]]
+    end
+
+    def remove(class_name, type, name, gem)
+      return unless @identities_by_gem[gem].delete([class_name, type, name])
+
+      @by_gem[gem].reject! { |entry| [entry.class_name, entry.type, entry.name] == [class_name, type, name] }
+    end
+
+    def replace(gem:, class_name:, type:, name:, source_location:, implementation: nil)
+      entries = @by_gem[gem]
+      position = if entry_for(class_name, type, name, gem)
+        entries.index { |entry| [entry.class_name, entry.type, entry.name] == [class_name, type, name] }
+      end
+      remove(class_name, type, name, gem)
+      add(gem: gem, class_name: class_name, type: type, name: name, source_location: source_location,
+        implementation: implementation)
+      entries.insert(position, entries.pop) if position
     end
 
     def allowed?(class_name, type, name, gem)
@@ -119,12 +149,18 @@ module MonkeyControl
     end
 
     def serialize_entry(entry)
-      {
+      body = {
         "class" => entry.class_name,
         "type" => entry.type.to_s,
         "name" => Violation::MIXIN_TYPES.include?(entry.type) ? entry.name : entry.name.to_s,
         "source_location" => entry.source_location
       }
+      if entry.implementation
+        # source_location and implementation.location may be the same array;
+        # emit plain YAML without anchors (safe_load deliberately rejects aliases).
+        body["implementation"] = entry.implementation.transform_values { |value| value.is_a?(Array) ? value.dup : value }
+      end
+      body
     end
   end
 end

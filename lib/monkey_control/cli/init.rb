@@ -26,7 +26,7 @@ module MonkeyControl
         end
         accepted.each do |patch|
           allowlist.add(gem: patch.source_gem, class_name: patch.class_name, type: patch.type,
-            name: patch.name, source_location: patch.source_location)
+            name: patch.name, source_location: patch.source_location, implementation: patch.implementation)
         end
 
         # Nothing is written until boot, scan and preset loading all succeed.
@@ -65,6 +65,8 @@ module MonkeyControl
         data["watch"] ||= {"exclude_gems" => []}
         data["strict"] = true unless data.key?("strict")
         data["strict_todo"] = false unless data.key?("strict_todo")
+        data["track_changes"] = false unless data.key?("track_changes")
+        data["strict_changes"] = false unless data.key?("strict_changes")
         data
       end
 

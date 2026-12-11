@@ -7,7 +7,8 @@ module MonkeyControl
     VALID_PRESETS = %w[core rails current none].freeze
     VALID_BOOTSTRAPS = %w[rails bundler].freeze
 
-    attr_reader :preset, :bootstrap, :require_paths, :exclude_gems, :strict, :strict_todo
+    attr_reader :preset, :bootstrap, :require_paths, :exclude_gems, :strict, :strict_todo,
+      :track_changes, :strict_changes
 
     def self.load(path)
       unless File.exist?(path)
@@ -31,6 +32,8 @@ module MonkeyControl
       @exclude_gems = Array(watch["exclude_gems"])
       @strict = data.fetch("strict", true)
       @strict_todo = data.fetch("strict_todo", false)
+      @track_changes = data.fetch("track_changes", false)
+      @strict_changes = data.fetch("strict_changes", false)
 
       validate!
       freeze
@@ -46,7 +49,8 @@ module MonkeyControl
         raise ConfigError, "Invalid bootstrap #{@bootstrap.inspect}. Must be one of: #{VALID_BOOTSTRAPS.join(", ")}"
       end
       # A blank `strict:` must not silently switch the CI gate off.
-      {"strict" => @strict, "strict_todo" => @strict_todo}.each do |key, value|
+      {"strict" => @strict, "strict_todo" => @strict_todo,
+       "track_changes" => @track_changes, "strict_changes" => @strict_changes}.each do |key, value|
         raise ConfigError, "Invalid #{key} #{value.inspect}. Must be true or false" unless value == true || value == false
       end
     end

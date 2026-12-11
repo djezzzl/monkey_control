@@ -4,6 +4,13 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- Add opt-in YAML `track_changes` for per-approval normalized Prism source
+  fingerprints and attributable native-gem-version proxies. Report changed
+  implementations separately from patch types, warning by default with an
+  independent `strict_changes` gate. Keep checks read-only, legacy approvals
+  valid, and schema v1 compatible; support explicit review fingerprint refresh,
+  metadata replacement on reapproval, and effective deferral of changed approvals.
+  Surface unavailable coverage without inventing fingerprints.
 - Require Ruby >= 3.3 and run the test/style CI matrix on Ruby 3.3, 3.4, and 4.0.
   Drop end-of-life Ruby 3.2 before release: its untraceable `(eval)` locations
   for JSON and Psych methods prevent strict baseline generation.
