@@ -25,8 +25,7 @@ module MonkeyControl
         (metadata["version"].nil? || (metadata["version"].is_a?(String) && !metadata["version"].empty?)) &&
         (metadata["location"].nil? ||
           (metadata["location"].is_a?(Array) && metadata["location"].length == 2 &&
-            metadata["location"][0].is_a?(String) && metadata["location"][1].is_a?(Integer) &&
-            metadata["location"][1] > 0))
+            metadata["location"][0].is_a?(String) && metadata["location"][1].is_a?(Integer)))
       if valid
         fingerprint = metadata["fingerprint"]
         unavailable = metadata["unavailable"]

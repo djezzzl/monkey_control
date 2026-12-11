@@ -272,4 +272,24 @@ class MonkeyControl::AllowlistTest < Minitest::Test
       assert_raises(MonkeyControl::ConfigError, metadata.inspect) { MonkeyControl::Allowlist.load(@dir) }
     end
   end
+
+  def test_generated_method_metadata_round_trips_with_nonpositive_source_lines
+    [0, -2].each do |line|
+      generated = Module.new
+      generated.module_eval("def sample; :generated; end", "template.erb", line) # standard:disable Style/EvalWithLocation
+      location = generated.instance_method(:sample).source_location
+      metadata = MonkeyControl::Implementation.new.capture(type: :instance_method, name: :sample,
+        source: MonkeyControl::Source::APPLICATION, location: location)
+      assert_equal line, location.last
+      assert metadata["unavailable"]
+
+      list = MonkeyControl::Allowlist.new
+      list.add(gem: "application", class_name: "String", type: :instance_method,
+        name: :sample, source_location: location, implementation: metadata)
+      list.save(@dir, ruby_version: RUBY_VERSION, rails_version: nil)
+
+      loaded = MonkeyControl::Allowlist.load(@dir)
+      assert_equal metadata, loaded.entry_for("String", :instance_method, :sample, "application").implementation
+    end
+  end
 end
