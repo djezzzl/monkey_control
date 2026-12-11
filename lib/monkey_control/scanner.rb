@@ -12,6 +12,8 @@ module MonkeyControl
     INSTANCE_METHODS = Module.instance_method(:instance_methods)
     PRIVATE_INSTANCE_METHODS = Module.instance_method(:private_instance_methods)
     UNDEFINED_INSTANCE_METHODS = Module.instance_method(:undefined_instance_methods)
+    METHOD_DEFINED = Module.instance_method(:method_defined?)
+    PRIVATE_METHOD_DEFINED = Module.instance_method(:private_method_defined?)
     SUPERCLASS = Class.instance_method(:superclass)
     SINGLETON_CLASS = Kernel.instance_method(:singleton_class)
     CLASS = Kernel.instance_method(:class)
@@ -77,8 +79,8 @@ module MonkeyControl
           singleton_method: mixin_methods(anonymous(singleton_mixins), private: true)
         },
         undefined_methods: {
-          instance_method: UNDEFINED_INSTANCE_METHODS.bind_call(mod),
-          singleton_method: UNDEFINED_INSTANCE_METHODS.bind_call(singleton)
+          instance_method: hiding_undefinitions(mod),
+          singleton_method: hiding_undefinitions(singleton)
         }
       )
     end
@@ -161,6 +163,20 @@ module MonkeyControl
       rescue NameError => e
         raise if e.is_a?(NoMethodError)
         # Method removed between enumeration and lookup; skip.
+      end
+    end
+
+    # Undefined names that hide a definition further up the ancestry. Undefining
+    # the module's own helper with nothing behind it takes nothing away.
+    def hiding_undefinitions(mod)
+      names = UNDEFINED_INSTANCE_METHODS.bind_call(mod)
+      return names if names.empty?
+
+      inherited = ANCESTORS.bind_call(mod).drop_while { |ancestor| !ancestor.equal?(mod) }.drop(1)
+      names.select do |name|
+        inherited.any? do |ancestor|
+          METHOD_DEFINED.bind_call(ancestor, name, false) || PRIVATE_METHOD_DEFINED.bind_call(ancestor, name, false)
+        end
       end
     end
 

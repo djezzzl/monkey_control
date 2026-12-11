@@ -7,6 +7,10 @@ module MonkeyControlScannerFixtures
   class Undefining
     undef_method :frozen?
 
+    def temporary_helper
+    end
+    undef_method :temporary_helper
+
     class << self
       undef_method :allocate
     end
@@ -243,7 +247,7 @@ class MonkeyControl::ScannerTest < Minitest::Test
     assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
   end
 
-  def test_captures_undefined_methods
+  def test_captures_undefined_methods_that_hide_an_inherited_definition
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Undefining")
     assert_equal({instance_method: [:frozen?], singleton_method: [:allocate]}, entry.undefined_methods)
   end
