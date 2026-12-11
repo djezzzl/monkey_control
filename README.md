@@ -174,10 +174,11 @@ gives them. An inherited method plain Ruby lacks (one a gem added to `Object`)
 is compared with the visibility the class inherits at scan time. The type encodes both method kind and destination:
 `instance_method_visibility_public`, `_protected`, or `_private`, and the
 corresponding `singleton_method_visibility_*` types. The method name
-stays unchanged. Approving a private method does not approve making it protected,
-and approving its implementation does not approve a later visibility-only change.
-Added/redefined methods already reported as method patches are not also reported
-for visibility.
+stays unchanged. Approving a private method does not approve making it protected.
+An added or redefined method is reported once, as a method patch, whose identity
+(and approval) covers its visibility for as long as that definition remains. A
+visibility change only becomes its own identity once the method is plain Ruby's
+again.
 
 These findings use `unknown` with no source location: reflection retains the
 method body's location, not the caller of `public`, `private`, `protected`,
