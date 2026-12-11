@@ -23,6 +23,7 @@ class MonkeyControl::PolicyTest < Minitest::Test
       entry("String", instance_methods: {length: nil, upcase: nil}),
       entry("Array", instance_methods: {map: nil}),
       entry("File", instance_methods: {path: nil}, singleton_methods: {exist?: nil, join: nil}),
+      entry("Integer", undefined_methods: {singleton_method: [:new]}),
       entry("Object", ancestors: ["Kernel"]),
       entry("Comparable"),
       entry("Kernel"),
@@ -37,11 +38,11 @@ class MonkeyControl::PolicyTest < Minitest::Test
     }
   end
 
-  def entry(name, instance_methods: {}, singleton_methods: {}, ancestors: [], singleton_ancestors: [], anonymous_mixin_methods: {})
+  def entry(name, instance_methods: {}, singleton_methods: {}, ancestors: [], singleton_ancestors: [], anonymous_mixin_methods: {}, undefined_methods: {})
     MonkeyControl::Snapshot::ClassEntry.new(
       name: name, ancestors: ancestors, singleton_ancestors: singleton_ancestors,
       instance_methods: instance_methods, singleton_methods: singleton_methods,
-      anonymous_mixin_methods: anonymous_mixin_methods
+      anonymous_mixin_methods: anonymous_mixin_methods, undefined_methods: undefined_methods
     )
   end
 
@@ -231,6 +232,12 @@ class MonkeyControl::PolicyTest < Minitest::Test
     assert_equal [["File", :removed_instance_method, :path, "unknown"], ["File", :removed_singleton_method, :exist?, "unknown"]],
       labels(result)
     assert_nil result.first.source_location
+  end
+
+  def test_newly_undefined_inherited_methods_are_reported_but_plain_ruby_undefinitions_are_not
+    result = violations(entry("Integer", undefined_methods: {instance_method: [:frozen?], singleton_method: [:new]}))
+
+    assert_equal [["Integer", :removed_instance_method, :frozen?, "unknown"]], labels(result)
   end
 
   def test_removal_is_graded_like_any_other_patch

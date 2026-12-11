@@ -4,6 +4,14 @@ require "test_helper"
 require "monkey_control/scanner"
 
 module MonkeyControlScannerFixtures
+  class Undefining
+    undef_method :frozen?
+
+    class << self
+      undef_method :allocate
+    end
+  end
+
   class Plain
     def regular_method
     end
@@ -233,6 +241,11 @@ class MonkeyControl::ScannerTest < Minitest::Test
   def test_named_modules_mixed_in_through_an_anonymous_one_belong_to_the_host
     entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::AnonymousMixinHost")
     assert_equal ["MonkeyControlScannerFixtures::Mixin"], entry.ancestors
+  end
+
+  def test_captures_undefined_methods
+    entry = @snapshot.classes.fetch("MonkeyControlScannerFixtures::Undefining")
+    assert_equal({instance_method: [:frozen?], singleton_method: [:allocate]}, entry.undefined_methods)
   end
 
   def test_captures_private_singleton_methods

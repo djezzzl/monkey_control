@@ -60,12 +60,16 @@ module MonkeyControl
       mixins.include?(module_name)
     end
 
-    # Names of the class's own methods in plain Ruby.
-    def method_names(class_name, type)
-      entry = @classes[class_name]
-      return [] if entry.nil?
+    # Methods the scanned class lost compared with plain Ruby: its own methods
+    # since removed or undefined, and inherited ones it newly undefines.
+    def removed_methods(entry, type)
+      pristine = @classes[entry.name]
+      return [] if pristine.nil?
 
-      ((type == :singleton_method) ? entry.singleton_methods : entry.instance_methods).keys
+      own = (type == :singleton_method) ? :singleton_methods : :instance_methods
+      lost = pristine.public_send(own).keys - entry.public_send(own).keys
+      newly_undefined = entry.undefined_methods.fetch(type, []) - pristine.undefined_methods.fetch(type, [])
+      lost | newly_undefined
     end
 
     # Locations (nil for native code) of every method the class has in plain Ruby.

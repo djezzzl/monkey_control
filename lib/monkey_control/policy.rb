@@ -79,9 +79,9 @@ module MonkeyControl
     # Only classes plain Ruby defines have a known original state to lose
     # methods from.
     def removal_patches(entry)
-      {instance_method: entry.instance_methods, singleton_method: entry.singleton_methods}.flat_map do |type, methods|
-        @provenance.removed_methods(entry.name, type, methods.keys).map do |name|
-          Patch.new(class_name: entry.name, type: REMOVAL_TYPES.fetch(type), name: name,
+      REMOVAL_TYPES.flat_map do |type, removal_type|
+        @provenance.removed_methods(entry, type).map do |name|
+          Patch.new(class_name: entry.name, type: removal_type, name: name,
             source: @provenance.removal_source, location: nil)
         end
       end

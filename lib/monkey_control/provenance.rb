@@ -35,10 +35,8 @@ module MonkeyControl
       native_method_source(class_name)
     end
 
-    # Plain-Ruby methods of the class that no longer exist on it after boot,
-    # i.e. were removed (remove_method) or undefined (undef_method, undef).
-    def removed_methods(class_name, type, present_names)
-      @pristine.method_names(class_name, type) - present_names
+    def removed_methods(entry, type)
+      @pristine.removed_methods(entry, type)
     end
 
     # A removal leaves no source location behind, and Ruby offers no cheap,

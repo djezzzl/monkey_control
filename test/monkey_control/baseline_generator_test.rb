@@ -54,6 +54,9 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
         class Array
           def application_patch; end
         end
+        class Integer
+          undef_method :frozen?
+        end
       RUBY
       output = File.join(dir, "baseline.yml")
       env = {"BUNDLE_GEMFILE" => File.join(ROOT, "Gemfile")}
@@ -66,6 +69,9 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
       assert File.exist?(marker), "Rails application was not eager loaded"
       entries = YAML.safe_load_file(output).fetch("entries")
       refute entries.any? { |entry| entry["source_gem"] == "application" || entry["name"] == "application_patch" }
+      # Removals are untraceable, so the clean boot curates them as unknown.
+      assert_includes entries.map { |entry| entry.values_at("class", "type", "name", "source_gem") },
+        ["Integer", "removed_instance_method", "frozen?", "unknown"]
     end
   end
 

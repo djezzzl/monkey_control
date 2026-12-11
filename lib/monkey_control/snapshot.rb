@@ -8,15 +8,18 @@ module MonkeyControl
     # anonymous_mixin_methods: [name, location] pairs of every method of nameless
     # modules included, prepended (:instance_method) or extended
     # (:singleton_method) into it, which can't be scanned on their own.
-    ClassEntry = Data.define(:name, :ancestors, :singleton_ancestors, :instance_methods, :singleton_methods, :anonymous_mixin_methods) do
-      def initialize(name:, ancestors:, instance_methods:, singleton_methods:, singleton_ancestors: [], anonymous_mixin_methods: {})
+    # undefined_methods: names undefined (undef_method, undef) in the module
+    # itself (:instance_method) or its singleton class (:singleton_method).
+    ClassEntry = Data.define(:name, :ancestors, :singleton_ancestors, :instance_methods, :singleton_methods, :anonymous_mixin_methods, :undefined_methods) do
+      def initialize(name:, ancestors:, instance_methods:, singleton_methods:, singleton_ancestors: [], anonymous_mixin_methods: {}, undefined_methods: {})
         super(
           name: name.freeze,
           ancestors: ancestors.freeze,
           singleton_ancestors: singleton_ancestors.freeze,
           instance_methods: instance_methods.freeze,
           singleton_methods: singleton_methods.freeze,
-          anonymous_mixin_methods: anonymous_mixin_methods.transform_values(&:freeze).freeze
+          anonymous_mixin_methods: anonymous_mixin_methods.transform_values(&:freeze).freeze,
+          undefined_methods: undefined_methods.transform_values(&:freeze).freeze
         )
         freeze
       end

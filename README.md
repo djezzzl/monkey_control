@@ -128,6 +128,9 @@ Methods can be taken away as well as added. A method plain Ruby defines on a
 class (e.g. `String#squeeze` or `File.exist?`) that is missing after boot,
 whether removed with `remove_method` or undefined with `undef_method`/`undef`,
 is reported as `removed_instance_method` or `removed_singleton_method`.
+So is an inherited method such a class newly undefines: ActiveSupport, for
+instance, undefines its own `Object#with` on `Integer`, `nil` and other
+immutable values (the `rails` baseline approves these).
 Only classes plain Ruby defines are covered: for other classes MonkeyControl
 has no record of their original methods. A removal leaves no source location,
 so it is always attributed to `unknown` (approvals go to

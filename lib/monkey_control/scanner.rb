@@ -11,6 +11,7 @@ module MonkeyControl
     INSTANCE_METHOD = Module.instance_method(:instance_method)
     INSTANCE_METHODS = Module.instance_method(:instance_methods)
     PRIVATE_INSTANCE_METHODS = Module.instance_method(:private_instance_methods)
+    UNDEFINED_INSTANCE_METHODS = Module.instance_method(:undefined_instance_methods)
     SUPERCLASS = Class.instance_method(:superclass)
     SINGLETON_CLASS = Kernel.instance_method(:singleton_class)
     CLASS = Kernel.instance_method(:class)
@@ -74,6 +75,10 @@ module MonkeyControl
         anonymous_mixin_methods: {
           instance_method: mixin_methods(anonymous(instance_mixins), private: true),
           singleton_method: mixin_methods(anonymous(singleton_mixins), private: true)
+        },
+        undefined_methods: {
+          instance_method: UNDEFINED_INSTANCE_METHODS.bind_call(mod),
+          singleton_method: UNDEFINED_INSTANCE_METHODS.bind_call(singleton)
         }
       )
     end

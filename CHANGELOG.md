@@ -15,7 +15,8 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   `ARGF`, `ARGV`, `STDIN`, `STDOUT`, `STDERR`), reported under those labels,
   e.g. `ENV.feature_flag`. Scan before restoring the boot-time output redirect,
   which would otherwise discard methods the boot defined on `STDOUT`.
-- Report plain-Ruby methods removed or undefined after boot as
+- Report plain-Ruby methods removed or undefined after boot, and inherited
+  methods newly undefined on plain-Ruby classes, as
   `removed_instance_method`/`removed_singleton_method` identities attributed to
   `unknown`, since removals leave no source location.
 - Attribute code to gems, the application, Ruby core/stdlib, native extensions,
