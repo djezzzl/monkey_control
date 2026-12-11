@@ -22,6 +22,7 @@ class MonkeyControl::PolicyTest < Minitest::Test
     @pristine = snapshot(
       entry("String", instance_methods: {length: nil, upcase: nil}),
       entry("Array", instance_methods: {map: nil}),
+      entry("File", instance_methods: {path: nil}, singleton_methods: {exist?: nil, join: nil}),
       entry("Object", ancestors: ["Kernel"]),
       entry("Comparable"),
       entry("Kernel"),
@@ -74,7 +75,7 @@ class MonkeyControl::PolicyTest < Minitest::Test
   end
 
   def test_gem_method_on_core_class_is_a_patch
-    result = violations(entry("String", instance_methods: {length: nil, blank?: ["#{AS}/blank.rb", 24]}))
+    result = violations(entry("String", instance_methods: {length: nil, upcase: nil, blank?: ["#{AS}/blank.rb", 24]}))
 
     assert_equal [["String", :instance_method, :blank?, "activesupport"]], labels(result)
     assert_equal :violation, result.first.severity
@@ -93,7 +94,7 @@ class MonkeyControl::PolicyTest < Minitest::Test
   end
 
   def test_redefining_a_core_method_is_a_patch
-    result = violations(entry("String", instance_methods: {upcase: ["#{AS}/upcase.rb", 1]}))
+    result = violations(entry("String", instance_methods: {length: nil, upcase: ["#{AS}/upcase.rb", 1]}))
 
     assert_equal [["String", :instance_method, :upcase, "activesupport"]], labels(result)
   end
@@ -116,13 +117,13 @@ class MonkeyControl::PolicyTest < Minitest::Test
   end
 
   def test_stdlib_method_on_core_class_is_a_patch
-    result = violations(entry("Array", instance_methods: {to_set: ["/ruby/lib/set.rb", 10]}))
+    result = violations(entry("Array", instance_methods: {map: nil, to_set: ["/ruby/lib/set.rb", 10]}))
 
     assert_equal [["Array", :instance_method, :to_set, "ruby-stdlib"]], labels(result)
   end
 
   def test_untraceable_code_is_always_a_patch
-    result = violations(entry("String", instance_methods: {evilled: ["(eval)", 1]}))
+    result = violations(entry("String", instance_methods: {length: nil, upcase: nil, evilled: ["(eval)", 1]}))
 
     assert_equal [["String", :instance_method, :evilled, "unknown"]], labels(result)
   end
@@ -154,14 +155,14 @@ class MonkeyControl::PolicyTest < Minitest::Test
     allowed = MonkeyControl::Allowlist.new
     allowed.add(gem: "application", class_name: "Array", type: :instance_method, name: :sum_squares, source_location: nil)
 
-    assert_empty violations(entry("Array", instance_methods: {sum_squares: ["/app/x.rb", 1]}), allowlist: allowed)
+    assert_empty violations(entry("Array", instance_methods: {map: nil, sum_squares: ["/app/x.rb", 1]}), allowlist: allowed)
   end
 
   def test_todolist_downgrades_to_warning
     todo = MonkeyControl::Todolist.new
     todo.add(class_name: "String", type: :instance_method, name: :blank?, source_gem: "activesupport", source_location: nil)
 
-    result = violations(entry("String", instance_methods: {blank?: ["#{AS}/blank.rb", 24]}), todo: todo)
+    result = violations(entry("String", instance_methods: {length: nil, upcase: nil, blank?: ["#{AS}/blank.rb", 24]}), todo: todo)
 
     assert_equal [:warning], result.map(&:severity)
   end
@@ -222,5 +223,24 @@ class MonkeyControl::PolicyTest < Minitest::Test
     result = violations(base, allowlist: allowed)
 
     assert_equal [["ActiveRecord::Base", :singleton_ancestor, "Devise::Models", "devise"]], labels(result)
+  end
+
+  def test_removed_or_undefined_plain_ruby_methods_are_reported_as_unknown
+    result = violations(entry("File", singleton_methods: {join: nil}))
+
+    assert_equal [["File", :removed_instance_method, :path, "unknown"], ["File", :removed_singleton_method, :exist?, "unknown"]],
+      labels(result)
+    assert_nil result.first.source_location
+  end
+
+  def test_removal_is_graded_like_any_other_patch
+    allowed = MonkeyControl::Allowlist.new
+    allowed.add(gem: "unknown", class_name: "File", type: :removed_instance_method, name: :path, source_location: nil)
+    todo = MonkeyControl::Todolist.new
+    todo.add(class_name: "File", type: :removed_singleton_method, name: :exist?, source_gem: "unknown", source_location: nil)
+
+    result = violations(entry("File", singleton_methods: {join: nil}), allowlist: allowed, todo: todo)
+
+    assert_equal [[["File", :removed_singleton_method, :exist?, "unknown"], :warning]], result.map { |v| [labels([v]).first, v.severity] }
   end
 end

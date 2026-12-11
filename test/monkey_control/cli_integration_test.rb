@@ -499,6 +499,20 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     refute_nil find(reported, "Array", "z_later_patch")
   end
 
+  def test_removed_core_methods_are_reported_and_can_be_approved
+    write_config("bootstrap: rails\n")
+    append_boot("class String; remove_method :squeeze; end\nclass << File; undef_method :exist?; end\n")
+
+    assert_equal "removed_instance_method", find(reported, "String", "squeeze")&.fetch("type")
+    assert_equal "removed_singleton_method", find(reported, "File", "exist?")&.fetch("type")
+
+    _stdout, stderr, status = run_cli("review", "--gem", "unknown", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal [%w[File removed_singleton_method exist?], %w[String removed_instance_method squeeze]],
+      allowed_entries("unknown").map { |e| e.values_at("class", "type", "name") }.sort
+    assert_empty reported.select { |v| v["source_gem"] == "unknown" }
+  end
+
   def test_review_refuses_unrecognized_allowlist_on_eof_or_quit_without_changing_bytes
     write_config("bootstrap: rails\n")
     dir = File.join(@tmpdir, ".monkey_control/allowed")

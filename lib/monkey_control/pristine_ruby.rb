@@ -60,6 +60,14 @@ module MonkeyControl
       mixins.include?(module_name)
     end
 
+    # Names of the class's own methods in plain Ruby.
+    def method_names(class_name, type)
+      entry = @classes[class_name]
+      return [] if entry.nil?
+
+      ((type == :singleton_method) ? entry.singleton_methods : entry.instance_methods).keys
+    end
+
     # Locations (nil for native code) of every method the class has in plain Ruby.
     def method_locations(class_name)
       entry = @classes[class_name]

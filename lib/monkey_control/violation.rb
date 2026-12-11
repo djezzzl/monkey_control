@@ -4,7 +4,9 @@ module MonkeyControl
   class Violation
     # ancestor: included/prepended; singleton_ancestor: extended.
     MIXIN_TYPES = %i[ancestor singleton_ancestor].freeze
-    VALID_TYPES = (%i[instance_method singleton_method] + MIXIN_TYPES).freeze
+    # A plain-Ruby method missing after boot: removed or undefined.
+    REMOVAL_TYPES = %i[removed_instance_method removed_singleton_method].freeze
+    VALID_TYPES = (%i[instance_method singleton_method] + MIXIN_TYPES + REMOVAL_TYPES).freeze
     VALID_SEVERITIES = %i[violation warning].freeze
 
     attr_reader :class_name, :type, :name, :source_gem, :source_location, :severity
