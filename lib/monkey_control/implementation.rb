@@ -71,7 +71,11 @@ module MonkeyControl
       index = @files.fetch(path) { @files[path] = parse(path) }
       return metadata.merge("unavailable" => "Ruby source could not be parsed using Ruby #{GRAMMAR_VERSION} grammar") unless index
 
-      candidates = definitions(index.fetch(line, []), name)
+      nodes = index.fetch(line, [])
+      if nodes.any? { |node| node.is_a?(Prism::CallNode) && ATTRIBUTE_GENERATORS.include?(node.name) }
+        return metadata.merge("unavailable" => "attribute-generated definition for #{name.inspect} is ambiguous at its source line")
+      end
+      candidates = definitions(nodes)
       unless candidates.length == 1
         return metadata.merge("unavailable" => "Ruby definition is missing or ambiguous at its source line")
       end
@@ -95,7 +99,7 @@ module MonkeyControl
       index
     end
 
-    def definitions(nodes, name)
+    def definitions(nodes)
       defs = nodes.grep(Prism::DefNode)
       generators = nodes.select do |node|
         node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) ||
@@ -110,21 +114,6 @@ module MonkeyControl
         return defs
       end
       return [] if generators.length > 1
-
-      attrs = nodes.grep(Prism::CallNode).filter_map do |node|
-        next unless ATTRIBUTE_GENERATORS.include?(node.name)
-        next unless node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-
-        base = name.to_s.delete_suffix("=")
-        names = node.arguments&.arguments || []
-        next unless names.any? { |arg| (arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode)) && arg.unescaped == base }
-        writer = name.to_s.end_with?("=")
-        next if (writer && node.name == :attr_reader) || (!writer && node.name == :attr_writer)
-        next if writer && node.name == :attr && !names[1].is_a?(Prism::TrueNode)
-
-        ["attribute", writer ? "writer" : "reader", base]
-      end
-      return attrs unless attrs.empty?
 
       generators.select { |node| node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) }
     end

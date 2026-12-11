@@ -289,8 +289,10 @@ where they return the same value: their distinction can affect Ruby's `defined?`
 semantics, and the fingerprint does not attempt to model every execution context.
 The whole defining method or
 block is covered, not its enclosing file/class. Aliases retain their original
-definition's location. Static attribute generators are represented by their
-generated reader/writer rather than by unrelated attributes on the same call.
+definition's location. Attribute-generated methods (`attr`, `attr_reader`,
+`attr_writer`, `attr_accessor`) have unavailable coverage: a source location
+cannot reliably distinguish their original implementation from an alias to a
+different generated reader/writer.
 Native methods use a `native-gem-v1` owning-gem-version proxy **only when the
 source is already reliably attributed to a loaded gem**; this is not a native
 body hash. A gem version change alone does not flag readable Ruby methods
@@ -315,7 +317,7 @@ Disabling tracking restores identity-only checking without deleting metadata.
 
 **Coverage limits:** unreadable/missing files, unparseable Ruby, eval/IRB
 pseudo-paths, ambiguous source lines (including generators nested in a method
-on the same line), unmatchable dynamic/aliased attribute generators, and
+on the same line), attribute generators and their aliases, and
 unattributable native methods have no fingerprint. Multiple observed
 implementations sharing one approval identity (for example, shadowed methods
 in anonymous mixins) also have unavailable coverage, not a fingerprint of an

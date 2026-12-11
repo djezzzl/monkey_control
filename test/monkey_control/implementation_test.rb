@@ -129,23 +129,39 @@ class MonkeyControl::ImplementationTest < Minitest::Test
     assert_match(/3\.3\.0/, result["unavailable"])
   end
 
-  def test_aliases_singletons_attributes_and_blocks
+  def test_aliases_singletons_and_blocks
     original = fingerprint("def original; 1; end", name: :aliased)
     assert original["fingerprint"], original.inspect
     singleton = fingerprint("def self.sample; 1; end")
     assert singleton["fingerprint"], singleton.inspect
-    reader = fingerprint("attr_reader :sample")
-    assert reader["fingerprint"], reader.inspect
-    assert_equal reader["fingerprint"], fingerprint("attr_reader :sample, :neighbor")["fingerprint"]
-    assert_equal reader["fingerprint"], fingerprint('attr_reader "sample"')["fingerprint"]
-    assert_equal reader["fingerprint"], fingerprint("attr :sample")["fingerprint"]
-    writer = fingerprint("attr_writer :sample", name: :sample=)
-    assert writer["fingerprint"], writer.inspect
-    assert_equal writer["fingerprint"], fingerprint("attr_accessor :sample", name: :sample=)["fingerprint"]
-    assert_equal writer["fingerprint"], fingerprint("attr :sample, true", name: :sample=)["fingerprint"]
     block = fingerprint("define_method(:sample) { |x| x + 1 }")
     assert block["fingerprint"], block.inspect
     refute_equal block["fingerprint"], fingerprint("define_method(:sample) { |x| x + 2 }")["fingerprint"]
+  end
+
+  def test_attribute_generators_have_unavailable_coverage_even_with_matching_alias_names
+    {
+      "attr_reader :sample, :other" => "alias_method :sample, :other",
+      "attr_accessor :sample" => "alias_method :sample, :sample="
+    }.each do |generator, aliasing|
+      locations = [generator, "#{generator}\n#{aliasing}"].map do |code|
+        File.write(@path, code)
+        klass = Class.new
+        klass.class_eval(code, @path, 1) # standard:disable Style/EvalWithLocation
+        location = klass.instance_method(:sample).source_location
+        result = MonkeyControl::Implementation.new.capture(type: :instance_method, name: :sample,
+          source: MonkeyControl::Source::APPLICATION, location: location)
+        assert_nil result["fingerprint"]
+        assert_match(/attribute-generated/, result["unavailable"])
+        location
+      end
+      assert_equal locations.first, locations.last
+    end
+    ["attr :sample", "attr_reader :sample", "attr_writer :sample", "attr_accessor :sample"].each do |code|
+      result = fingerprint(code)
+      assert_nil result["fingerprint"]
+      assert_match(/attribute-generated/, result["unavailable"])
+    end
   end
 
   def test_same_line_definitions_do_not_hash_an_unrelated_method
