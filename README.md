@@ -166,6 +166,33 @@ review context, not part of that identity. Changed implementations of an
 approved identity do **not** require reapproval, and not every dependency
 upgrade will produce a finding.
 
+Visibility-only changes to methods of classes/modules present in pristine Ruby
+are separate identities. This covers methods the class defines itself and
+methods it inherits (`class String; private :frozen?; end` overrides Kernel's
+public `frozen?` for String only), compared with the visibility plain Ruby
+gives them. An inherited method plain Ruby lacks (one a gem added to `Object`)
+is compared with the visibility the class inherits at scan time. The type encodes both method kind and destination:
+`instance_method_visibility_public`, `_protected`, or `_private`, and the
+corresponding `singleton_method_visibility_*` types. The method name
+stays unchanged. Approving a private method does not approve making it protected,
+and approving its implementation does not approve a later visibility-only change.
+Added/redefined methods already reported as method patches are not also reported
+for visibility.
+
+These findings use `unknown` with no source location: reflection retains the
+method body's location, not the caller of `public`, `private`, `protected`,
+`module_function`, or `private_class_method`. MonkeyControl does not monkey-patch
+Ruby or trace every boot-time call to guess that caller. Only the final state is
+compared; temporary changes restored before scanning are invisible. Methods
+inherited from anonymous modules and classes first loaded during application
+boot have no visibility baseline. A same-name alias of an inherited method
+(`alias_method :frozen?, :frozen?` in String) reflects exactly like a
+visibility override, so it is treated as one: reported only if its visibility
+differs.
+Existing method/mixin detection still applies to them.
+As with other runtime reflection, changing methods MonkeyControl or its
+dependencies themselves need can prevent the scan from completing.
+
 ### Boot and trust
 
 The Bundler bootstrap calls `Bundler.require`, then requires each configured
@@ -212,7 +239,8 @@ removes their patches from the gate, rather than recording reviewed approvals.
 Approvals live in `.monkey_control/allowed/<source-key>.yml`. Each file contains
 version/runtime metadata and `entries` with `class`, `type`, `name`, and
 `source_location`. Types are `instance_method`, `singleton_method`, `ancestor`,
-`singleton_ancestor`, `removed_instance_method`, and `removed_singleton_method`. `.monkey_control/todo.yml` records deferred identities
+`singleton_ancestor`, `removed_instance_method`, `removed_singleton_method`, and the
+visibility types described above. `.monkey_control/todo.yml` records deferred identities
 with the same fields plus `source_gem` (the source key) and `added_at`.
 Use the CLI to maintain these files. Every command rejects approval, todo, and
 baseline files with an unsupported `version` (only `1` or none is understood),

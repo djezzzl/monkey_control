@@ -43,12 +43,13 @@ class MonkeyControl::PolicyTest < Minitest::Test
     }
   end
 
-  def entry(name, instance_methods: {}, singleton_methods: {}, ancestors: [], singleton_ancestors: [], anonymous_mixin_methods: {}, undefined_methods: {}, resolution_order: {})
+  def entry(name, instance_methods: {}, singleton_methods: {}, ancestors: [], singleton_ancestors: [], anonymous_mixin_methods: {}, undefined_methods: {}, resolution_order: {}, method_visibilities: {}, visibility_overrides: {})
     MonkeyControl::Snapshot::ClassEntry.new(
       name: name, ancestors: ancestors, singleton_ancestors: singleton_ancestors,
       instance_methods: instance_methods, singleton_methods: singleton_methods,
       anonymous_mixin_methods: anonymous_mixin_methods, undefined_methods: undefined_methods,
-      resolution_order: resolution_order
+      resolution_order: resolution_order, method_visibilities: method_visibilities,
+      visibility_overrides: visibility_overrides
     )
   end
 
@@ -74,6 +75,91 @@ class MonkeyControl::PolicyTest < Minitest::Test
 
   def test_plain_ruby_is_not_a_patch
     assert_empty violations(entry("String", instance_methods: {length: nil, upcase: nil}))
+  end
+
+  def test_visibility_changes_are_unknown_and_destination_specific
+    @pristine = snapshot(entry("String", instance_methods: {length: nil},
+      method_visibilities: {instance_method: {length: :public}}))
+    string = entry("String", instance_methods: {length: nil},
+      method_visibilities: {instance_method: {length: :private}})
+
+    assert_equal [["String", :instance_method_visibility_private, :length, "unknown"]], labels(violations(string))
+    allowed = MonkeyControl::Allowlist.new
+    allowed.add(gem: "unknown", class_name: "String", type: :instance_method_visibility_private,
+      name: :length, source_location: nil)
+    assert_empty violations(string, allowlist: allowed)
+    protected_string = string.with(method_visibilities: {instance_method: {length: :protected}})
+    assert_equal [:instance_method_visibility_protected], violations(protected_string, allowlist: allowed).map(&:type)
+    todo = MonkeyControl::Todolist.new
+    todo.add(class_name: "String", type: :instance_method_visibility_private, name: :length,
+      source_gem: "unknown", source_location: nil)
+    assert_equal [:warning], violations(string, todo: todo).map(&:severity)
+    assert_empty violations(string, excluded_sources: ["unknown"])
+  end
+
+  def test_redefined_methods_are_not_also_reported_as_visibility_changes
+    @pristine = snapshot(entry("String", instance_methods: {length: nil},
+      method_visibilities: {instance_method: {length: :public}}))
+    string = entry("String", instance_methods: {length: ["#{AS}/length.rb", 1]},
+      method_visibilities: {instance_method: {length: :private}})
+
+    assert_equal [["String", :instance_method, :length, "activesupport"]], labels(violations(string))
+    allowed = MonkeyControl::Allowlist.new
+    allowed.add(gem: "activesupport", class_name: "String", type: :instance_method, name: :length, source_location: nil)
+    assert_empty violations(string, allowlist: allowed)
+  end
+
+  def test_visibility_changes_of_inherited_methods_compare_with_the_inherited_visibility
+    @pristine = snapshot(
+      entry("Kernel", instance_methods: {frozen?: nil}, method_visibilities: {instance_method: {frozen?: :public}}),
+      entry("String")
+    )
+    override = {instance_method: {frozen?: [["Kernel", :instance_method]]}}
+    string = entry("String", method_visibilities: {instance_method: {frozen?: :private}}, visibility_overrides: override)
+    unchanged = entry("String", method_visibilities: {instance_method: {frozen?: :public}}, visibility_overrides: override)
+    # Classes absent from pristine Ruby own their inherited methods' visibility.
+    gem_class = entry("ActiveRecord::Base", method_visibilities: {instance_method: {frozen?: :private}},
+      visibility_overrides: override)
+
+    assert_equal [["String", :instance_method_visibility_private, :frozen?, "unknown"]], labels(violations(string))
+    assert_empty violations(unchanged)
+    assert_empty violations(gem_class)
+  end
+
+  def test_visibility_changes_through_overridden_ancestors_compare_with_plain_ruby
+    @pristine = snapshot(
+      entry("Kernel", instance_methods: {frozen?: nil}, method_visibilities: {instance_method: {frozen?: :public}}),
+      entry("Object"), entry("String")
+    )
+    origins = [["Object", :instance_method], ["Kernel", :instance_method]]
+    object = entry("Object", method_visibilities: {instance_method: {frozen?: :private}},
+      visibility_overrides: {instance_method: {frozen?: [["Kernel", :instance_method]]}})
+    string = entry("String", method_visibilities: {instance_method: {frozen?: :protected}},
+      visibility_overrides: {instance_method: {frozen?: origins}})
+
+    assert_equal [["Object", :instance_method_visibility_private, :frozen?, "unknown"],
+      ["String", :instance_method_visibility_protected, :frozen?, "unknown"]], labels(violations(object, string))
+  end
+
+  def test_visibility_changes_of_methods_plain_ruby_lacks_compare_with_the_inherited_visibility
+    object = entry("Object", instance_methods: {try: ["#{AS}/try.rb", 1]},
+      method_visibilities: {instance_method: {try: :public}})
+    override = {instance_method: {try: [["Object", :instance_method]]}}
+    string = entry("String", instance_methods: {length: nil, upcase: nil},
+      method_visibilities: {instance_method: {try: :private}}, visibility_overrides: override)
+    unchanged = string.with(method_visibilities: {instance_method: {try: :public}})
+
+    assert_includes labels(violations(object, string)), ["String", :instance_method_visibility_private, :try, "unknown"]
+    assert_equal [["Object", :instance_method, :try, "activesupport"]], labels(violations(object, unchanged))
+  end
+
+  def test_singleton_visibility_changes_do_not_approve_instance_visibility
+    @pristine = snapshot(entry("String", singleton_methods: {new: nil},
+      method_visibilities: {singleton_method: {new: :public}}))
+    string = entry("String", singleton_methods: {new: nil},
+      method_visibilities: {singleton_method: {new: :private}})
+    assert_equal [["String", :singleton_method_visibility_private, :new, "unknown"]], labels(violations(string))
+    assert_nil violations(string).first.source_location
   end
 
   def test_gem_class_spread_over_several_files_of_the_gem_is_not_a_patch

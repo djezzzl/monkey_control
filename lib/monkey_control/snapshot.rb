@@ -15,8 +15,14 @@ module MonkeyControl
     # (:instance_method) or its singleton class (:singleton_method) walks,
     # nearest first, as [module name, :instance_method or :singleton_method]
     # pairs naming where those methods live in the snapshot.
-    ClassEntry = Data.define(:name, :ancestors, :singleton_ancestors, :instance_methods, :singleton_methods, :anonymous_mixin_methods, :undefined_methods, :resolution_order) do
-      def initialize(name:, ancestors:, instance_methods:, singleton_methods:, singleton_ancestors: [], anonymous_mixin_methods: {}, undefined_methods: {}, resolution_order: {})
+    # method_visibilities: method type => {own method name => visibility}.
+    # visibility_overrides: method type => {name => [[class name, method type], ...]}
+    # for own entries that only change the visibility of an inherited method
+    # (`private :frozen?` in String), listing where it is inherited from,
+    # nearest first down to its definition. They define no code, so they are
+    # not among the module's own methods.
+    ClassEntry = Data.define(:name, :ancestors, :singleton_ancestors, :instance_methods, :singleton_methods, :anonymous_mixin_methods, :undefined_methods, :resolution_order, :method_visibilities, :visibility_overrides) do
+      def initialize(name:, ancestors:, instance_methods:, singleton_methods:, singleton_ancestors: [], anonymous_mixin_methods: {}, undefined_methods: {}, resolution_order: {}, method_visibilities: {}, visibility_overrides: {})
         super(
           name: name.freeze,
           ancestors: ancestors.freeze,
@@ -25,7 +31,9 @@ module MonkeyControl
           singleton_methods: singleton_methods.freeze,
           anonymous_mixin_methods: anonymous_mixin_methods.transform_values(&:freeze).freeze,
           undefined_methods: undefined_methods.transform_values(&:freeze).freeze,
-          resolution_order: resolution_order.transform_values(&:freeze).freeze
+          resolution_order: resolution_order.transform_values(&:freeze).freeze,
+          method_visibilities: method_visibilities.transform_values(&:freeze).freeze,
+          visibility_overrides: visibility_overrides.transform_values(&:freeze).freeze
         )
         freeze
       end
