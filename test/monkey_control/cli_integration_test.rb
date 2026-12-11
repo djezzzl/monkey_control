@@ -143,7 +143,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     File.write(path, {"version" => 2, "entries" => [patch_entry]}.to_yaml)
     before = project_state
 
-    _stdout, stderr, status = run_cli("init")
+    _stdout, stderr, status = run_cli("init", "--preset", "rails")
 
     assert_equal 2, status.exitstatus, stderr
     assert_includes stderr, "Unrecognized baseline schema in #{path}; expected version 1 with an entries array."
