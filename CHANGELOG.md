@@ -18,6 +18,8 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   initialization, checks, and reviews in large bundles.
 - Index approval identities per source for constant-time average lookups without
   changing approval-file order or source-location handling.
+- Index todo identities for constant-time average lookups, additions, and
+  removals without changing todo-file order or serialization.
 - Boot Bundler or Rails applications (with Rails eager loading), activating the
   target bundle before inherited Ruby preloads and preserving Ruby options.
 - Initialize explicit per-source approvals from the current runtime or the
