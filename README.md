@@ -274,9 +274,17 @@ It still executes application boot code, whose own side effects are outside
 MonkeyControl's control.
 
 Readable Ruby definitions are parsed with Prism and hashed using a versioned,
-SHA-256 normalized AST (`prism-ast-v1`). Comments, whitespace, source positions,
-and unrelated surrounding definitions are excluded; literal types/values,
-parameters, and semantic operators are retained. The whole defining method or
+SHA-256 normalized AST (`prism-ast-v1`). This format explicitly fixes the
+**Ruby 3.3.0 grammar**, rather than following changing Prism or Ruby defaults.
+Files rejected by that grammar have unavailable coverage, including otherwise
+valid newer-Ruby syntax; they are never retried using a moving `latest` grammar.
+The fingerprint tracks source, not changes to a newer runtime's interpretation
+of unchanged source (for example, implicit `it` parameters).
+Ordinary comments, whitespace, source positions, and unrelated surrounding
+definitions are excluded; literal types/values/encodings, identifiers,
+parameters, and semantic operators/flags are retained. Semantic magic comments,
+such as frozen-string and shareable-constant directives, can affect fingerprints.
+The whole defining method or
 block is covered, not its enclosing file/class. Aliases retain their original
 definition's location. Static attribute generators are represented by their
 generated reader/writer rather than by unrelated attributes on the same call.

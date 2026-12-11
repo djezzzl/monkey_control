@@ -8,11 +8,14 @@ module MonkeyControl
   # Fingerprints only the definition at a runtime source location, never its
   # enclosing class/file. Ambiguity is a coverage limitation, not an approval.
   class Implementation
+    # prism-ast-v1 fixes the grammar independently of Prism/Ruby defaults.
+    GRAMMAR_VERSION = "3.3.0"
     METHOD_TYPES = %i[instance_method singleton_method].freeze
     ATTRIBUTE_GENERATORS = %i[attr attr_reader attr_writer attr_accessor].freeze
-    SEMANTIC_FLAGS = %i[safe_navigation? attribute_write? ignore_visibility?
+    SEMANTIC_FLAGS = %i[safe_navigation? attribute_write? ignore_visibility? variable_call? begin_modifier?
       exclude_end? ignore_case? extended? multi_line? once? ascii_8bit?
-      euc_jp? utf_8? windows_31j? frozen?].freeze
+      euc_jp? utf_8? windows_31j? forced_binary_encoding? forced_us_ascii_encoding?
+      forced_utf8_encoding? frozen? mutable? literal? experimental_copy? experimental_everything?].freeze
 
     def initialize(specs: Gem.loaded_specs)
       @specs = specs
@@ -66,7 +69,7 @@ module MonkeyControl
         return metadata.merge("unavailable" => "Ruby source is unreadable or eval-generated")
       end
       index = @files.fetch(path) { @files[path] = parse(path) }
-      return metadata.merge("unavailable" => "Ruby source could not be parsed") unless index
+      return metadata.merge("unavailable" => "Ruby source could not be parsed using Ruby #{GRAMMAR_VERSION} grammar") unless index
 
       candidates = definitions(index.fetch(line, []), name)
       unless candidates.length == 1
@@ -84,7 +87,7 @@ module MonkeyControl
     end
 
     def parse(path)
-      result = Prism.parse(File.binread(path))
+      result = Prism.parse(File.binread(path), version: GRAMMAR_VERSION)
       return unless result.success?
 
       index = {}
@@ -145,7 +148,7 @@ module MonkeyControl
         flags = SEMANTIC_FLAGS.select { |flag| value.respond_to?(flag) && value.public_send(flag) }
         [value.type.to_s, flags.map(&:to_s), fields.map { |key, item| [key.to_s, normalize(item)] }]
       when Array then value.map { |item| normalize(item) }
-      when Symbol then ["symbol", value.to_s]
+      when Symbol then ["symbol", normalize(value.to_s)]
       when String then ["string", value.encoding.name, value.bytes]
       when Float then ["float", [value].pack("G").unpack1("H*")]
       when Rational then ["rational", value.numerator, value.denominator]

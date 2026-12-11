@@ -2,6 +2,8 @@
 
 require "test_helper"
 require "fileutils"
+require "minitest/mock"
+require "open3"
 
 class MonkeyControl::ImplementationTest < Minitest::Test
   def setup
@@ -20,6 +22,12 @@ class MonkeyControl::ImplementationTest < Minitest::Test
       source: MonkeyControl::Source::APPLICATION, location: [@path, line])
   end
 
+  def with_parser_default(version, &block)
+    parse = Prism.method(:parse)
+    parser = ->(source, **options) { parse.call(source, version: version, **options) }
+    Prism.stub(:parse, parser, &block)
+  end
+
   def test_normalizes_formatting_comments_and_positions_without_hashing_neighbors
     original = fingerprint("def sample(x); x + 1; end\n def neighbor; :one; end")
     formatted = fingerprint("# comment\n\ndef sample( x )\n  x + 1 # inline\nend\n def neighbor; :two; end", line: 3)
@@ -35,11 +43,76 @@ class MonkeyControl::ImplementationTest < Minitest::Test
     assert_equal values.length, values.uniq.length
   end
 
+  def test_loop_modifier_and_variable_call_semantics_are_significant
+    [["while", "false"], ["until", "true"]].each do |keyword, condition|
+      before = fingerprint("def sample; #{keyword} #{condition}; begin; return :ran; end; end; end")
+      after = fingerprint("def sample; begin; return :ran; end #{keyword} #{condition}; end")
+      assert before["fingerprint"], before.inspect
+      assert after["fingerprint"], after.inspect
+      refute_equal before["fingerprint"], after["fingerprint"]
+    end
+    bare = fingerprint("def sample; missing; end")
+    explicit = fingerprint("def sample; missing(); end")
+    refute_equal bare["fingerprint"], explicit["fingerprint"]
+  end
+
+  def test_semantic_magic_comments_affect_fingerprints
+    copying = fingerprint("# shareable_constant_value: experimental_copy\ndefine_method(:sample) { CONST = [] }", line: 2)
+    sharing = fingerprint("# shareable_constant_value: experimental_everything\ndefine_method(:sample) { CONST = [] }", line: 2)
+    assert copying["fingerprint"], copying.inspect
+    assert sharing["fingerprint"], sharing.inspect
+    refute_equal copying["fingerprint"], sharing["fingerprint"]
+
+    default = fingerprint('def sample; "value"; end')
+    mutable = fingerprint("# frozen_string_literal: false\ndef sample; \"value\"; end", line: 2)
+    refute_equal default["fingerprint"], mutable["fingerprint"]
+  end
+
   def test_normalizes_source_accessors_and_literal_spelling
     quoted = fingerprint('def sample; "value"; end')["fingerprint"]
     assert_equal quoted, fingerprint("def sample(); 'value'; end")["fingerprint"]
     integer = fingerprint("def sample; 1000; end")["fingerprint"]
     assert_equal integer, fingerprint("def sample(); 1_000; end")["fingerprint"]
+  end
+
+  def test_fingerprints_do_not_follow_parser_default_grammar_changes
+    code = "def sample\n  [1].map { it }\nend"
+    fingerprints = %w[3.3.0 3.4.0].map do |default|
+      with_parser_default(default) { fingerprint(code).fetch("fingerprint") }
+    end
+    assert_equal fingerprints.first, fingerprints.last
+  end
+
+  def test_fixed_grammar_is_consistent_across_installed_parser_versions
+    code = "def sample\n  [1].map { it }\nend"
+    expected = with_parser_default("3.3.0") { fingerprint(code).fetch("fingerprint") }
+    env = MonkeyControl::PristineRuby::CLEAN_ENV
+    stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-rjson", "-e", <<~RUBY)
+      versions = Gem::Specification.find_all_by_name("prism", ">= 1.0", "< 3").map { |spec| spec.version.to_s }.uniq
+      puts JSON.generate(versions)
+    RUBY
+    assert status.success?, stderr
+    versions = JSON.parse(stdout)
+    refute_empty versions
+    versions.each do |version|
+      stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-I", File.expand_path("../../lib", __dir__),
+        "-e", <<~RUBY, version, @path)
+          gem "prism", ARGV.shift
+          require "monkey_control/source"
+          require "monkey_control/implementation"
+          metadata = MonkeyControl::Implementation.new.capture(type: :instance_method, name: :sample,
+            source: MonkeyControl::Source::APPLICATION, location: [ARGV.shift, 1])
+          puts JSON.generate(metadata)
+        RUBY
+      assert status.success?, "Prism #{version}: #{stderr}"
+      assert_equal expected, JSON.parse(stdout).fetch("fingerprint"), "Prism #{version}"
+    end
+  end
+
+  def test_source_rejected_by_fixed_grammar_has_unavailable_coverage
+    result = fingerprint("def sample(value = value); value; end")
+    assert_nil result["fingerprint"]
+    assert_match(/3\.3\.0/, result["unavailable"])
   end
 
   def test_aliases_singletons_attributes_and_blocks
@@ -83,6 +156,15 @@ class MonkeyControl::ImplementationTest < Minitest::Test
   def test_nonfinite_float_literals_are_supported
     result = fingerprint("def sample; 1e1000; end")
     assert result["fingerprint"], result.inspect
+  end
+
+  def test_binary_source_identifiers_are_encoded_without_losing_their_bytes
+    code = "# encoding: ASCII-8BIT\ndef sample; \xE9; end".b
+    original = fingerprint(code, line: 2)
+    assert original["fingerprint"], original.inspect
+    changed = fingerprint(code.sub("\xE9".b, "\xEA".b), line: 2)
+    assert changed["fingerprint"], changed.inspect
+    refute_equal original["fingerprint"], changed["fingerprint"]
   end
 
   def test_deeply_nested_method_bodies_are_fingerprinted_without_truncation
