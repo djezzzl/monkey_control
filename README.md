@@ -309,10 +309,9 @@ filter, or explicit `--all` for an unfiltered batch.
 
 ## Curated baselines
 
-The free gem currently ships a **Ruby 4.0 core** baseline, generated on Ruby
-**4.0.10**. It covers Ruby's own libraries loaded by the tool, not arbitrary gems.
-Tool support for Ruby >= 3.3 does not mean every supported runtime has a shipped
-baseline. Curated **Rails baselines belong to MonkeyControl Pro (paid)** and are
+The free gem ships **core** baselines for Ruby **3.3**, **3.4**, and **4.0**,
+generated on Ruby **3.3.14**, **3.4.13**, and **4.0.10**. They cover Ruby's own
+libraries loaded by the tool, not arbitrary gems. Curated **Rails baselines belong to MonkeyControl Pro (paid)** and are
 not bundled in the free gem. Free Rails boot, scanning, checking, reviewing, and
 your own explicit approvals remain available.
 

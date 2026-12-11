@@ -41,7 +41,8 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   `--force`: `none` approves nothing, `current` explicitly trusts the observed
   state, `core` uses the free bundled Ruby-library baseline, and `rails` uses
   paid MonkeyControl Pro curation. Missing selections exit 2 before boot/writes.
-- Ship only the free core baseline generated on Ruby 4.0.10; remove the bundled
+- Ship only free core baselines, generated on Ruby 3.3.14, 3.4.13, and 4.0.10,
+  so `init --preset core` works on every supported Ruby; remove the bundled
   Rails baseline and generate only core baselines in the public workflow.
   Add baseline-directory registration for Pro, retaining compatible-version
   matching and explicit errors (no fallback) for unavailable Rails baselines.
