@@ -4,6 +4,14 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- Classify directories and unreadable approval, todo, and config inputs as
+  user errors (exit 2), with file-type and permission repair guidance, rather
+  than unexpected failures. `check` remains read-only.
+- Document partial detection of `Oj.mimic_JSON`: native replacements of Ruby
+  methods on gem-owned classes, including JSON's parser/generator APIs, can go
+  unreported. A clean check does not verify these native replacements.
+- Clarify optional baseline lookups for legacy approval origins and add a
+  maintainer release checklist; no release cut or publication is performed.
 - Ship curated Rails baselines in the free gem: `init --preset rails` now
   works without MonkeyControl Pro for Ruby 3.3, 3.4 and 4.0 with Rails 7.2,
   8.0 and 8.1, observed in each Rails version's default `rails new` app and

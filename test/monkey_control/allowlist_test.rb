@@ -26,6 +26,15 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     refute list.allowed?("String", :instance_method, :blank?, "activesupport")
   end
 
+  def test_load_ignores_hidden_yaml_files
+    write_yaml("activesupport.yml", "entries: []\n")
+    write_yaml("._activesupport.yml", "not a decision file\n")
+    File.symlink("missing-editor-buffer", File.join(@dir, ".#activesupport.yml"))
+
+    list = MonkeyControl::Allowlist.load(@dir)
+    assert_empty list.entries_for("activesupport")
+  end
+
   def test_loads_single_gem_file
     write_yaml("activesupport.yml", <<~YAML)
       version: 1

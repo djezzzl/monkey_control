@@ -97,6 +97,13 @@ on the integration and existing approvals: unchanged, already-approved
 identities are not reported again by default. Enable
 [`track_changes`](change-tracking.md) to also review implementation changes.
 
+This Oj example demonstrates **partial detection**, not complete integration
+coverage. `Oj.mimic_JSON` can produce findings for Ruby helpers, but its native
+replacements of `JSON.parse`, `generate`, `dump`, `load`, and `pretty_generate`
+go unreported. A clean check does not verify those replacements, even with
+implementation tracking enabled. See the
+[native provenance blind spot](known-limits.md#ruby-method-replaced-by-native-code-on-a-gem-owned-class).
+
 ## CI
 
 After preparing your application's environment, run:
