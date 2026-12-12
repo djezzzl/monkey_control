@@ -4,6 +4,14 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- Exit with status 2 and a repairable message, instead of an unexpected error,
+  for a `.monkey_control.yml` that is not a mapping, has a non-mapping `watch`,
+  non-string path lists, or YAML that needs Ruby objects; and for stored
+  approval, todo, or baseline `source_location` values that are not null or
+  `[path, line]`. Accept `--verbose` on every command, `--version`, and
+  `<command> --help`; the missing-config error lists the `init --preset`
+  choices. README links to unpackaged docs are absolute so they work from the
+  installed gem and rubygems.org.
 - Rename `init --preset core` and the corresponding approval origin to `ruby`
   without an alias or schema version change. Use `STOCK_LIBRARIES=true` to
   generate the Ruby baseline with reviewed stock libraries.

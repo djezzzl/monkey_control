@@ -55,7 +55,8 @@ load Gem::Specification.find_by_name("monkey_control")
 bundle exec rake monkey_control:generate_baseline OUTPUT=baseline.yml
 ```
 
-Alternatively, pass the task file directly with `rake -f`. Rails is detected by
+The host bundle must include `rake` (Rails applications already do; add it to
+a plain application's Gemfile). Alternatively, pass the task file directly with `rake -f`. Rails is detected by
 `config/environment.rb`; `BOOTSTRAP=bundler` or `BOOTSTRAP=rails` overrides this.
 Rails boot uses `RAILS_ENV` (default: `test`) and always calls `eager_load!`.
 Boot failures and untraceable patches fail generation, leaving the previous

@@ -54,16 +54,16 @@ project.
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md): choosing a preset, the first review, checking dependency changes, and CI.
-- [What is detected](docs/detection.md): the patch types reported, global objects, removals, visibility, and source attribution.
-- [Boot and trust](docs/boot-and-trust.md): how Bundler and Rails applications are booted and why analysis never installs gems.
-- [Configuration](docs/configuration.md): `.monkey_control.yml` keys and the approval and todo files.
-- [Checking and reviewing](docs/checking-and-reviewing.md): `check` output, JSON, exit statuses, and `review` actions and filters.
-- [Change tracking](docs/change-tracking.md): opt-in fingerprints that report changed implementations of approved methods.
-- [Unused decisions](docs/stale-decisions.md): reporting and safely pruning unused approvals and todo debt.
-- [Curated baselines](docs/baselines.md): how baselines are selected, generated, and provided by Pro.
-- [Known limits](docs/known-limits.md): what a boot-time runtime scan cannot see.
-- [Design rationale](docs/design.md): why patches are judged by class ownership against a pristine Ruby process.
+- [Getting started](https://github.com/djezzzl/monkey_control/blob/master/docs/getting-started.md): choosing a preset, the first review, checking dependency changes, and CI.
+- [What is detected](https://github.com/djezzzl/monkey_control/blob/master/docs/detection.md): the patch types reported, global objects, removals, visibility, and source attribution.
+- [Boot and trust](https://github.com/djezzzl/monkey_control/blob/master/docs/boot-and-trust.md): how Bundler and Rails applications are booted and why analysis never installs gems.
+- [Configuration](https://github.com/djezzzl/monkey_control/blob/master/docs/configuration.md): `.monkey_control.yml` keys and the approval and todo files.
+- [Checking and reviewing](https://github.com/djezzzl/monkey_control/blob/master/docs/checking-and-reviewing.md): `check` output, JSON, exit statuses, and `review` actions and filters.
+- [Change tracking](https://github.com/djezzzl/monkey_control/blob/master/docs/change-tracking.md): opt-in fingerprints that report changed implementations of approved methods.
+- [Unused decisions](https://github.com/djezzzl/monkey_control/blob/master/docs/stale-decisions.md): reporting and safely pruning unused approvals and todo debt.
+- [Curated baselines](https://github.com/djezzzl/monkey_control/blob/master/docs/baselines.md): how baselines are selected, generated, and provided by Pro.
+- [Known limits](https://github.com/djezzzl/monkey_control/blob/master/docs/known-limits.md): what a boot-time runtime scan cannot see.
+- [Design rationale](https://github.com/djezzzl/monkey_control/blob/master/docs/design.md): why patches are judged by class ownership against a pristine Ruby process.
 
 ## MonkeyControl Pro
 
@@ -84,13 +84,13 @@ bundle exec rake   # tests and Standard lint
 ```
 
 `bin/console` provides an interactive development console. See
-[AGENTS.md](AGENTS.md) for contributor rules.
+[AGENTS.md](https://github.com/djezzzl/monkey_control/blob/master/AGENTS.md) for contributor rules.
 
 ## Contributing
 
 Report bugs or propose changes at
 [djezzzl/monkey_control](https://github.com/djezzzl/monkey_control), following
-[AGENTS.md](AGENTS.md). Contributors and other community participants are
+[AGENTS.md](https://github.com/djezzzl/monkey_control/blob/master/AGENTS.md). Contributors and other community participants are
 expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License

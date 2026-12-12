@@ -39,7 +39,7 @@ and `previous_implementation`; unused decisions use `status: stale_approval` or
 | `0` | Clean, non-strict findings, or warnings whose corresponding strict flag is false |
 | `1` | Strict-mode violations, todo with `strict_todo`, changes with `strict_changes`, or unused decisions with `strict_stale` |
 | `2` | Configuration, bootstrap, missing-dependency/baseline, unsupported or malformed approval/todo/baseline file, or CLI option errors |
-| `3` | Unexpected failure |
+| `3` | Unexpected failure; rerun with `--verbose` for a backtrace |
 
 Todo warnings do not fail by default. `strict_todo: true` makes them fail only
 when strict mode is also enabled. Promote debt through review when ready.

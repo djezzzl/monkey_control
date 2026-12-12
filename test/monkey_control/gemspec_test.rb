@@ -21,6 +21,16 @@ class MonkeyControl::GemspecTest < Minitest::Test
     assert_empty spec.files.grep(%r{\Alib/monkey_control/baselines/.*-rails-})
   end
 
+  # README ships in the gem, so its relative links must point at packaged files.
+  def test_readme_relative_links_resolve_inside_the_package
+    root = File.expand_path("../..", __dir__)
+    spec = Gem::Specification.load(File.join(root, "monkey_control.gemspec"))
+    targets = File.read(File.join(root, "README.md")).scan(/\]\(([^)#]+)/).flatten.grep_v(%r{\A[a-z]+:})
+
+    refute_empty targets
+    assert_empty targets - spec.files
+  end
+
   # RubyGems warns at build time when two metadata URIs repeat.
   def test_metadata_uris_are_distinct
     spec = Gem::Specification.load(File.expand_path("../../monkey_control.gemspec", __dir__))
