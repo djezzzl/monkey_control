@@ -53,7 +53,7 @@ class MonkeyControl::ConfigTest < Minitest::Test
     err = assert_raises(MonkeyControl::ConfigError) do
       MonkeyControl::Config.load(File.join(@tmpdir, "nonexistent.yml"))
     end
-    assert_match(/run `monkey_control init --preset \w+(\|\w+)+`/i, err.message)
+    assert_match(/run `monkey_control init --preset PRESET` \(PRESET is one of: \w+(, \w+)+\)/, err.message)
   end
 
   def test_raises_on_malformed_yaml

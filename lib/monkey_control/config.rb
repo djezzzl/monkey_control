@@ -12,7 +12,8 @@ module MonkeyControl
 
     def self.load(path)
       unless File.exist?(path)
-        raise ConfigError, "No #{File.basename(path)} found at #{path} — run `monkey_control init --preset #{VALID_PRESETS.join("|")}` to create one."
+        raise ConfigError, "No #{File.basename(path)} found at #{path} — run `monkey_control init --preset PRESET` " \
+          "(PRESET is one of: #{VALID_PRESETS.join(", ")}) to create one."
       end
 
       data = begin
