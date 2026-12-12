@@ -5,6 +5,7 @@ require "open3"
 require "tmpdir"
 require "fileutils"
 require "json"
+require "monkey_control/cli"
 
 class MonkeyControl::CLIIntegrationTest < Minitest::Test
   MONKEY_CONTROL_EXE = File.expand_path("../../exe/monkey_control", __dir__)
@@ -76,9 +77,18 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal 0, status.exitstatus
     assert_equal MonkeyControl::VERSION, stdout.strip
 
-    stdout, _stderr, status = run_cli("--verbose", "--version")
-    assert_equal 0, status.exitstatus
-    assert_equal MonkeyControl::VERSION, stdout.strip
+    [%w[--verbose --version], %w[--verbose=true --version], %w[--verbose true -v]].each do |args|
+      stdout, _stderr, status = run_cli(*args)
+      assert_equal 0, status.exitstatus, args.join(" ")
+      assert_equal MonkeyControl::VERSION, stdout.strip
+    end
+  end
+
+  def test_verbose_uses_the_effective_value
+    assert MonkeyControl::CLI.verbose?(%w[check --verbose])
+    assert MonkeyControl::CLI.verbose?(%w[--verbose=true check])
+    refute MonkeyControl::CLI.verbose?(%w[check --verbose false])
+    refute MonkeyControl::CLI.verbose?(%w[check --verbose --no-verbose])
   end
 
   def test_invalid_option_is_a_user_error

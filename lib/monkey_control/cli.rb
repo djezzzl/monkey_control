@@ -21,13 +21,34 @@ module MonkeyControl
 
     map VERSION_FLAGS => :version
 
+    # Effective --verbose value; the last occurrence wins, like Thor's parser.
+    def self.verbose?(argv)
+      verbose = false
+      argv.each_with_index do |arg, index|
+        case arg
+        when "--verbose" then verbose = argv[index + 1] != "false"
+        when "--verbose=true" then verbose = true
+        when "--verbose=false", "--no-verbose", "--skip-verbose" then verbose = false
+        end
+      end
+      verbose
+    end
+
+    def self.verbose_argument?(argv, index)
+      arg = argv[index]
+      arg.start_with?("--verbose", "--no-verbose", "--skip-verbose") ||
+        (%w[true false].include?(arg) && index.positive? && argv[index - 1] == "--verbose")
+    end
+
     def self.start_with_exit_code(argv)
       Thread.current[:monkey_control_exit_code] = EXIT_SUCCESS
+      verbose = verbose?(argv)
       # Thor treats options before the command name as a bare invocation and prints
       # help with exit 0, so `--verbose check` would skip the check; move them after.
       command_at = argv.index { |arg| all_commands.key?(arg) }
       argv = argv[command_at..] + argv[0...command_at] if command_at&.positive? && argv.first.start_with?("-")
-      argv = ["version"] if argv.intersect?(VERSION_FLAGS) && (argv - VERSION_FLAGS - ["--verbose"]).empty?
+      others = argv.each_index.reject { |index| verbose_argument?(argv, index) }.map { |index| argv[index] }
+      argv = ["version"] if others.any? && (others - VERSION_FLAGS).empty?
       # Thor only understands `help <command>`; accept the conventional `<command> --help` too.
       argv = ["help", argv.first] if argv.length > 1 && all_commands.key?(argv.first) && argv.intersect?(HELP_FLAGS)
       # debug: Thor raises its own errors (bad options, unknown commands) instead
@@ -45,7 +66,6 @@ module MonkeyControl
       EXIT_USER_ERROR
     rescue => e
       warn "Unexpected error: #{e.class}: #{e.message}"
-      verbose = argv.intersect?(%w[--verbose --verbose=true])
       warn "Run with --verbose for a backtrace." unless verbose
       warn e.backtrace if verbose
       EXIT_UNEXPECTED
