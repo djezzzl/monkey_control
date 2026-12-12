@@ -7,11 +7,15 @@ require_relative "../cli"
 module MonkeyControl
   class BaselineGenerator
     class Worker
-      def run(output, bootstrap)
+      def run(output, bootstrap, core)
         # Core deliberately does NOT Bundler.require: a target bundle may contain
         # application gems, but those must never become core approvals.
         config = Config.new("bootstrap" => bootstrap)
         Bootstrap.create_for(config, app_root: Dir.pwd).load! if bootstrap == "rails"
+        if core == "true"
+          require_relative "core_libraries"
+          CoreLibraries.profile.fetch("requires").each { |library| require library }
+        end
         attribution = SourceAttribution.from_bundler(app_root: Dir.pwd)
         snapshot = Scanner.new.call
         provenance = Provenance.new(snapshot: snapshot, pristine: PristineRuby.capture, attribution: attribution)

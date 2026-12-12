@@ -37,11 +37,9 @@ application boots (e.g. by a `RUBYOPT=-r` preload) are therefore not seen.
 
 ## Core baseline and the standard library
 
-Core baselines are generated in a fresh bundle that loads little beyond Ruby
-itself. Standard libraries that patch core classes only when required (for
-example `etc`, loaded by `tmpdir`, adding `IO#pathconf`) are missing from the
-baseline, so `init --preset core` may leave such findings to review. Tracked in
-[#30](https://github.com/djezzzl/monkey_control/issues/30).
+Core baselines cover [reviewed stock library entrypoints](baselines.md#reviewed-stock-library-profiles),
+not every optional require or platform. Patches outside that coverage may
+still need review after `init --preset core`.
 
 ## Attribution gaps
 
