@@ -73,7 +73,7 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
 
   def test_reexec_discards_a_real_ambient_activation_before_loading_the_cli
     install_conflicting_thor
-    File.write(File.join(@app, ".monkey_control.yml"), "preset: core\nbootstrap: bundler\n")
+    File.write(File.join(@app, ".monkey_control.yml"), "preset: ruby\nbootstrap: bundler\n")
     preload = <<~RUBY
       gem "thor", "1.99.0"
       require "thor"
@@ -93,7 +93,7 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
     custom = File.join(@app, "Appfile")
     FileUtils.mv(@gemfile, custom)
     FileUtils.mv("#{@gemfile}.lock", "#{custom}.lock")
-    File.write(File.join(@app, ".monkey_control.yml"), "preset: core\nbootstrap: bundler\n")
+    File.write(File.join(@app, ".monkey_control.yml"), "preset: ruby\nbootstrap: bundler\n")
     stdout, stderr, status = ruby("-e", <<~RUBY, EXE, "check", "--format", "json", env: {"BUNDLE_GEMFILE" => custom})
       gem "thor", "1.99.0"
       load ARGV.shift
@@ -108,7 +108,7 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
       puts "Gemfile global stdout"
       STDOUT.puts "Gemfile direct stdout"
     RUBY
-    File.write(File.join(@app, ".monkey_control.yml"), "preset: core\nbootstrap: bundler\n")
+    File.write(File.join(@app, ".monkey_control.yml"), "preset: ruby\nbootstrap: bundler\n")
 
     stdout, stderr, status = ruby(EXE, "check", "--format", "json")
 
@@ -130,7 +130,7 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
       puts "bundler \#{Bundler::VERSION}"
       STDOUT.puts "Gemfile direct stdout"
     RUBY
-    File.write(File.join(@app, ".monkey_control.yml"), "preset: core\nbootstrap: bundler\n")
+    File.write(File.join(@app, ".monkey_control.yml"), "preset: ruby\nbootstrap: bundler\n")
     preload = File.join(@app, "original_bundler.rb")
     File.write(preload, <<~RUBY)
       gem "bundler", #{bundler.version.to_s.dump}
@@ -271,7 +271,7 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
     assert_equal 0, status.exitstatus, output
     assert_includes output, "--format"
 
-    File.write(File.join(@app, ".monkey_control.yml"), "preset: core\nbootstrap: rails\n")
+    File.write(File.join(@app, ".monkey_control.yml"), "preset: ruby\nbootstrap: rails\n")
     FileUtils.mkdir_p(File.join(@app, "config"))
     File.write(File.join(@app, "config/environment.rb"), <<~RUBY)
       class String
@@ -391,7 +391,7 @@ class MonkeyControl::BundleReexecTest < Minitest::Test
   end
 
   def test_reexec_preserves_interactive_io_and_uses_the_current_ruby
-    File.write(File.join(@app, ".monkey_control.yml"), "preset: core\nbootstrap: rails\n")
+    File.write(File.join(@app, ".monkey_control.yml"), "preset: ruby\nbootstrap: rails\n")
     FileUtils.mkdir_p(File.join(@app, "config"))
     File.write(File.join(@app, "config/environment.rb"), <<~RUBY)
       puts "application boot output"

@@ -19,12 +19,15 @@ module MonkeyControl
     end
 
     def find(preset:, ruby:, rails:, required: true)
-      return nil if preset == "current" || preset == "none"
+      candidates = case preset
+      when "current", "none" then return nil
+      when "ruby" then find_ruby_candidates
+      when "rails" then find_rails_candidates
+      else raise ConfigError, "Invalid preset #{preset.inspect}."
+      end
 
       ruby_minor = minor_version(ruby)
       rails_minor = (preset == "rails" && rails) ? minor_version(rails) : nil
-
-      candidates = (preset == "rails") ? find_rails_candidates : find_core_candidates
 
       candidate = best_candidate(candidates, ruby_minor: ruby_minor, rails_minor: rails_minor)
       if candidate.nil? && required
@@ -62,7 +65,7 @@ module MonkeyControl
       available.select { |p| File.basename(p).include?("-rails-") }
     end
 
-    def find_core_candidates
+    def find_ruby_candidates
       available.reject { |p| File.basename(p).include?("-rails-") }
     end
 
@@ -117,7 +120,7 @@ module MonkeyControl
         return "No compatible Rails baseline for ruby=#{ruby}, rails=#{rails.inspect}. " \
           "Curated Rails baselines are available in MonkeyControl Pro (paid). " \
           "Load Pro with a compatible baseline, or use `monkey_control init --preset none`, " \
-          "`--preset current`, or `--preset core` as free alternatives."
+          "`--preset current`, or `--preset ruby` as free alternatives."
       end
 
       available_list = available.map { |p| File.basename(p) }

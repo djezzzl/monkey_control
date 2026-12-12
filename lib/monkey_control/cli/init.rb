@@ -51,10 +51,10 @@ module MonkeyControl
       def configuration
         unless @options[:preset]
           raise ConfigError, <<~MESSAGE.chomp
-            Choose an explicit preset: `monkey_control init --preset none|current|core|rails`.
+            Choose an explicit preset: `monkey_control init --preset none|current|ruby|rails`.
               none: approve nothing; review every finding.
               current: trust everything observed now, not a curated judgment.
-              core: free curated Ruby-library baseline shipped with this gem.
+              ruby: free curated Ruby-library baseline shipped with this gem.
               rails: curated Rails baseline from MonkeyControl Pro (paid).
           MESSAGE
         end

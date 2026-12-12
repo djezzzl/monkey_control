@@ -50,8 +50,8 @@ to `unknown` are preserved. Review these manually when retiring them.
 ## Preset approvals are managed silently
 
 Preset/baseline catalogs are never reported or edited. Initialization still
-copies **only the observed intersection** with the selected core/Pro Rails
-baseline, not the entire catalog. Copied approvals carry `origin: core` or
+copies **only the observed intersection** with the selected Ruby or Pro Rails
+baseline, not the entire catalog. Copied approvals carry `origin: ruby` or
 `origin: rails` in the existing version-1 format.
 
 These library-managed approvals never appear as unused in `check`, and never

@@ -29,7 +29,7 @@ class MonkeyControl::ConfigTest < Minitest::Test
 
   def test_loads_full_config
     File.write(@path, <<~YAML)
-      preset: core
+      preset: ruby
       bootstrap: bundler
       require_paths:
         - ./lib/my_app
@@ -41,7 +41,7 @@ class MonkeyControl::ConfigTest < Minitest::Test
     YAML
 
     config = MonkeyControl::Config.load(@path)
-    assert_equal "core", config.preset
+    assert_equal "ruby", config.preset
     assert_equal "bundler", config.bootstrap
     assert_equal ["./lib/my_app"], config.require_paths
     assert_equal ["some_gem"], config.exclude_gems
@@ -62,9 +62,16 @@ class MonkeyControl::ConfigTest < Minitest::Test
   end
 
   def test_validates_preset
-    File.write(@path, "preset: nonsense\nbootstrap: rails\n")
+    File.write(@path, "preset: core\nbootstrap: rails\n")
     err = assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Config.load(@path) }
-    assert_match(/preset/i, err.message)
+    assert_includes err.message, 'Invalid preset "core"'
+    assert_includes err.message, "ruby"
+  end
+
+  def test_defaults_to_ruby_when_preset_is_omitted
+    File.write(@path, "bootstrap: bundler\n")
+
+    assert_equal "ruby", MonkeyControl::Config.load(@path).preset
   end
 
   def test_rejects_non_boolean_strict_settings
@@ -76,7 +83,7 @@ class MonkeyControl::ConfigTest < Minitest::Test
   end
 
   def test_validates_bootstrap
-    File.write(@path, "preset: core\nbootstrap: invalid\n")
+    File.write(@path, "preset: ruby\nbootstrap: invalid\n")
     err = assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Config.load(@path) }
     assert_match(/bootstrap/i, err.message)
   end

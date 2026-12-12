@@ -36,7 +36,7 @@ From your application's root, initialize with an explicit trust choice, then
 review and check:
 
 ```sh
-bundle exec monkey_control init --preset current   # or none, core, rails
+bundle exec monkey_control init --preset current   # or none, ruby, rails
 bundle exec monkey_control review
 bundle exec monkey_control check
 git add .monkey_control.yml .monkey_control/
@@ -44,7 +44,7 @@ git add .monkey_control.yml .monkey_control/
 
 - `none`: approve nothing; review every finding yourself.
 - `current`: trust everything loaded now (not a curated safety judgment).
-- `core`: approve findings matching the free curated Ruby-library baseline.
+- `ruby`: approve findings matching the free curated Ruby-library baseline.
 - `rails`: approve findings matching a curated Rails baseline from
   **MonkeyControl Pro (paid)**.
 
