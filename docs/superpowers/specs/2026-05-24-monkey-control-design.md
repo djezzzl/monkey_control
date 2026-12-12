@@ -1,7 +1,7 @@
 # MonkeyControl — v1 Design
 
 > Historical design: preset/distribution details below are superseded by the
-> [current presets documentation](../../presets.md).
+> [current README](../../../README.md#configure-once-then-check-changes).
 > Init now requires explicit `none|current|core|rails`; only core baselines ship
 > free, Rails curation belongs to paid MonkeyControl Pro, and there is no fallback.
 

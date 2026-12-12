@@ -104,9 +104,12 @@ The code lives in `lib/monkey_control/`:
   development, contributing, and license.
 - Each feature's detailed description lives in its own `docs/<name>.md`.
   README links to it with a **one-sentence summary**, e.g.
-  `- [Checking and reviewing](docs/checking-and-reviewing.md): check output, exit statuses, and review.`
+  `- [Curated baselines](docs/baselines.md): generating and maintaining curated core baselines.`
 - When adding a feature, create or extend its `docs/<name>.md` and add or update
   its README link. Do not add long explanations to README.
+- Some existing README sections predate this rule; they are moved to `docs/`
+  in dedicated pull requests. Do not move them as a side effect of unrelated
+  work.
 - Use relative links between docs. `docs/` is excluded from the packaged gem.
 
 ## Pull requests and the review cycle
