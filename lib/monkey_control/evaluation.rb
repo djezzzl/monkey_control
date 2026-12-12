@@ -73,7 +73,8 @@ module MonkeyControl
     # app_root: the application root; code under it is the application's.
     # Bundler still finds the Gemfile from BUNDLE_GEMFILE or the current
     # directory, so evaluate from app_root.
-    # diagnostics: receives boot output and change-tracking notices.
+    # diagnostics: receives change-tracking notices (#puts) and, when #call
+    # boots, the application's output, which needs a real IO such as $stderr.
     # config, allowlist, todolist, refresh_fingerprints: @api private, for
     # the commands that write decisions.
     def initialize(app_root: Dir.pwd, diagnostics: $stderr,
@@ -123,6 +124,10 @@ module MonkeyControl
     # Scan before STDOUT is restored: IO#reopen resets its class, dropping any
     # singleton methods the boot defined on it.
     def boot_and_scan(bootstrap)
+      unless IO.try_convert(@diagnostics)
+        raise ArgumentError, "diagnostics must be an IO, such as $stderr or a File, to receive boot output; got #{@diagnostics.class}"
+      end
+
       BootOutput.redirect_to(@diagnostics) do
         bootstrap.load!
         Scanner.new.call

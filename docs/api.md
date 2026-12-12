@@ -25,7 +25,9 @@ That is exactly what `check --format json` does, and `check`, `review` and
   evaluate from `app_root`.
 - `#call` with no arguments boots the application with its configured
   bootstrap and scans it, as `check` does. While booting, `STDOUT` and
-  `$stdout` are redirected to `diagnostics`.
+  `$stdout` are redirected to `diagnostics`, which must then be an `IO` (such
+  as `$stderr` or a `File`); anything else raises `ArgumentError` before
+  booting.
 - `#call(snapshot:)` evaluates a runtime captured earlier in this already
   loaded process, without booting anything.
 - `#call(since:)` reports only findings that the `since` snapshot did not
@@ -37,7 +39,12 @@ That is exactly what `check --format json` does, and `check`, `review` and
   snapshot as opaque, and use it only in the same process and MonkeyControl
   version.
 - `diagnostics` also receives change-tracking notices for the evaluated
-  snapshot.
+  snapshot; for those, any object responding to `puts` works.
+- A snapshot records classes, their methods, mixins and source locations.
+  Evaluating it still reads some facts live: which file first defined a
+  constant (class ownership) and, with `track_changes`, method source for
+  fingerprints. Evaluate soon after capturing, in a process that has not
+  since rebound those constants or rewritten those files.
 
 Errors are raised, never turned into an empty result: `ConfigError` for
 configuration or stored decisions, `BootstrapError` when booting fails,

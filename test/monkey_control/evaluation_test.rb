@@ -85,6 +85,21 @@ class MonkeyControl::EvaluationTest < Minitest::Test
     assert_equal %w[OtherHelper], result
   end
 
+  def test_booting_requires_an_io_for_diagnostics
+    File.write(File.join(@app, ".monkey_control.yml"), "preset: none\nbootstrap: bundler\n")
+
+    result = evaluate(<<~RUBY)
+      require "stringio"
+      begin
+        MonkeyControl::Evaluation.new(app_root: Dir.pwd, diagnostics: StringIO.new).call
+      rescue ArgumentError => e
+        puts JSON.generate([e.message])
+      end
+    RUBY
+
+    assert_match(/diagnostics must be an IO/, result.first)
+  end
+
   def finding(severity, status = :unapproved)
     MonkeyControl::Violation.new(class_name: "Array", type: :instance_method, name: "x",
       source_gem: "app", source_location: nil, severity: severity, status: status)
