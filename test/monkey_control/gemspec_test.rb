@@ -15,7 +15,7 @@ class MonkeyControl::GemspecTest < Minitest::Test
     ].each { |path| assert_includes spec.files, path }
 
     development_files = spec.files.grep(
-      %r{\A(?:Rakefile\z|Gemfile|bin/|test/|docs/|config/|\.github/|\.standard\.yml|\.gitignore)}
+      %r{\A(?:Rakefile\z|AGENTS\.md\z|Gemfile|bin/|test/|docs/|config/|\.github/|\.standard\.yml|\.gitignore)}
     )
     assert_empty development_files
     assert_empty spec.files.grep(%r{\Alib/monkey_control/baselines/.*-rails-})

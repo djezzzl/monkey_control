@@ -4,6 +4,9 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- Add `AGENTS.md` contributor and coding-agent rules (development, free/Pro
+  boundary, documentation, and pull request review cycle). Shorten README and
+  move each feature's detailed documentation into `docs/<name>.md`.
 - Add opt-in YAML `track_changes` for per-approval normalized Prism source
   fingerprints and attributable native-gem-version proxies. Report changed
   implementations separately from patch types, warning by default with an
