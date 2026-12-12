@@ -7,9 +7,12 @@ reported, see [what is detected](detection.md).
 
 A method or mixin is a patch only when its source differs from the source that
 owns its class. A gem spreading one class over many files, or an application
-reopening its own classes, is ordinary code organization, not a patch. Any
-source writing into a class it does not own is, including the application
-adding `Array#sum_squares`.
+reopening its own classes, is ordinary code organization, not a patch. A source
+writing into a class it does not own is, including the application adding
+`Array#sum_squares`. Two exceptions: application-owned classes are the
+application's business and are not checked at all, so a gem generating methods
+on your model is not a patch; and mixing one of Ruby's own modules (such as
+`Comparable`) into any class is not a patch.
 
 Ownership is decided once per class:
 
@@ -58,8 +61,9 @@ todo debt are the sole inputs to `check` and `review`.
 
 When provenance cannot be established, MonkeyControl reports `unknown` or
 unavailable rather than inventing attribution, fingerprints, or fallbacks. An
-`unknown` source is never the same party as anything, so its changes are always
-reported. Stored decisions that cannot be interpreted are rejected rather than
+`unknown` source is never treated as the class owner, so outside
+application-owned classes its changes are always findings; like any finding,
+they can still be approved (under `unknown`) or excluded. Stored decisions that cannot be interpreted are rejected rather than
 trusted.
 
 ## Free core and Pro
