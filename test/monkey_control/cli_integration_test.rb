@@ -239,12 +239,14 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       File.write(File.join(app, "Gemfile"), MonkeyControl::BaselineGenerator::CoreLibraries.gemfile, mode: "a")
       _stdout, stderr, status = Open3.capture3(env, *bundle, "lock", "--local", chdir: app)
       assert status.success?, stderr
-      File.write(boot, profile.fetch("requires").map { |library| "require #{library.dump}" }.join("\n") + "\n")
-      _stdout, stderr, status = cli.call("init", "--preset", "core", "--force")
-      assert status.success?, stderr
-      stdout, stderr, status = cli.call("check", "--format", "json")
-      assert status.success?, "#{stdout}\n#{stderr}"
-      assert_empty JSON.parse(stdout).fetch("violations")
+      [profile.fetch("requires").reverse, profile.fetch("requires")].each do |libraries|
+        File.write(boot, libraries.map { |library| "require #{library.dump}" }.join("\n") + "\n")
+        _stdout, stderr, status = cli.call("init", "--preset", "core", "--force")
+        assert status.success?, stderr
+        stdout, stderr, status = cli.call("check", "--format", "json")
+        assert status.success?, "#{stdout}\n#{stderr}"
+        assert_empty JSON.parse(stdout).fetch("violations")
+      end
 
       File.write(boot, "\nclass String; def unrelated_app_patch; end; end\n", mode: "a")
       stdout, stderr, status = cli.call("check", "--format", "json")

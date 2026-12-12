@@ -23,9 +23,9 @@ jobs:
       fail-fast: false
       matrix:
         ruby:
-          - '3.3'
-          - '3.4'
-          - '4.0'
+          - '3.3.14'
+          - '3.4.13'
+          - '4.0.10'
 
     steps:
       - uses: actions/checkout@v6

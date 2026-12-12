@@ -1247,6 +1247,41 @@ entries:
   - 47
 - class: OpenStruct
   type: instance_method
+  name: pretty_inspect!
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 724
+- class: OpenStruct
+  type: instance_method
+  name: pretty_print!
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 362
+- class: OpenStruct
+  type: instance_method
+  name: pretty_print_cycle!
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 379
+- class: OpenStruct
+  type: instance_method
+  name: pretty_print_inspect!
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 402
+- class: OpenStruct
+  type: instance_method
+  name: pretty_print_instance_variables!
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 390
+- class: OpenStruct
+  type: instance_method
   name: tap!
   source_gem: ruby-core
   source_location:

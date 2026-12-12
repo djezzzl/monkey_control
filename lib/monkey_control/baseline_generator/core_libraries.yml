@@ -3,7 +3,12 @@
 # Declare bundled gems and pin their dependency closure, including defaults.
 # Leave other default gems undeclared: explicit declarations can select separate
 # installed copies and change attribution away from Ruby's own stdlib paths.
+# Load ostruct last: it aliases the public Object methods present when required.
 "3.3":
+  generation_gems:
+    rake: "13.4.2"
+    thor: "1.5.0"
+    prism: "2.3.0"
   requires:
     - etc
     - tmpdir
@@ -16,7 +21,6 @@
     - pathname
     - date
     - time
-    - ostruct
     - digest
     - openssl
     - socket
@@ -40,11 +44,16 @@
     - prime
     - objspace
     - tempfile
+    - ostruct
   gems:
     forwardable: "1.3.3"
     prime: "0.1.2"
     singleton: "0.2.0"
 "3.4":
+  generation_gems:
+    rake: "13.4.2"
+    thor: "1.5.0"
+    prism: "1.5.3"
   requires:
     - etc
     - tmpdir
@@ -57,7 +66,6 @@
     - pathname
     - date
     - time
-    - ostruct
     - digest
     - openssl
     - socket
@@ -81,6 +89,7 @@
     - prime
     - objspace
     - tempfile
+    - ostruct
   gems:
     abbrev: "0.1.2"
     bigdecimal: "3.1.8"
@@ -90,6 +99,10 @@
     prime: "0.1.3"
     singleton: "0.3.0"
 "4.0":
+  generation_gems:
+    rake: "13.4.2"
+    thor: "1.5.0"
+    prism: "1.8.2"
   requires:
     - etc
     - tmpdir
@@ -102,7 +115,6 @@
     - pathname
     - date
     - time
-    - ostruct
     - digest
     - openssl
     - socket
@@ -126,6 +138,7 @@
     - prime
     - objspace
     - tempfile
+    - ostruct
   gems:
     abbrev: "0.1.2"
     bigdecimal: "4.0.1"

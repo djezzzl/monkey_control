@@ -59,9 +59,9 @@ The Ruby 3.3, 3.4 and 4.0 profiles currently share these 35 safe entrypoints
 
 ```text
 etc tmpdir json bigdecimal/util io/console io/wait securerandom set pathname
-date time ostruct digest openssl socket ipaddr yaml uri cgi erb pp prettyprint
+date time digest openssl socket ipaddr yaml uri cgi erb pp prettyprint
 readline monitor open-uri abbrev csv delegate expect kconv shellwords
-io/nonblock prime objspace tempfile
+io/nonblock prime objspace tempfile ostruct
 ```
 
 These are passive requires: generation does not open a network connection,
@@ -93,6 +93,19 @@ into Ruby 4.0 and need no gem entries there.
 The baselines record actual loaded versions and patches, not a common result
 assumed across Rubies.
 
+`ostruct` is deliberately required last: it aliases the public `Object` methods
+present at load time. On Ruby 4.0 this includes `pp`'s `pretty_print!` and related
+aliases on `OpenStruct`. The shipped baseline covers both ordinary and reverse
+load order; init still copies only aliases the app actually creates.
+
+Generation and test CI pin Ruby **3.3.14**, **3.4.13** and **4.0.10**.
+The profile data also pins generation's Rake **13.4.2**, Thor **1.5.0**, and
+Prism **2.3.0** (3.3), **1.5.3** (3.4) or **1.8.2** (4.0).
+Both installation and the fresh target Gemfile use these pins, retaining a
+matching default gem when available. Upstream tool or Ruby patch releases do
+not silently change freshness inputs; update the pins deliberately together
+with the reviewed library profiles and regenerated baselines.
+
 The initial audit used Ruby 3.3.14, 3.4.13 and 4.0.10 on Linux, isolated gem
 paths containing only release-manifest bundled gems and Ruby's default gems.
 It probed 75 candidate entrypoints in fresh processes and compared initially
@@ -119,29 +132,12 @@ RubyGems and Bundler are already part of generator boot, not recursively loaded
 as optional libraries. Excluded/optional libraries remain detectable and can
 be explicitly approved by users; core never invents a fallback approval.
 
-## Reproduce the shipped core baselines
+## Generic snapshots and baseline format
 
-1. Make a fresh directory with a Gemfile containing `monkey_control` (a path to
-   the checkout) and `rake, require: false`; append the profile's dependencies
-   using the command below, then run `bundle install --local` with the
-   Bundler that the target Ruby ships (e.g. `bundle _2.5.22_ install --local` on Ruby
-   3.3 if a newer Bundler is installed). A newer Bundler patches RubyGems
-   itself, adding `bundler` entries that a default install never produces.
-   Append the stock bundled dependencies and their pinned dependency closure:
-   `ruby -r /checkout/lib/monkey_control/baseline_generator/core_libraries -e
-   'puts MonkeyControl::BaselineGenerator::CoreLibraries.gemfile' >> Gemfile`.
-   These exact versions prevent installing newer replacements for stock libraries.
-   Install the tool's runtime dependencies and Rake first. Network resolution can install
-   separate copies of default gems and change their source identities even when
-   versions match; generation must use Ruby's shipped copies.
-2. From there, run the standalone task with `CORE=true BOOTSTRAP=bundler` and
-   `OUTPUT=/checkout/lib/monkey_control/baselines/ruby-<minor>.yml`, using
-   each target Ruby version for its corresponding core snapshot.
-3. Run `bundle exec monkey_control init --preset core`, then
-   `bundle exec monkey_control check --format json`.
-   The core report should contain no violations. A new application patch must
-   still be reported. Different dependency versions, including a non-default
-   Bundler, may need review.
+The standalone task can create local diagnostic snapshots outside the shipped
+baseline directory. They are not authoritative core artifacts: use the manual
+workflow below for every change to shipped core baselines, not a separate local
+regeneration recipe.
 
 For private Rails baseline generation, use the same standalone task in a fresh
 generated Rails app and save outside this repository's shipped baseline directory.
@@ -155,12 +151,12 @@ entry has `class`, `type`, `name`, `source_gem` (the actual Source key), and
 instead of machine-specific absolute paths; native/mixin locations remain null.
 Init matches the four identity fields, not source locations or line numbers.
 
-The manual **Generate baselines** workflow performs the same recipe against
-an installed gem built from the checkout (materializing its installed gemspec
+The manual **Generate baselines** workflow calls the shared, read-only generation
+matrix against an installed gem built from the checkout (materializing its installed gemspec
 for Bundler's local path source), uploads each matrix result, and
 optionally commits the consolidated files to the selected branch. Only the
 optional commit job has repository write permission. The matrix covers Ruby
-3.3, 3.4, and 4.0, for **core only**. A newly added workflow
+3.3.14, 3.4.13, and 4.0.10, for **core only**. A newly added workflow
 may need to reach the default branch before GitHub offers its Run workflow
 button. It never merges a PR.
 
