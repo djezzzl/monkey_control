@@ -4,7 +4,8 @@ MonkeyControl boots your real application before scanning it.
 
 The `bundler` bootstrap calls `Bundler.require`, then requires each configured
 `require_paths` entry. The `rails` bootstrap loads `config/environment.rb` with
-`config.eager_load` forced on, as in production and on CI, then calls
+`config.eager_load` forced on right after `config/environments/*.rb` loads
+(where `CI=true` would set it, so your initializers see it too), then calls
 `Rails.application.eager_load!`; `RAILS_ENV` defaults to `test` if unset.
 Rails' generated test environment eager loads only when `CI` is set, and eager
 loading also loads framework code and routes; forcing it makes every scan see

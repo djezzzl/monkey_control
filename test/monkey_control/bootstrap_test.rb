@@ -110,7 +110,7 @@ class MonkeyControl::BootstrapTest < Minitest::Test
     assert_equal 0, status
   end
 
-  def test_rails_bootstrap_forces_eager_loading_before_rails_eager_loads
+  def test_rails_bootstrap_forces_eager_loading_right_after_environment_config
     skip "fork not supported on this platform" unless Process.respond_to?(:fork)
 
     [false, true].each do |initialized|
@@ -139,7 +139,7 @@ class MonkeyControl::BootstrapTest < Minitest::Test
         MonkeyControl::Bootstrap.create_for(config, app_root: dir).load!
 
         registered = Rails::Application.initializers.map { |name, options, _| [name, options] }
-        expected = initialized ? [] : [[:monkey_control_eager_load, {after: :load_environment_config, before: :eager_load!}]]
+        expected = initialized ? [] : [[:monkey_control_eager_load, {after: :load_environment_config, before: :load_environment_hook}]]
         raise "registered #{registered.inspect}" unless registered == expected
         raise "eager_load is #{Rails.application.config.eager_load}" unless Rails.application.config.eager_load == !initialized
         loads = Object.const_get(:APPLICATION_LOADS).size

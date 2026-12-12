@@ -79,10 +79,11 @@ module MonkeyControl
         app = ::Rails.application if defined?(::Rails.application)
         return if app.nil? || app.initialized?
 
-        # An explicit `after` stops Rails from making this depend on the app's
-        # own last initializer, which may itself run after eager loading.
+        # Right after config/environments/*.rb, exactly where CI=true sets it,
+        # so every later initializer sees the same value. Explicit `after`
+        # also stops Rails from depending on the app's own last initializer.
         app.class.initializer(:monkey_control_eager_load,
-          after: :load_environment_config, before: :eager_load!) do |application|
+          after: :load_environment_config, before: :load_environment_hook) do |application|
           application.config.eager_load = true
         end
       end
