@@ -108,6 +108,45 @@ class MonkeyControl::BootstrapTest < Minitest::Test
     assert_equal 0, status
   end
 
+  def test_rails_bootstrap_forces_eager_loading_before_rails_eager_loads
+    skip "fork not supported on this platform" unless Process.respond_to?(:fork)
+
+    [false, true].each do |initialized|
+      dir = Dir.mktmpdir
+      FileUtils.mkdir_p(File.join(dir, "config"))
+      File.write(File.join(dir, "config/application.rb"), <<~RUBY)
+        $application_loads = ($application_loads || 0) + 1
+        module Rails
+          class Application
+            Config = Struct.new(:eager_load)
+            def self.initializers = (@initializers ||= [])
+            def self.initializer(name, options, &block) = initializers << [name, options, block]
+            def config = (@config ||= Config.new(false))
+            def initialized? = #{initialized}
+            def eager_load! = nil
+          end
+          def self.application = (@application ||= Application.new)
+        end
+      RUBY
+      File.write(File.join(dir, "config/environment.rb"), <<~RUBY)
+        require_relative "application"
+        Rails::Application.initializers.each { |_, _, block| block.call(Rails.application) }
+      RUBY
+      status = fork_in_dir(dir) do
+        config = MonkeyControl::Config.new("preset" => "rails", "bootstrap" => "rails")
+        MonkeyControl::Bootstrap.create_for(config, app_root: dir).load!
+
+        registered = Rails::Application.initializers.map { |name, options, _| [name, options] }
+        expected = initialized ? [] : [[:monkey_control_eager_load, {before: :eager_load!}]]
+        raise "registered #{registered.inspect}" unless registered == expected
+        raise "eager_load is #{Rails.application.config.eager_load}" unless Rails.application.config.eager_load == !initialized
+        raise "application.rb loaded #{$application_loads} times" unless $application_loads == 1
+      end
+
+      assert_equal 0, status, "initialized: #{initialized}"
+    end
+  end
+
   def test_factory_picks_strategy_from_config
     rails_cfg = MonkeyControl::Config.new("preset" => "ruby", "bootstrap" => "rails")
     bundler_cfg = MonkeyControl::Config.new("preset" => "ruby", "bootstrap" => "bundler")
