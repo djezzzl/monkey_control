@@ -16,12 +16,13 @@ module MonkeyControl
       end
 
       data = begin
-        YAML.safe_load_file(path) || {}
+        YAML.safe_load_file(path)
       rescue Psych::Exception => e
         raise ConfigError, "Malformed #{File.basename(path)}: #{e.message}"
       end
 
-      new(data)
+      # An empty file means defaults; `false` and other scalars are malformed.
+      new(data.nil? ? {} : data)
     end
 
     def initialize(data)

@@ -64,6 +64,7 @@ class MonkeyControl::ConfigTest < Minitest::Test
   def test_rejects_malformed_shapes_and_unsafe_yaml_as_config_errors
     {
       "[]\n" => /expected a mapping/,
+      "false\n" => /expected a mapping/,
       "watch: true\n" => /Invalid watch true/,
       "--- !ruby/object:Object {}\n" => /Malformed \.monkey_control\.yml/,
       "require_paths: {a: 1}\n" => /Invalid require_paths/,
