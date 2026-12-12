@@ -63,6 +63,7 @@ project.
 - [Unused decisions](docs/stale-decisions.md): reporting and safely pruning unused approvals and todo debt.
 - [Curated baselines](docs/baselines.md): how baselines are selected, generated, and provided by Pro.
 - [Known limits](docs/known-limits.md): what a boot-time runtime scan cannot see.
+- [Design rationale](docs/design.md): why patches are judged by class ownership against a pristine Ruby process.
 
 ## MonkeyControl Pro
 

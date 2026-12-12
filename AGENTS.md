@@ -120,6 +120,9 @@ The code lives in `lib/monkey_control/`:
   in dedicated pull requests. Do not move them as a side effect of unrelated
   work.
 - Use relative links between docs. `docs/` is excluded from the packaged gem.
+- Do not commit planning or working notes (agent plans, specs, scratch files).
+  Record decisions in pull request descriptions and lasting documentation in
+  `docs/`.
 
 ## Pull requests and the review cycle
 

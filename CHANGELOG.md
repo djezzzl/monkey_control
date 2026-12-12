@@ -23,6 +23,8 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   checking and reviewing, change tracking, curated baselines). Add a known
   limits page, a configuration key reference, and the optional JSON `status`,
   `implementation`, and `previous_implementation` fields.
+- Replace the obsolete v1 planning notes in `docs/superpowers/` with a short
+  design rationale page (`docs/design.md`).
 - Add `AGENTS.md` contributor and coding-agent rules (development, free/Pro
   boundary, documentation, and pull request review cycle).
 - Add opt-in YAML `track_changes` for per-approval normalized Prism source
