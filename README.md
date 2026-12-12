@@ -62,6 +62,7 @@ project.
 - [Change tracking](docs/change-tracking.md): opt-in fingerprints that report changed implementations of approved methods.
 - [Curated baselines](docs/baselines.md): how baselines are selected, generated, and provided by Pro.
 - [Known limits](docs/known-limits.md): what a boot-time runtime scan cannot see.
+- [Design rationale](docs/design.md): why patches are judged by class ownership against a pristine Ruby process.
 
 ## MonkeyControl Pro
 
