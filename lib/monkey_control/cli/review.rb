@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_relative "scan"
-
 module MonkeyControl
   class CLI
     class Review
@@ -14,22 +12,22 @@ module MonkeyControl
 
       def run
         validate_batch!
-        config = Config.load(Scan::CONFIG_FILE)
+        config = Config.load(Evaluation::CONFIG_FILE)
         if @options[:refresh_fingerprints] && !config.track_changes
           raise ConfigError, "--refresh-fingerprints requires track_changes: true."
         end
-        Allowlist.validate_files!(Scan::ALLOWED_DIR)
-        allowlist = Allowlist.load(Scan::ALLOWED_DIR)
-        todolist = Todolist.load(Scan::TODO_FILE)
-        scan = Scan.new(config, @stderr)
-        patches = scan.call(allowlist: allowlist, todolist: todolist,
-          refresh_fingerprints: @options[:refresh_fingerprints]).uniq.select do |patch|
+        Allowlist.validate_files!(Evaluation::ALLOWED_DIR)
+        allowlist = Allowlist.load(Evaluation::ALLOWED_DIR)
+        todolist = Todolist.load(Evaluation::TODO_FILE)
+        result = Evaluation.new(app_root: Dir.pwd, diagnostics: @stderr, config: config,
+          allowlist: allowlist, todolist: todolist, refresh_fingerprints: @options[:refresh_fingerprints]).call
+        patches = result.violations.uniq.select do |patch|
           (!filter?(:gem) || patch.source_gem == @options[:gem]) &&
             (!filter?(:class) || patch.class_name == @options[:class])
         end
         patches.sort_by! { |patch| [patch.class_name, patch.type.to_s, patch.name.to_s, patch.source_gem] }
-        pruned = scan.stale_decisions.prune(gem: @options[:gem], class_name: @options[:class]) if @options[:prune]
-        scan.stale_decisions.cleanup_presets(gem: @options[:gem], class_name: @options[:class])
+        pruned = result.stale_decisions.prune(gem: @options[:gem], class_name: @options[:class]) if @options[:prune]
+        result.stale_decisions.cleanup_presets(gem: @options[:gem], class_name: @options[:class])
         patches.each do |patch|
           action = @options[:batch] || prompt(patch)
           break if action == "quit"
@@ -47,8 +45,8 @@ module MonkeyControl
             todolist.add(**attributes, source_gem: patch.source_gem)
           end
         end
-        allowlist.save(Scan::ALLOWED_DIR, ruby_version: RUBY_VERSION, rails_version: scan.rails_version)
-        todolist.save(Scan::TODO_FILE)
+        allowlist.save(Evaluation::ALLOWED_DIR, ruby_version: RUBY_VERSION, rails_version: result.rails_version)
+        todolist.save(Evaluation::TODO_FILE)
         @stdout.puts "Review progress saved."
         @stdout.puts "#{pruned} unused decision(s) pruned." if pruned
         CLI::EXIT_SUCCESS

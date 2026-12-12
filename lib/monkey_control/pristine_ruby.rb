@@ -9,6 +9,7 @@ module MonkeyControl
   # What a plain `ruby` process looks like before Bundler, gems or the
   # application load anything. Classes, methods and mixins found here are the
   # natural state of Ruby itself, whatever file they happen to live in.
+  # @api private; see docs/api.md for the public API.
   class PristineRuby
     SCANNER_PATH = File.expand_path("scanner", __dir__)
 

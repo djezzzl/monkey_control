@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_relative "scan"
-
 module MonkeyControl
   class CLI
     class Init
@@ -14,12 +12,13 @@ module MonkeyControl
       def run
         data = configuration
         config = Config.new(data)
-        Allowlist.validate_files!(Scan::ALLOWED_DIR)
-        allowlist = Allowlist.load(Scan::ALLOWED_DIR)
-        todolist = Todolist.load(Scan::TODO_FILE)
-        scan = Scan.new(config, @stderr)
-        observed = scan.call(allowlist: allowlist, todolist: todolist).uniq
-        baseline = Presets.new.allowlist(preset: config.preset, ruby: RUBY_VERSION, rails: scan.rails_version)
+        Allowlist.validate_files!(Evaluation::ALLOWED_DIR)
+        allowlist = Allowlist.load(Evaluation::ALLOWED_DIR)
+        todolist = Todolist.load(Evaluation::TODO_FILE)
+        result = Evaluation.new(app_root: Dir.pwd, diagnostics: @stderr, config: config,
+          allowlist: allowlist, todolist: todolist).call
+        observed = result.violations.uniq
+        baseline = Presets.new.allowlist(preset: config.preset, ruby: RUBY_VERSION, rails: result.rails_version)
         accepted = observed.select do |patch|
           patch.severity != :warning &&
             (config.preset == "current" || baseline.allowed?(patch.class_name, patch.type, patch.name, patch.source_gem))
@@ -30,13 +29,13 @@ module MonkeyControl
             origin: StaleDecisions::CURATED_PRESETS.include?(config.preset) ? config.preset : "explicit")
         end
 
-        pruned = scan.stale_decisions.prune if @options[:prune]
-        scan.stale_decisions.cleanup_presets
+        pruned = result.stale_decisions.prune if @options[:prune]
+        result.stale_decisions.cleanup_presets
 
         # Nothing is written until boot, scan and preset loading all succeed.
-        allowlist.save(Scan::ALLOWED_DIR, ruby_version: RUBY_VERSION, rails_version: scan.rails_version)
-        todolist.save(Scan::TODO_FILE) if pruned && pruned > 0
-        File.write(Scan::CONFIG_FILE, <<~COMMENTS + data.to_yaml)
+        allowlist.save(Evaluation::ALLOWED_DIR, ruby_version: RUBY_VERSION, rails_version: result.rails_version)
+        todolist.save(Evaluation::TODO_FILE) if pruned && pruned > 0
+        File.write(Evaluation::CONFIG_FILE, <<~COMMENTS + data.to_yaml)
           # Explicit source approvals live in .monkey_control/allowed/<source>.yml.
           # init --force merges approvals and preserves todo debt and config settings.
           # Unknown files in allowed/ must be moved aside manually before initialization.
@@ -72,13 +71,13 @@ module MonkeyControl
               rails: curated Ruby and Rails baseline shipped with this gem.
           MESSAGE
         end
-        existing = File.exist?(Scan::CONFIG_FILE)
+        existing = File.exist?(Evaluation::CONFIG_FILE)
         if existing && !@options[:force]
-          raise ConfigError, "#{Scan::CONFIG_FILE} already exists; use --force to merge explicit approvals and preserve todo."
+          raise ConfigError, "#{Evaluation::CONFIG_FILE} already exists; use --force to merge explicit approvals and preserve todo."
         end
         # Validate before reading again so malformed config uses the usual error message.
-        Config.load(Scan::CONFIG_FILE) if existing
-        data = existing ? YAML.safe_load_file(Scan::CONFIG_FILE) || {} : {}
+        Config.load(Evaluation::CONFIG_FILE) if existing
+        data = existing ? YAML.safe_load_file(Evaluation::CONFIG_FILE) || {} : {}
         rails_app = File.file?("config/environment.rb")
         data["preset"] = @options[:preset]
         data["bootstrap"] = @options[:bootstrap] || data["bootstrap"] || (rails_app ? "rails" : "bundler")

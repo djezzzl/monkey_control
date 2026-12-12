@@ -3,6 +3,7 @@
 require_relative "snapshot"
 
 module MonkeyControl
+  # @api private; see docs/api.md for the public API.
   class Scanner
     # Reflect through Ruby's own implementations: any loaded class may redefine
     # `name`, `method`, `ancestors`... for its own purposes.

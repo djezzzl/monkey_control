@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module MonkeyControl
+  # @api public: a finding; see docs/api.md.
   class Violation
     # ancestor: included/prepended; singleton_ancestor: extended.
     MIXIN_TYPES = %i[ancestor singleton_ancestor].freeze

@@ -7,6 +7,7 @@ require_relative "schema"
 require_relative "implementation"
 
 module MonkeyControl
+  # @api private; see docs/api.md for the public API.
   class Allowlist
     Entry = Data.define(:class_name, :type, :name, :source_location, :implementation, :origin) do
       def initialize(class_name:, type:, name:, source_location:, implementation: nil, origin: nil)
