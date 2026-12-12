@@ -10,6 +10,31 @@ module MonkeyControl
   module Schema
     VERSIONS = [nil, 1].freeze
 
+    def self.with_file_errors(path, kind:)
+      yield
+    rescue Errno::EISDIR, Errno::EACCES, Errno::EPERM, Errno::ENOTDIR, Errno::ELOOP, Errno::ENOENT => e
+      raise ConfigError, "Cannot read #{kind} input #{path}: #{e.message}. " \
+        "Check that the path exists, is the expected file type, and has readable/searchable permissions."
+    end
+
+    def self.load_file(path, kind:, permitted_classes: [])
+      with_file_errors(path, kind: kind) do
+        unless File.stat(path).file?
+          raise ConfigError, "Invalid #{kind} input #{path}: expected a regular file. Move it aside or replace it with a readable YAML file."
+        end
+        YAML.safe_load_file(path, permitted_classes: permitted_classes)
+      end
+    end
+
+    def self.path_exists?(path, kind:)
+      with_file_errors(path, kind: kind) do
+        File.stat(path)
+        true
+      rescue Errno::ENOENT
+        false
+      end
+    end
+
     def self.supported?(data)
       data.is_a?(Hash) && data["entries"].is_a?(Array) && VERSIONS.include?(data["version"])
     end
@@ -22,7 +47,7 @@ module MonkeyControl
 
     def self.load_entries(path, kind:, required:, permitted_classes: [Symbol])
       data = begin
-        YAML.safe_load_file(path, permitted_classes: permitted_classes)
+        load_file(path, kind: kind, permitted_classes: permitted_classes)
       rescue Psych::Exception => e
         raise ConfigError, "Malformed #{kind} file #{path}: #{e.message}"
       end

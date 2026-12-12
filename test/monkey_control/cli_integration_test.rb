@@ -58,6 +58,69 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     end
   end
 
+  def test_unreadable_approval_directory_is_a_user_error
+    write_config("bootstrap: rails\n")
+    dir = File.join(@tmpdir, ".monkey_control/allowed")
+    FileUtils.mkdir_p(dir)
+    File.chmod(0, dir)
+    skip "This user can read permission-denied directories" if File.readable?(dir)
+
+    [%w[check], %w[review], %w[init --force --preset current]].each do |args|
+      _stdout, stderr, status = run_cli(*args)
+      assert_equal 2, status.exitstatus, "#{args.join(" ")}: #{stderr}"
+      assert_includes stderr, dir.delete_prefix("#{@tmpdir}/")
+      assert_match(/permissions/i, stderr)
+    end
+  ensure
+    File.chmod(0o700, dir) if dir && File.directory?(dir)
+  end
+
+  def test_directory_inputs_are_user_errors_without_writes
+    paths = %w[.monkey_control.yml .monkey_control/todo.yml .monkey_control/allowed/application.yml]
+    paths.each do |relative|
+      write_config("bootstrap: rails\n")
+      path = File.join(@tmpdir, relative)
+      File.unlink(path) if File.file?(path)
+      FileUtils.mkdir_p(path)
+      before = project_state
+
+      [%w[check], %w[review], %w[init --force --preset current]].each do |args|
+        stdout, stderr, status = run_cli(*args)
+        assert_equal 2, status.exitstatus, "#{relative}: #{args.join(" ")}: #{stdout}#{stderr}"
+        assert_includes stderr, File.basename(relative)
+        refute_includes stderr, "Unexpected error"
+        assert_match(/regular file|Move.*aside/i, stderr)
+        assert_equal before, project_state
+      end
+      Dir.rmdir(path)
+    end
+  end
+
+  def test_unreadable_inputs_are_user_errors_without_writes
+    paths = %w[.monkey_control.yml .monkey_control/todo.yml .monkey_control/allowed/application.yml]
+    paths.each do |relative|
+      write_config("bootstrap: rails\n")
+      path = File.join(@tmpdir, relative)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, "entries: []\n") unless relative == ".monkey_control.yml"
+      before = project_state
+      File.chmod(0, path)
+      skip "This user can read permission-denied files" if File.readable?(path)
+
+      [%w[check], %w[review], %w[init --force --preset current]].each do |args|
+        stdout, stderr, status = run_cli(*args)
+        assert_equal 2, status.exitstatus, "#{relative}: #{args.join(" ")}: #{stdout}#{stderr}"
+        assert_includes stderr, relative
+        assert_match(/permissions/i, stderr)
+        refute_includes stderr, "Unexpected error"
+      end
+      File.chmod(0o600, path)
+      assert_equal before, project_state
+    ensure
+      File.chmod(0o600, path) if path && File.file?(path)
+    end
+  end
+
   def test_verbose_help_and_version_options_are_accepted
     _stdout, stderr, status = run_cli("check", "--verbose")
     assert_equal 2, status.exitstatus

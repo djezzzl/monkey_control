@@ -29,6 +29,19 @@ class is reported as `native-extension`, but Ruby reflection cannot reliably
 distinguish an existing native method replaced by another native method.
 Tracked in [#17](https://github.com/djezzzl/monkey_control/issues/17).
 
+## Ruby method replaced by native code on a gem-owned class
+
+On classes owned by gems rather than Ruby core, a native method is attributed
+to the class owner because Ruby reflection does not identify the native library
+that supplied it. A different gem can therefore replace a Ruby method with
+native code without producing a cross-source finding.
+
+For example, `Oj.mimic_JSON` replaces `JSON.parse`, `generate`, `dump`, `load`,
+and `pretty_generate` with native methods, but those replacements go unreported.
+Other Ruby integration helpers may still be detected. A clean check does not
+mean these native replacements were inspected or approved; implementation
+tracking does not close this provenance gap.
+
 ## `STDOUT` preloads
 
 MonkeyControl reopens `STDOUT` to keep boot output out of the report, and

@@ -64,6 +64,7 @@ project.
 - [Curated baselines](docs/baselines.md): the shipped Ruby and Rails baselines and how they are selected and generated.
 - [Known limits](docs/known-limits.md): what a boot-time runtime scan cannot see.
 - [Design rationale](docs/design.md): why patches are judged by class ownership against a pristine Ruby process.
+- [Releasing](docs/releasing.md): the maintainer checklist for preparing, publishing, and verifying a gem release.
 
 ## MonkeyControl Pro
 

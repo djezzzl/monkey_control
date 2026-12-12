@@ -56,7 +56,9 @@ decisions. Tracking body changes is a separate, opt-in concern; see
 
 Presets only seed approvals during `init`. The `ruby` preset covers stock Ruby
 and reviewed standard libraries; `rails` uses a Rails baseline. After init,
-`check` and `review` use the stored decisions, not the preset catalogs.
+`check` and `review` use stored decisions and never seed approvals from presets.
+They may inspect a compatible baseline to classify legacy approval origins for
+[unused-decision maintenance](stale-decisions.md).
 
 ## Report, never guess
 

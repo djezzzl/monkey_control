@@ -38,7 +38,9 @@ Different dependency patch versions or application settings may still need revie
 Curated baselines intentionally contain no application approvals.
 
 Presets seed approvals **only during init**. Existing projects keep working:
-`check` and `review` use stored approvals and todo debt, not preset baselines.
+`check` and `review` use stored approvals and todo debt and never seed approvals
+from presets. They may inspect a compatible baseline to classify legacy approval
+origins for [unused-decision maintenance](stale-decisions.md).
 Reinitializing with `--force` requires a fresh explicit
 choice.
 
@@ -294,5 +296,8 @@ their entries become candidate approvals, not a security certification.
 `Presets.baselines_dirs` returns the ordered search paths. Instances capture
 these paths at construction; register before constructing a resolver.
 The explicit `Presets.new(baselines_dir: path)` override searches only that
-directory, useful for isolated generation and tests. Neither `check` nor `review`
-resolves presets, so stored approvals continue working without a provider.
+directory, useful for isolated generation and tests. `check` and `review` never
+seed approvals from presets, but may inspect a compatible baseline to classify
+legacy approval origins. An unavailable provider does not invalidate stored
+approvals; an available malformed baseline can still fail a scan. See
+[unused decisions](stale-decisions.md).
