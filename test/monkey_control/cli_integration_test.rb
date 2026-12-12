@@ -99,6 +99,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
   def test_leading_options_keep_their_order_after_the_command
     assert_equal %w[check --strict false --strict true],
       MonkeyControl::CLI.normalize_argv(%w[--strict false check --strict true])
+    assert_equal %w[review --gem version], MonkeyControl::CLI.normalize_argv(%w[--gem version review])
   end
 
   def test_invalid_option_is_a_user_error

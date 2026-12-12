@@ -52,7 +52,9 @@ module MonkeyControl
     # help with exit 0, so `--verbose check` would skip the check. Move only the
     # command name to the front, keeping option order (and override precedence).
     def self.normalize_argv(argv)
-      command_at = argv.index { |arg| all_commands.key?(arg) }
+      command_at = argv.each_index.find do |index|
+        all_commands.key?(argv[index]) && !(index.positive? && value_option?(argv[index - 1]))
+      end
       if command_at&.positive? && argv.first.start_with?("-")
         argv = [argv[command_at]] + argv[0...command_at] + argv[(command_at + 1)..]
       end
@@ -62,6 +64,12 @@ module MonkeyControl
       return ["help", argv.first] if argv.length > 1 && all_commands.key?(argv.first) && argv.intersect?(HELP_FLAGS)
 
       argv
+    end
+
+    # Options whose next argument is a value (e.g. `--gem check`), not a command.
+    def self.value_option?(arg)
+      all_commands.values.flat_map { |command| command.options.values }
+        .reject(&:boolean?).flat_map { |option| [option.switch_name, *option.aliases] }.include?(arg)
     end
 
     def self.start_with_exit_code(argv)
