@@ -20,4 +20,19 @@ class MonkeyControl::GemspecTest < Minitest::Test
     )
     assert_empty development_files
   end
+
+  def test_package_excludes_readme_and_docs_but_keeps_license
+    spec = Gem::Specification.load(File.expand_path("../../monkey_control.gemspec", __dir__))
+
+    refute_includes spec.files, "README.md"
+    assert_empty spec.files.grep(%r{\Adocs/})
+    assert_includes spec.files, "LICENSE.txt"
+  end
+
+  # RubyGems warns at build time when two metadata URIs repeat.
+  def test_metadata_uris_are_distinct
+    spec = Gem::Specification.load(File.expand_path("../../monkey_control.gemspec", __dir__))
+    uris = spec.metadata.select { |key, _| key.end_with?("_uri") }.values
+    assert_equal uris.uniq, uris
+  end
 end

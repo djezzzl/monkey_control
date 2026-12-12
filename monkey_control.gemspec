@@ -14,15 +14,15 @@ Gem::Specification.new do |spec|
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3.0"
 
-  spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = spec.homepage
   spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/master/CHANGELOG.md"
+  spec.metadata["documentation_uri"] = "#{spec.homepage}/tree/master/docs"
 
   gemspec = File.basename(__FILE__)
   spec.files = IO.popen(%w[git ls-files -z], chdir: __dir__, err: IO::NULL) do |ls|
     ls.readlines("\x0", chomp: true).reject do |f|
       (f == gemspec) ||
-        f.start_with?(*%w[bin/ Gemfile Rakefile .gitignore test/ .github/ .standard.yml docs/ AGENTS.md script/ provenance/])
+        f.start_with?(*%w[bin/ Gemfile Rakefile .gitignore test/ .github/ .standard.yml docs/ AGENTS.md script/ provenance/ README.md])
     end
   end
   spec.bindir = "exe"

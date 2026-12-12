@@ -5,6 +5,7 @@ require "open3"
 require "tmpdir"
 require "fileutils"
 require "json"
+require "monkey_control/cli"
 
 class MonkeyControl::CLIIntegrationTest < Minitest::Test
   MONKEY_CONTROL_EXE = File.expand_path("../../exe/monkey_control", __dir__)
@@ -46,6 +47,60 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     refute status.success?
     assert_equal 2, status.exitstatus
     assert_match(/no\s+\.monkey_control\.yml|monkey_control init/i, stderr + stdout)
+  end
+
+  def test_malformed_config_is_a_user_error
+    ["[]\n", "watch: true\n", "--- !ruby/object:Object {}\n"].each do |yaml|
+      write_config(yaml)
+      _stdout, stderr, status = run_cli("check")
+      assert_equal 2, status.exitstatus, "#{yaml.inspect}: #{stderr}"
+      refute_match(/Unexpected error/, stderr)
+    end
+  end
+
+  def test_verbose_help_and_version_options_are_accepted
+    _stdout, stderr, status = run_cli("check", "--verbose")
+    assert_equal 2, status.exitstatus
+    assert_match(/run `monkey_control init --preset/, stderr)
+
+    [%w[--verbose check], %w[--verbose true check]].each do |args|
+      _stdout, stderr, status = run_cli(*args)
+      assert_equal 2, status.exitstatus, args.join(" ")
+      assert_match(/run `monkey_control init --preset/, stderr)
+    end
+
+    stdout, _stderr, status = run_cli("check", "--help")
+    assert_equal 0, status.exitstatus
+    assert_match(/monkey_control check/, stdout)
+
+    stdout, _stderr, status = run_cli("--version")
+    assert_equal 0, status.exitstatus
+    assert_equal MonkeyControl::VERSION, stdout.strip
+
+    [%w[--verbose --version], %w[--verbose=true --version], %w[--verbose true -v], %w[--verbose f --version], %w[--verbose=FALSE -v]].each do |args|
+      stdout, _stderr, status = run_cli(*args)
+      assert_equal 0, status.exitstatus, args.join(" ")
+      assert_equal MonkeyControl::VERSION, stdout.strip
+    end
+
+    _stdout, _stderr, status = run_cli("--verbose-extra", "--version")
+    refute_equal 0, status.exitstatus
+  end
+
+  def test_verbose_uses_the_effective_value
+    assert MonkeyControl::CLI.verbose?(%w[check --verbose])
+    assert MonkeyControl::CLI.verbose?(%w[--verbose=true check])
+    refute MonkeyControl::CLI.verbose?(%w[check --verbose false])
+    refute MonkeyControl::CLI.verbose?(%w[check --verbose --no-verbose])
+    refute MonkeyControl::CLI.verbose?(%w[check --verbose f])
+    refute MonkeyControl::CLI.verbose?(%w[--verbose=FALSE check])
+  end
+
+  def test_leading_options_keep_their_order_after_the_command
+    assert_equal %w[check --strict false --strict true],
+      MonkeyControl::CLI.normalize_argv(%w[--strict false check --strict true])
+    assert_equal %w[review --gem version], MonkeyControl::CLI.normalize_argv(%w[--gem version review])
+    assert_raises(Thor::Error) { MonkeyControl::CLI.normalize_argv(%w[--verbose che]) }
   end
 
   def test_invalid_option_is_a_user_error
@@ -234,7 +289,9 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       "" => "Unrecognized allowlist schema",
       "version: 1\nentries:\n#{entry.sub("}", ", origin: core}")}" => 'Invalid approval origin "core"',
       "version: 1\nentries:\n  - {class: Array, type: instance_method}\n" =>
-        "Malformed allowlist file #{path}: entry 1 must be a mapping with class, type, name."
+        "Malformed allowlist file #{path}: entry 1 must be a mapping with class, type, name.",
+      "version: 1\nentries:\n  - {class: Array, type: instance_method, name: ghost, source_location: true}\n" =>
+        "Invalid source_location true in allowlist file #{path}: entry 1; expected null or [path, line]."
     }.each do |body, message|
       File.write(path, body)
 
@@ -505,7 +562,9 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     append_boot("puts 'booting init'\n")
     stdout, stderr, status = run_cli("init", "--preset", "current")
     assert_equal 0, status.exitstatus, stderr
-    assert_match(/allowed.*review/i, stdout)
+    assert_match(/allowed; 0 need review\./, stdout)
+    refute_includes stdout, "Need review by source"
+    refute_includes stdout, "Next:"
     refute_includes stdout, "booting init"
     assert_includes stderr, "booting init"
     config = YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))
@@ -564,6 +623,9 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     stdout, stderr, status = run_cli("init", "--preset", "none")
     assert_equal 0, status.exitstatus, stderr
     assert_match(/0 allowed/, stdout)
+    assert_match(/^Need review by source:\n  \S+: \d+\n/, stdout)
+    assert_match(/^  application: \d+$/, stdout)
+    assert_includes stdout, "Next: run `monkey_control check` to list them, then `monkey_control review --gem SOURCE`"
     assert_equal "none", YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))["preset"]
     Dir.glob(File.join(@tmpdir, ".monkey_control/allowed/*.yml")).each do |path|
       assert_empty YAML.safe_load_file(path).fetch("entries")

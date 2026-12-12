@@ -124,7 +124,8 @@ The code lives in `lib/monkey_control/`:
 - Some existing README sections predate this rule; they are moved to `docs/`
   in dedicated pull requests. Do not move them as a side effect of unrelated
   work.
-- Use relative links between docs. `docs/` is excluded from the packaged gem.
+- Use relative links between README and docs. `README.md` and `docs/` are
+  excluded from the packaged gem.
 - Do not commit planning or working notes (agent plans, specs, scratch files).
   Record decisions in pull request descriptions and lasting documentation in
   `docs/`.

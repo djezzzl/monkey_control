@@ -34,7 +34,10 @@ strict_stale: false
 | `strict_stale` | Also fail on [unused decisions](stale-decisions.md) when `strict` is on; default `false` |
 
 `strict`, `strict_todo`, `track_changes`, `strict_changes`, and `strict_stale` must be YAML
-booleans, not strings or null; anything else exits with status **2**.
+booleans, not strings or null; anything else exits with status **2**. The file
+must be a mapping, `watch` a mapping, and `require_paths` and
+`watch.exclude_gems` a string or a list of strings. Unparseable YAML, or YAML
+that needs Ruby objects, also exits with status **2**.
 
 For Rails, use `bootstrap: rails`; its bootstrap loads the app without
 `require_paths`. The preset is still your explicit choice. Presets seed
@@ -60,7 +63,8 @@ an entry may also carry an optional
 
 Use the CLI to maintain these files. Every command rejects approval, todo, and
 baseline files with an unsupported `version` (only `1` or none is understood),
-a missing or non-array `entries`, or malformed entries, exiting with status
+a missing or non-array `entries`, or malformed entries (including a
+`source_location` that is neither null nor a `[path, line]` pair), exiting with status
 **2** rather than honoring decisions it cannot interpret. Repeated saves
 preserve entry order and leave unchanged approval files untouched.
 

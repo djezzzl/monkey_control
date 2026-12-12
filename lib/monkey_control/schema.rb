@@ -14,6 +14,12 @@ module MonkeyControl
       data.is_a?(Hash) && data["entries"].is_a?(Array) && VERSIONS.include?(data["version"])
     end
 
+    # Stored locations are either absent or the [path, line] pair that
+    # Method#source_location returns.
+    def self.source_location?(value)
+      value.nil? || (value.is_a?(Array) && value.length == 2 && value[0].is_a?(String) && value[1].is_a?(Integer))
+    end
+
     def self.load_entries(path, kind:, required:, permitted_classes: [Symbol])
       data = begin
         YAML.safe_load_file(path, permitted_classes: permitted_classes)
@@ -33,6 +39,10 @@ module MonkeyControl
         end
         unless Violation::VALID_TYPES.include?(raw.fetch("type").to_sym)
           raise ConfigError, "Invalid patch type #{raw["type"].inspect} in #{kind} file #{path}: entry #{index + 1}."
+        end
+        unless source_location?(raw["source_location"])
+          raise ConfigError, "Invalid source_location #{raw["source_location"].inspect} in #{kind} file #{path}: " \
+            "entry #{index + 1}; expected null or [path, line]."
         end
         if kind == "allowlist" && raw.key?("origin") && !%w[explicit ruby rails].include?(raw["origin"])
           raise ConfigError, "Invalid approval origin #{raw["origin"].inspect} in #{path}: entry #{index + 1}."

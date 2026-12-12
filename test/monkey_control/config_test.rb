@@ -53,12 +53,27 @@ class MonkeyControl::ConfigTest < Minitest::Test
     err = assert_raises(MonkeyControl::ConfigError) do
       MonkeyControl::Config.load(File.join(@tmpdir, "nonexistent.yml"))
     end
-    assert_match(/run `monkey_control init`/i, err.message)
+    assert_match(/run `monkey_control init --preset PRESET` \(PRESET is one of: \w+(, \w+)+\)/, err.message)
   end
 
   def test_raises_on_malformed_yaml
     File.write(@path, "preset: [unclosed")
     assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Config.load(@path) }
+  end
+
+  def test_rejects_malformed_shapes_and_unsafe_yaml_as_config_errors
+    {
+      "[]\n" => /expected a mapping/,
+      "false\n" => /expected a mapping/,
+      "watch: true\n" => /Invalid watch true/,
+      "--- !ruby/object:Object {}\n" => /Malformed \.monkey_control\.yml/,
+      "require_paths: {a: 1}\n" => /Invalid require_paths/,
+      "watch:\n  exclude_gems: [1]\n" => /Invalid watch\.exclude_gems/
+    }.each do |yaml, message|
+      File.write(@path, yaml)
+      err = assert_raises(MonkeyControl::ConfigError, yaml) { MonkeyControl::Config.load(@path) }
+      assert_match message, err.message
+    end
   end
 
   def test_validates_preset
