@@ -11,12 +11,22 @@ module MonkeyControl
       ruby_version:, rails_version:, owners:, preset: nil, baseline: nil)
       @allowlist = allowlist
       @todolist = todolist
+      @excluded_sources = excluded_sources
+      @ruby_version = ruby_version
+      @rails_version = rails_version
       observed = patches.to_h { |patch| [[patch.class_name, patch.type, patch.name, patch.source.key], true] }
       @observed = observed
       @preset_entries = []
       preset_identities = {}
+      explicit_identities = allowlist.gems.flat_map do |gem|
+        allowlist.entries_for(gem).select { |entry| entry.origin == "explicit" }.map do |entry|
+          [[entry.class_name, entry.type, entry.name, gem], true]
+        end
+      end.to_h
       allowlist.gems.each do |gem|
         allowlist.entries_for(gem).each do |entry|
+          next if explicit_identities.key?([entry.class_name, entry.type, entry.name, gem])
+
           origin = if CURATED_PRESETS.include?(entry.origin)
             entry.origin
           elsif entry.origin.nil? && CURATED_PRESETS.include?(preset)
@@ -43,7 +53,9 @@ module MonkeyControl
         next [] unless allowlist.runtime_compatible?(gem, ruby_version: ruby_version, rails_version: rails_version)
 
         allowlist.entries_for(gem).filter_map do |entry|
-          next if preset_identities.key?([entry.class_name, entry.type, entry.name, gem])
+          identity = [entry.class_name, entry.type, entry.name, gem]
+          next if preset_identities.key?(identity)
+          next if explicit_identities.key?(identity) && entry.origin != "explicit"
 
           warning(entry, gem, :stale_approval) if eligible.call(entry, gem)
         end
@@ -56,6 +68,8 @@ module MonkeyControl
     def cleanup_presets(gem: nil, class_name: nil)
       @preset_entries.each do |source, entry, origin|
         next unless selected?(source, entry.class_name, gem, class_name)
+        next if @excluded_sources.include?(source)
+        next unless @allowlist.runtime_compatible?(source, ruby_version: @ruby_version, rails_version: @rails_version)
 
         if @observed.key?([entry.class_name, entry.type, entry.name, source])
           if entry.origin.nil?

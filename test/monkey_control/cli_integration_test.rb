@@ -536,6 +536,40 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal ["user_approval"], allowed_entries.map { |e| e["name"] }
   end
 
+  def test_refresh_preserves_preset_origin_and_silent_cleanup
+    seed_baseline([patch_entry], preset: "core")
+    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    assert_equal 0, status.exitstatus, stderr
+    write_config("preset: core\nbootstrap: rails\ntrack_changes: true\nstrict_stale: true\n")
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application",
+      "--batch", "allow", "--refresh-fingerprints")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal "core", allowed_entries.first["origin"]
+    append_boot("class Array; def dummy_rails_app_sum_squares; :changed; end; end\n")
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal "core", allowed_entries.first["origin"]
+    append_boot("Array.send(:remove_method, :dummy_rails_app_sum_squares)\n")
+    refute reported.any? { |v| v["status"] == "stale_approval" }
+  end
+
+  def test_automatic_cleanup_does_not_retag_other_runtime_files
+    seed_baseline([patch_entry], preset: "core")
+    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    assert_equal 0, status.exitstatus, stderr
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    data = YAML.safe_load_file(path)
+    data["ruby"] = "0.0.0"
+    data["entries"] << patch_entry("preset_gone", origin: "core").except("source_gem")
+    data["entries"] << patch_entry("user_gone", origin: "explicit").except("source_gem")
+    File.write(path, data.to_yaml)
+    before = File.read(path)
+    _stdout, stderr, status = run_cli("review", "--class", "Array", input: "q\n")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal before, File.read(path)
+    refute reported.any? { |v| v["status"] == "stale_approval" }
+  end
+
   def test_legacy_preset_approvals_are_inferred_and_review_cleans_them
     seed_baseline([patch_entry])
     _stdout, stderr, status = run_cli("init", "--preset", "rails")

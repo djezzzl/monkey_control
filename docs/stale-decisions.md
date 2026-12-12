@@ -53,15 +53,21 @@ baseline, not the entire catalog. Copied approvals carry `origin: core` or
 
 These library-managed approvals never appear as unused in `check`, and never
 fail `strict_stale`. At the end of **every successful initialization**, unused
-preset-origin approvals are automatically removed, without requiring `--prune`
-or emitting redundant-decision warnings. Review also silently maintains them,
+preset-origin approvals in the compatible, non-excluded scope are automatically
+removed, without requiring `--prune` or emitting redundant-decision warnings.
+Review also silently maintains them,
 honoring `--gem` and `--class`. Unlike explicit decision pruning, this cleanup
 can remove unused preset entries for unloaded sources: initialization can
-regenerate library defaults from the selected baseline.
+regenerate library defaults from the selected baseline. Excluded sources and
+files recorded for another runtime are retained, not treated as absent.
 
-Manual approval through review, or initialization with `current`, records
+New manual approval through review, or initialization with `current`, records
 `origin: explicit`. It remains user-owned and eligible for stale reporting even
 when its identity also appears in a baseline. Presets never create todo debt.
+Refreshing fingerprints or re-approving an existing approval preserves its
+origin. If duplicate entries share an identity, any explicit entry takes
+precedence: automatic preset cleanup neither removes nor replaces that
+identity, and only its explicit entries can produce stale warnings.
 
 Legacy files without `origin` are supported. With a configured curated preset,
 identities matching its compatible baseline are treated as preset-managed and

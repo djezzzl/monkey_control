@@ -38,7 +38,9 @@ module MonkeyControl
                         source_location: patch.source_location}
           case action
           when "allow"
-            allowlist.replace(**attributes, gem: patch.source_gem, implementation: patch.implementation, origin: "explicit")
+            previous = allowlist.entry_for(patch.class_name, patch.type, patch.name, patch.source_gem)
+            allowlist.replace(**attributes, gem: patch.source_gem, implementation: patch.implementation,
+              origin: previous&.origin || "explicit")
             todolist.remove(patch.class_name, patch.type, patch.name, patch.source_gem)
           when "todo"
             allowlist.remove(patch.class_name, patch.type, patch.name, patch.source_gem)

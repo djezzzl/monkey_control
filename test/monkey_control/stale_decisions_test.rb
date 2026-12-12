@@ -55,6 +55,32 @@ class MonkeyControl::StaleDecisionsTest < Minitest::Test
     assert @todo.present?("String", :singleton_method, :live, "patcher")
   end
 
+  def test_preset_cleanup_preserves_excluded_and_other_runtime_decisions
+    @allowlist.add(gem: "patcher", class_name: "String", type: :instance_method,
+      name: :gone, source_location: nil, origin: "core")
+    detect(excluded: ["patcher"]).cleanup_presets
+    assert @allowlist.allowed?("String", :instance_method, :gone, "patcher")
+    @allowlist.remember_file("patcher", {"ruby" => "0.0.0"})
+    detect.cleanup_presets
+    assert @allowlist.allowed?("String", :instance_method, :gone, "patcher")
+  end
+
+  def test_explicit_duplicate_is_not_suppressed_or_replaced_by_preset_cleanup
+    @allowlist.add(gem: "patcher", class_name: "String", type: :instance_method,
+      name: :gone, source_location: nil, origin: "core")
+    add("patcher", :gone)
+    @allowlist.add(gem: "patcher", class_name: "String", type: :instance_method,
+      name: :gone, source_location: nil, origin: "explicit", implementation: {"fingerprint" => "manual"})
+    stale = MonkeyControl::StaleDecisions.new(allowlist: @allowlist, todolist: @todo,
+      snapshot: @snapshot, patches: [], loaded_sources: ["patcher"], excluded_sources: [],
+      ruby_version: RUBY_VERSION, rails_version: nil, owners: {"String" => MonkeyControl::Source::CORE},
+      preset: "core", baseline: @allowlist)
+    assert_equal [:gone], stale.warnings.map(&:name)
+    stale.cleanup_presets
+    assert_equal 3, @allowlist.entries_for("patcher").length
+    assert_equal "manual", @allowlist.entry_for("String", :instance_method, :gone, "patcher").implementation["fingerprint"]
+  end
+
   def test_manual_approval_matching_a_baseline_is_still_reported
     @allowlist.add(gem: "patcher", class_name: "String", type: :instance_method,
       name: :gone, source_location: nil, origin: "explicit")
