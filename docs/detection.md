@@ -6,7 +6,10 @@ and methods in anonymous included/prepended modules, even shadowed anonymous
 definitions. It compares each method or mixin's source with the class owner's
 source. Application-owned classes are ignored: a gem generating methods on
 your own model is not a patch to someone else's class. Application code reopening
-`Array`, however, is reported. There are no broad Rails namespace exemptions.
+`Array`, however, is reported. There are no broad Rails namespace exemptions;
+the one Rails-specific rule is that Rails' own wiring of your helpers into
+controllers' generated helper modules is not a patch (see
+[Rails helper wiring](baselines.md#rails-helper-wiring-is-not-a-patch)).
 
 See [known limits](known-limits.md) for what runtime reflection cannot see.
 

@@ -476,7 +476,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     File.write(File.join(@tmpdir, "config/environment.rb"), code, mode: "a")
   end
 
-  def seed_baseline(entries, preset: "rails")
+  def seed_baseline(entries, preset: "rails", rails: "8.0.0")
     dir = File.join(@tmpdir, "baselines")
     FileUtils.mkdir_p(dir)
     suffix = (preset == "rails") ? "-rails-8.0" : ""
@@ -491,7 +491,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     append_boot(<<~RUBY)
 
       require #{baseline_setup.dump}
-      module Rails; module VERSION; STRING = '8.0.0'; end; end
+      module Rails; module VERSION; STRING = #{rails.dump}; end; end
     RUBY
   end
 
@@ -662,7 +662,8 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
   end
 
   def test_refresh_preserves_unclassified_legacy_origin
-    seed_baseline([patch_entry], preset: "core")
+    # No Rails baseline supports Rails 7.1, so the origin can't be classified.
+    seed_baseline([patch_entry], preset: "core", rails: "7.1.0")
     _stdout, stderr, status = run_cli("init", "--preset", "core")
     assert_equal 0, status.exitstatus, stderr
     path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")

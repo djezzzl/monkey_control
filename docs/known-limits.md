@@ -7,8 +7,8 @@ MonkeyControl reports what runtime reflection can prove and says `unknown` or
 
 The free gem scans once, right after the application boots. Patches applied
 later (by code loaded lazily on first use, inside a request, or during a test
-run) are not seen. The `rails` bootstrap calls `eager_load!` to load
-autoloaded code first; the `bundler` bootstrap loads only `Bundler.require`
+run) are not seen. The `rails` bootstrap eager loads the application and
+frameworks first; the `bundler` bootstrap loads only `Bundler.require`
 and your `require_paths`, so require anything that patches during boot there.
 Scanning after a test suite has exercised the application is a MonkeyControl
 Pro feature.

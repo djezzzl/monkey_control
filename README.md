@@ -45,8 +45,8 @@ git add .monkey_control.yml .monkey_control/
 - `none`: approve nothing; review every finding yourself.
 - `current`: trust everything loaded now (not a curated safety judgment).
 - `core`: approve findings matching the free curated Ruby-library baseline.
-- `rails`: approve findings matching a curated Rails baseline from
-  **MonkeyControl Pro (paid)**.
+- `rails`: approve findings matching the free curated Ruby and Rails baseline
+  for your Ruby and Rails series (Ruby 3.3, 3.4, 4.0 with Rails 7.2, 8.0, 8.1).
 
 Run `bundle exec monkey_control check` in CI and after every dependency change.
 Commands boot and run your application's code, so use them only in a trusted
@@ -61,20 +61,20 @@ project.
 - [Checking and reviewing](docs/checking-and-reviewing.md): `check` output, JSON, exit statuses, and `review` actions and filters.
 - [Change tracking](docs/change-tracking.md): opt-in fingerprints that report changed implementations of approved methods.
 - [Unused decisions](docs/stale-decisions.md): reporting and safely pruning unused approvals and todo debt.
-- [Curated baselines](docs/baselines.md): how baselines are selected, generated, and provided by Pro.
+- [Curated baselines](docs/baselines.md): the shipped Ruby and Rails baselines and how they are selected and generated.
 - [Known limits](docs/known-limits.md): what a boot-time runtime scan cannot see.
 - [Design rationale](docs/design.md): why patches are judged by class ownership against a pristine Ruby process.
 
 ## MonkeyControl Pro
 
 MonkeyControl Pro is a separate paid product that adds curation and team
-workflow on top of this free core, such as curated Rails baselines, SARIF
-output, and scanning after a test suite runs. The free core never depends on it.
+workflow on top of this free core, such as SARIF output, scanning after a test
+suite runs, and baselines for popular gems. The free core never depends on it.
 
 ## Compatibility
 
 Ruby **>= 3.3**; CI covers Ruby **3.3, 3.4, and 4.0**. Rails applications are
-supported for free through the `rails` bootstrap.
+supported for free through the `rails` bootstrap and preset.
 
 ## Development
 

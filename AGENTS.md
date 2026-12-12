@@ -22,14 +22,16 @@ proprietary product.
 
 - Free: detection, scanning, source attribution, approvals and todo debt,
   `check`/`review`/`init`, Rails and Bundler boot, curated **core** (Ruby
-  plus reviewed stock standard-library requires) baselines, and the generic
-  baseline generator.
-- Pro: curation, interpretation, and team workflow, such as curated **Rails**
+  plus reviewed stock standard-library requires) and **Rails** (default
+  `rails new` app) baselines, and the baseline generators.
+- Pro: further curation, interpretation, and team workflow, such as SARIF
+  output, post-suite scanning, source diffs, curated verdicts, and popular-gem
   baselines.
-- Never add Pro features, proprietary code, curated Rails baselines, or Pro
-  implementation details here. Free features must not silently depend on Pro;
-  for example, `--preset rails` without a Pro baseline fails with guidance and
-  no fallback.
+- Never add Pro features, proprietary code, or Pro implementation details
+  here. Free features must not silently depend on Pro; for example, an
+  unsupported Ruby/Rails series fails `--preset rails` with free guidance and
+  no fallback. `Presets.register_baselines_dir` stays a generic extension
+  point.
 
 ## Development
 
@@ -45,9 +47,10 @@ bundle exec rake standard:fix  # autofix lint
   supported Ruby (3.3) too when touching version-sensitive reflection or Prism
   code.
 - After detection, provenance, scanning, bootstrap, generator, stock-library
-  list, or supported Ruby/dependency changes, run **Generate baselines** on your
-  branch with `commit_baselines: true` and review its commit. PR/master CI reuse
-  this workflow and fail with a diff when any shipped core baseline is stale.
+  list, or supported Ruby/Rails/dependency changes, run **Generate baselines** on
+  your branch with `commit_baselines: true` and review its commit. PR/master CI
+  reuse this workflow and fail with a diff when any shipped core or Rails
+  baseline is stale.
   Do not maintain a separate regeneration recipe; see [docs/baselines.md](docs/baselines.md).
 - CI and baseline generation pin exact Ruby patches and generation tool versions.
   Update those pins deliberately with the reviewed stock profiles and baselines,
@@ -75,7 +78,9 @@ The code lives in `lib/monkey_control/`:
   identities, stored decisions, and their strictly validated file formats.
 - `implementation.rb`: opt-in normalized Prism fingerprints.
 - `presets.rb`, `baselines/`, `baseline_generator*`: presets and curated
-  core baselines.
+  core and Rails baselines. Rails baselines come from
+  `script/generate_rails_baseline.rb` (not packaged), with each generating
+  app's Gemfile and lock recorded in `provenance/`.
 - `reporter.rb`: human and JSON output.
 
 ### Code rules
