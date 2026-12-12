@@ -21,6 +21,8 @@ module MonkeyControl
 
     map VERSION_FLAGS => :version
 
+    VERBOSE_ARGS = %w[--verbose --verbose=true --verbose=false --no-verbose --skip-verbose].freeze
+
     # Effective --verbose value; the last occurrence wins, like Thor's parser.
     def self.verbose?(argv)
       verbose = false
@@ -36,7 +38,7 @@ module MonkeyControl
 
     def self.verbose_argument?(argv, index)
       arg = argv[index]
-      arg.start_with?("--verbose", "--no-verbose", "--skip-verbose") ||
+      VERBOSE_ARGS.include?(arg) ||
         (%w[true false].include?(arg) && index.positive? && argv[index - 1] == "--verbose")
     end
 

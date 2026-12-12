@@ -82,6 +82,9 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       assert_equal 0, status.exitstatus, args.join(" ")
       assert_equal MonkeyControl::VERSION, stdout.strip
     end
+
+    _stdout, _stderr, status = run_cli("--verbose-extra", "--version")
+    refute_equal 0, status.exitstatus
   end
 
   def test_verbose_uses_the_effective_value
