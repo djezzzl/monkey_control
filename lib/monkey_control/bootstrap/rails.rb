@@ -3,6 +3,11 @@
 module MonkeyControl
   module Bootstrap
     class Rails
+      # Application classes may redefine these for domain purposes.
+      SUBMODULE = Module.instance_method(:<)
+      NAME = Module.instance_method(:name)
+      ANCESTORS = Module.instance_method(:ancestors)
+
       def initialize(config:, app_root:)
         @config = config
         @app_root = app_root
@@ -38,23 +43,26 @@ module MonkeyControl
       def wired_mixins
         return [] unless defined?(::AbstractController::Helpers)
 
-        ObjectSpace.each_object(Class).select { |klass| klass < ::AbstractController::Helpers }.flat_map do |klass|
+        helpers = ::AbstractController::Helpers
+        ObjectSpace.each_object(Class).select { |klass| SUBMODULE.bind_call(klass, helpers) }.flat_map do |klass|
           container = klass._helpers if klass.respond_to?(:_helpers)
+          container_name = NAME.bind_call(container) if container.is_a?(Module)
           paths = klass.respond_to?(:helpers_path) ? Array(klass.helpers_path) : []
-          next [] unless container&.name && paths.any?
+          next [] unless container_name && paths.any?
 
           prefixes = paths.map { |path| File.join(File.expand_path(path.to_s), "") }
-          container.ancestors.filter_map do |helper|
-            file = helper_file(helper)
-            [container.name, helper.name] if file && prefixes.any? { |prefix| file.start_with?(prefix) }
+          ANCESTORS.bind_call(container).filter_map do |helper|
+            name = NAME.bind_call(helper)
+            file = helper_file(name)
+            [container_name, name] if file && prefixes.any? { |prefix| file.start_with?(prefix) }
           end
         end.uniq
       end
 
       private
 
-      def helper_file(helper)
-        helper.name && Object.const_source_location(helper.name)&.first
+      def helper_file(name)
+        name && Object.const_source_location(name)&.first
       rescue NameError
         nil
       end
@@ -71,7 +79,10 @@ module MonkeyControl
         app = ::Rails.application if defined?(::Rails.application)
         return if app.nil? || app.initialized?
 
-        app.class.initializer(:monkey_control_eager_load, before: :eager_load!) do |application|
+        # An explicit `after` stops Rails from making this depend on the app's
+        # own last initializer, which may itself run after eager loading.
+        app.class.initializer(:monkey_control_eager_load,
+          after: :load_environment_config, before: :eager_load!) do |application|
           application.config.eager_load = true
         end
       end

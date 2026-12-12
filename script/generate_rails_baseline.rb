@@ -141,6 +141,15 @@ Dir.mktmpdir("monkey-control-rails") do |tmp|
       "commit_baselines: true, then review the committed diff."
   end
 
+  # An application initializer that runs after eager loading must not make the
+  # bootstrap's forced eager loading cyclic.
+  application = File.join(app, "config/application.rb")
+  source = File.read(application)
+  probed = source.sub(/^(  class Application < Rails::Application\n)/) do
+    "#{$1}    initializer(:monkey_control_probe, after: :eager_load!) {}\n"
+  end
+  abort "Cannot find the Application class in #{application}" if probed == source
+  File.write(application, probed)
   cli = ->(*args, env: {}, exit_status: 0) { run.call("-S", "bundle", "exec", "monkey_control", *args, chdir: app, env: env, exit_status: exit_status) }
   summary = cli.call("init", "--preset", "rails")
   abort "init --preset rails left findings to review:\n#{cli.call("check", exit_status: 1)}" unless summary.include?(" 0 need review.")

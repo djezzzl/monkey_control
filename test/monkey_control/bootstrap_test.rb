@@ -96,6 +96,8 @@ class MonkeyControl::BootstrapTest < Minitest::Test
       AbstractController.const_set(:Helpers, Module.new)
       controller = Class.new { include AbstractController::Helpers }
       Object.const_set(:FakeController, controller)
+      # Application classes may define `<` for their own comparisons.
+      Object.const_set(:Version, Class.new { def self.<(other) = raise(ArgumentError, "not a version") })
       controller.const_set(:HelperMethods, Module.new { include ApplicationHelper, OtherHelper })
       controller.define_singleton_method(:_helpers) { controller::HelperMethods }
       controller.define_singleton_method(:helpers_path) { [helpers] }
@@ -137,7 +139,7 @@ class MonkeyControl::BootstrapTest < Minitest::Test
         MonkeyControl::Bootstrap.create_for(config, app_root: dir).load!
 
         registered = Rails::Application.initializers.map { |name, options, _| [name, options] }
-        expected = initialized ? [] : [[:monkey_control_eager_load, {before: :eager_load!}]]
+        expected = initialized ? [] : [[:monkey_control_eager_load, {after: :load_environment_config, before: :eager_load!}]]
         raise "registered #{registered.inspect}" unless registered == expected
         raise "eager_load is #{Rails.application.config.eager_load}" unless Rails.application.config.eager_load == !initialized
         loads = Object.const_get(:APPLICATION_LOADS).size
