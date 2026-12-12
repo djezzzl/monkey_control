@@ -61,6 +61,8 @@ module MonkeyControl
     option :class, type: :string, desc: "Only review violations on this class"
     option :batch, type: :string, enum: %w[allow todo], desc: "Bulk action (requires --gem, --class, or explicit --all)"
     option :all, type: :boolean, default: false, desc: "Explicitly permit an unfiltered --batch allow|todo"
+    option :refresh_fingerprints, type: :boolean, default: false,
+      desc: "Also review existing method approvals to explicitly capture fingerprints (requires track_changes)"
     def review
       require_relative "cli/review"
       Thread.current[:monkey_control_exit_code] =

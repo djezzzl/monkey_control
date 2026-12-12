@@ -249,4 +249,47 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     write_yaml("broken.yml", "version: 1\nentries: [\n  not yaml")
     assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Allowlist.load(@dir) }
   end
+
+  def test_implementation_metadata_round_trips_and_reapproval_replaces_identity
+    list = MonkeyControl::Allowlist.new
+    attributes = {gem: "application", class_name: "String", type: :instance_method, name: :sample}
+    old = {"fingerprint" => "prism-ast-v1:#{"a" * 64}", "version" => nil, "location" => ["old.rb", 1]}
+    current = old.merge("fingerprint" => "prism-ast-v1:#{"b" * 64}", "location" => ["new.rb", 2])
+    list.add(**attributes, source_location: ["old.rb", 1], implementation: old)
+    list.replace(**attributes, source_location: ["new.rb", 2], implementation: current)
+    list.save(@dir, ruby_version: "3.4.0", rails_version: nil)
+    loaded = MonkeyControl::Allowlist.load(@dir)
+    assert_equal 1, loaded.entries_for("application").length
+    assert_equal current, loaded.entry_for("String", :instance_method, :sample, "application").implementation
+  end
+
+  def test_malformed_optional_metadata_is_rejected
+    [false, "digest", {}, {"fingerprint" => "not-a-fingerprint"},
+      {"unavailable" => 1}, {"unavailable" => "missing", "location" => ["x.rb", "1"]}].each do |metadata|
+      write_yaml("application.yml", {"version" => 1, "entries" => [
+        {"class" => "String", "type" => "instance_method", "name" => "sample", "implementation" => metadata}
+      ]}.to_yaml)
+      assert_raises(MonkeyControl::ConfigError, metadata.inspect) { MonkeyControl::Allowlist.load(@dir) }
+    end
+  end
+
+  def test_generated_method_metadata_round_trips_with_nonpositive_source_lines
+    [0, -2].each do |line|
+      generated = Module.new
+      generated.module_eval("def sample; :generated; end", "template.erb", line) # standard:disable Style/EvalWithLocation
+      location = generated.instance_method(:sample).source_location
+      metadata = MonkeyControl::Implementation.new.capture(type: :instance_method, name: :sample,
+        source: MonkeyControl::Source::APPLICATION, location: location)
+      assert_equal line, location.last
+      assert metadata["unavailable"]
+
+      list = MonkeyControl::Allowlist.new
+      list.add(gem: "application", class_name: "String", type: :instance_method,
+        name: :sample, source_location: location, implementation: metadata)
+      list.save(@dir, ruby_version: RUBY_VERSION, rails_version: nil)
+
+      loaded = MonkeyControl::Allowlist.load(@dir)
+      assert_equal metadata, loaded.entry_for("String", :instance_method, :sample, "application").implementation
+    end
+  end
 end

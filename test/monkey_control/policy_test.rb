@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "tmpdir"
 
 class MonkeyControl::PolicyTest < Minitest::Test
   FakeSpec = Struct.new(:name, :full_gem_path)
@@ -57,7 +58,7 @@ class MonkeyControl::PolicyTest < Minitest::Test
     MonkeyControl::Snapshot.new(classes: entries.to_h { |e| [e.name, e] })
   end
 
-  def violations(*entries, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new, excluded_sources: [])
+  def violations(*entries, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new, excluded_sources: [], **options)
     snap = snapshot(*entries)
     provenance = MonkeyControl::Provenance.new(
       snapshot: snap,
@@ -66,7 +67,104 @@ class MonkeyControl::PolicyTest < Minitest::Test
       constant_locator: @constant_files.method(:[])
     )
     MonkeyControl::Policy.new(snapshot: snap, allowlist: allowlist, todolist: todo, provenance: provenance,
-      excluded_sources: excluded_sources).violations
+      excluded_sources: excluded_sources, **options).violations
+  end
+
+  def test_changed_approval_is_a_separate_status_not_a_todo_warning
+    @pristine = snapshot(entry("String"))
+    old = {"fingerprint" => "prism-ast-v1:#{"a" * 64}", "version" => "1.0", "location" => ["old.rb", 1]}
+    current = old.merge("fingerprint" => "prism-ast-v1:#{"b" * 64}", "version" => "2.0")
+    tracker = Object.new
+    tracker.define_singleton_method(:capture) { |**| current }
+    allowed = MonkeyControl::Allowlist.new
+    allowed.add(gem: "application", class_name: "String", type: :instance_method, name: :sample,
+      source_location: old["location"], implementation: old)
+    string = entry("String", instance_methods: {sample: ["/app/patch.rb", 1]})
+    assert_empty violations(string, allowlist: allowed)
+    changed = violations(string, allowlist: allowed, track_changes: true, implementation: tracker).fetch(0)
+    assert_equal :changed, changed.status
+    assert_equal :instance_method, changed.type
+    assert_equal :warning, changed.severity
+    assert_equal old, changed.previous_implementation
+    assert_equal current, changed.implementation
+    current["fingerprint"] = old["fingerprint"]
+    assert_empty violations(string, allowlist: allowed, track_changes: true, implementation: tracker)
+    current = {"version" => "3.0", "location" => old["location"], "unavailable" => "missing source"}
+    limitations = []
+    assert_empty violations(string, allowlist: allowed, track_changes: true, implementation: tracker,
+      on_unavailable: ->(_patch, reason) { limitations << reason })
+    assert_equal ["missing source"], limitations
+  end
+
+  def test_legacy_and_unavailable_fingerprints_are_not_changes_but_can_be_explicitly_refreshed
+    @pristine = snapshot(entry("String"))
+    allowed = MonkeyControl::Allowlist.new
+    allowed.add(gem: "application", class_name: "String", type: :instance_method, name: :sample, source_location: nil)
+    string = entry("String", instance_methods: {sample: ["/app/missing.rb", 1]})
+    assert_empty violations(string, allowlist: allowed, track_changes: true)
+    refreshed = violations(string, allowlist: allowed, track_changes: true, refresh_fingerprints: true).fetch(0)
+    assert_equal :refresh, refreshed.status
+    assert_nil refreshed.implementation["fingerprint"]
+    assert refreshed.implementation["unavailable"]
+  end
+
+  def with_colliding_implementations(type = :instance_method)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "patches.rb")
+      File.write(path, "def sample; :first; end\ndef sample; :second; end\n")
+      @pristine = snapshot(entry("String"))
+      @attribution = MonkeyControl::SourceAttribution.new(specs: [], app_root: dir, stdlib_dirs: [])
+      sources = [[:sample, [path, 1]], [:sample, [path, 2]]]
+      string = entry("String", anonymous_mixin_methods: {type => sources})
+      reversed = string.with(anonymous_mixin_methods: {type => sources.reverse})
+      yield dir, string, reversed
+    end
+  end
+
+  def test_shared_approval_identity_has_no_single_implementation_baseline
+    %i[instance_method singleton_method].each do |type|
+      with_colliding_implementations(type) do |dir, string, reversed|
+        disabled = violations(string)
+        assert_equal 2, disabled.length
+        assert disabled.all? { |patch| patch.implementation.nil? }
+
+        observed = violations(string, track_changes: true).uniq
+        assert_equal 1, observed.length
+        patch = observed.first
+        assert_nil patch.implementation["fingerprint"]
+        assert_match(/multiple implementations/, patch.implementation["unavailable"])
+        assert_equal patch.implementation, violations(reversed, track_changes: true).uniq.first.implementation
+
+        allowed = MonkeyControl::Allowlist.new
+        allowed.add(gem: patch.source_gem, class_name: patch.class_name, type: patch.type, name: patch.name,
+          source_location: patch.source_location, implementation: patch.implementation)
+        allowed.save(File.join(dir, "allowed"), ruby_version: RUBY_VERSION, rails_version: nil)
+        allowed = MonkeyControl::Allowlist.load(File.join(dir, "allowed"))
+        assert_empty violations(string, allowlist: allowed, track_changes: true)
+        assert_empty violations(reversed, allowlist: allowed, track_changes: true)
+      end
+    end
+  end
+
+  def test_existing_fingerprint_does_not_flag_colliding_anonymous_definitions_as_changes
+    with_colliding_implementations do |_dir, string, reversed|
+      source = string.anonymous_mixin_methods.fetch(:instance_method).first
+      single = string.with(anonymous_mixin_methods: {instance_method: [source]})
+      patch = violations(single, track_changes: true).fetch(0)
+      assert patch.implementation["fingerprint"]
+      allowed = MonkeyControl::Allowlist.new
+      allowed.add(gem: patch.source_gem, class_name: patch.class_name, type: patch.type, name: patch.name,
+        source_location: patch.source_location, implementation: patch.implementation)
+
+      limitations = []
+      assert_empty violations(string, allowlist: allowed, track_changes: true,
+        on_unavailable: ->(_patch, reason) { limitations << reason })
+      assert limitations.any? { |reason| reason.include?("multiple implementations") }
+      refreshed = violations(string, allowlist: allowed, track_changes: true, refresh_fingerprints: true).uniq.fetch(0)
+      assert_nil refreshed.implementation["fingerprint"]
+      assert_equal refreshed.implementation,
+        violations(reversed, allowlist: allowed, track_changes: true, refresh_fingerprints: true).uniq.fetch(0).implementation
+    end
   end
 
   def labels(list)

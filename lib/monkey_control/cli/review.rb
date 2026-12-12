@@ -15,11 +15,15 @@ module MonkeyControl
       def run
         validate_batch!
         config = Config.load(Scan::CONFIG_FILE)
+        if @options[:refresh_fingerprints] && !config.track_changes
+          raise ConfigError, "--refresh-fingerprints requires track_changes: true."
+        end
         Allowlist.validate_files!(Scan::ALLOWED_DIR)
         allowlist = Allowlist.load(Scan::ALLOWED_DIR)
         todolist = Todolist.load(Scan::TODO_FILE)
         scan = Scan.new(config, @stderr)
-        patches = scan.call(allowlist: allowlist, todolist: todolist).uniq.select do |patch|
+        patches = scan.call(allowlist: allowlist, todolist: todolist,
+          refresh_fingerprints: @options[:refresh_fingerprints]).uniq.select do |patch|
           (!filter?(:gem) || patch.source_gem == @options[:gem]) &&
             (!filter?(:class) || patch.class_name == @options[:class])
         end
@@ -32,9 +36,10 @@ module MonkeyControl
                         source_location: patch.source_location}
           case action
           when "allow"
-            allowlist.add(**attributes, gem: patch.source_gem)
+            allowlist.replace(**attributes, gem: patch.source_gem, implementation: patch.implementation)
             todolist.remove(patch.class_name, patch.type, patch.name, patch.source_gem)
           when "todo"
+            allowlist.remove(patch.class_name, patch.type, patch.name, patch.source_gem)
             todolist.add(**attributes, source_gem: patch.source_gem)
           end
         end
@@ -64,6 +69,13 @@ module MonkeyControl
       def prompt(patch)
         @stdout.puts "#{patch.class_name} #{patch.type} #{patch.name} (#{patch.source_gem}, #{patch.severity})"
         @stdout.puts "  #{patch.source_location.join(":")}" if patch.source_location
+        if patch.status != :unapproved
+          @stdout.puts "  #{patch.status}"
+          @stdout.puts "  previous: #{Implementation.describe(patch.previous_implementation)}"
+          @stdout.puts "  current: #{Implementation.describe(patch.implementation)}"
+        elsif patch.implementation
+          @stdout.puts "  current: #{Implementation.describe(patch.implementation)}"
+        end
         loop do
           @stdout.print "[a]llow, [t]odo, [s]kip, [q]uit, [?]help: "
           @stdout.flush
@@ -76,7 +88,7 @@ module MonkeyControl
           when "s" then return "skip"
           when "q" then return "quit"
           when "?"
-            @stdout.puts "allow approves this patch; todo records debt (a check warning); skip leaves it unapproved; quit saves progress."
+            @stdout.puts "allow approves this patch/current implementation; todo revokes any approval and records debt (a check warning); skip leaves the decision unchanged; quit saves progress."
           else
             @stdout.puts "Invalid action. Enter a, t, s, q, or ?."
           end
