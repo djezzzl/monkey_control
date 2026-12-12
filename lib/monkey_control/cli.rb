@@ -60,6 +60,11 @@ module MonkeyControl
       end
       others = argv.each_index.reject { |index| verbose_argument?(argv, index) }.map { |index| argv[index] }
       return ["version"] if others.any? && (others - VERSION_FLAGS).empty?
+      # Anything else Thor would still treat as a bare invocation (help, exit 0),
+      # such as an abbreviated command after an option, must not pass silently.
+      if argv.first.to_s.start_with?("-") && others.any? { |arg| !arg.start_with?("-") }
+        raise Thor::Error, "Could not find a command in #{argv.join(" ").inspect}; put options after a full command name, e.g. `monkey_control check --verbose`."
+      end
       # Thor only understands `help <command>`; accept the conventional `<command> --help` too.
       return ["help", argv.first] if argv.length > 1 && all_commands.key?(argv.first) && argv.intersect?(HELP_FLAGS)
 
