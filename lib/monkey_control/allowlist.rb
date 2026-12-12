@@ -99,6 +99,18 @@ module MonkeyControl
       end
     end
 
+    def mark_preset(entry, gem, preset)
+      position = @by_gem[gem].index { |candidate| candidate.equal?(entry) }
+      return unless position
+
+      updated = entry.with(origin: preset)
+      @by_gem[gem][position] = updated
+      key = [entry.class_name, entry.type, entry.name]
+      if @identities_by_gem[gem][key].equal?(entry)
+        @identities_by_gem[gem][key] = updated
+      end
+    end
+
     def entry_for(class_name, type, name, gem)
       @identities_by_gem[gem][[class_name, type, name]]
     end

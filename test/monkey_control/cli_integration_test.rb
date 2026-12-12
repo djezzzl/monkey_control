@@ -623,6 +623,27 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal ["explicit"], allowed_entries.map { |entry| entry["origin"] }
   end
 
+  def test_legacy_duplicate_migration_preserves_indexed_preset_fingerprint
+    seed_baseline([patch_entry], preset: "core")
+    tracking_config
+    approve_tracked_patch
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    data = YAML.safe_load_file(path)
+    managed = data["entries"].first.merge("origin" => "core")
+    legacy = managed.except("origin", "implementation").merge("source_location" => managed["source_location"]&.dup)
+    data["entries"] = [legacy, managed]
+    File.write(path, data.to_yaml)
+    write_config("preset: core\nbootstrap: rails\ntrack_changes: true\n")
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", input: "q\n")
+    assert_equal 0, status.exitstatus, stderr
+    entries = allowed_entries
+    assert_equal 2, entries.length
+    assert_equal %w[core core], entries.map { |entry| entry["origin"] }
+    assert_equal managed["implementation"], entries.last["implementation"]
+    change_tracked_patch
+    assert_equal "changed", find(reported, "Array", "dummy_rails_app_sum_squares")["status"]
+  end
+
   def test_legacy_preset_approvals_are_inferred_and_review_cleans_them
     seed_baseline([patch_entry])
     _stdout, stderr, status = run_cli("init", "--preset", "rails")

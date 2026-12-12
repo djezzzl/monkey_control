@@ -80,6 +80,9 @@ are retained without stale warnings rather than guessing their origin. New
 if its required curated baseline is unavailable; optional provenance lookup
 does not approve anything or provide a Rails fallback.
 
+Migration updates each entry in place, preserving duplicate entries, their
+order, and the fingerprint chosen by the identity index.
+
 Old files cannot reveal whether a matching approval was manually created or
 copied. To retain manual ownership, mark it `origin: explicit`. If configuration
 was switched away from a curated preset before this feature, run initialization

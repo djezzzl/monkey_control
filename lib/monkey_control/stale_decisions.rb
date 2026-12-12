@@ -73,8 +73,7 @@ module MonkeyControl
 
         if @observed.key?([entry.class_name, entry.type, entry.name, source])
           if entry.origin.nil?
-            @allowlist.replace(gem: source, class_name: entry.class_name, type: entry.type, name: entry.name,
-              source_location: entry.source_location, implementation: entry.implementation, origin: origin)
+            @allowlist.mark_preset(entry, source, origin)
           end
         else
           @allowlist.remove(entry.class_name, entry.type, entry.name, source)
