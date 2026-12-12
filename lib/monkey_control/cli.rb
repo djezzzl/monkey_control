@@ -21,16 +21,22 @@ module MonkeyControl
 
     map VERSION_FLAGS => :version
 
-    VERBOSE_ARGS = %w[--verbose --verbose=true --verbose=false --no-verbose --skip-verbose].freeze
+    # Boolean spellings Thor accepts for `--verbose VALUE` and `--verbose=VALUE`.
+    VERBOSE_TRUE = %w[true TRUE t T].freeze
+    VERBOSE_FALSE = %w[false FALSE f F].freeze
+    VERBOSE_ARGS = (%w[--verbose --no-verbose --skip-verbose] +
+      (VERBOSE_TRUE + VERBOSE_FALSE).map { |value| "--verbose=#{value}" }).freeze
 
     # Effective --verbose value; the last occurrence wins, like Thor's parser.
     def self.verbose?(argv)
       verbose = false
       argv.each_with_index do |arg, index|
-        case arg
-        when "--verbose" then verbose = argv[index + 1] != "false"
-        when "--verbose=true" then verbose = true
-        when "--verbose=false", "--no-verbose", "--skip-verbose" then verbose = false
+        if arg == "--verbose"
+          verbose = !VERBOSE_FALSE.include?(argv[index + 1])
+        elsif arg.start_with?("--verbose=")
+          verbose = VERBOSE_TRUE.include?(arg.delete_prefix("--verbose="))
+        elsif arg == "--no-verbose" || arg == "--skip-verbose"
+          verbose = false
         end
       end
       verbose
@@ -39,7 +45,7 @@ module MonkeyControl
     def self.verbose_argument?(argv, index)
       arg = argv[index]
       VERBOSE_ARGS.include?(arg) ||
-        (%w[true false].include?(arg) && index.positive? && argv[index - 1] == "--verbose")
+        ((VERBOSE_TRUE + VERBOSE_FALSE).include?(arg) && index.positive? && argv[index - 1] == "--verbose")
     end
 
     def self.start_with_exit_code(argv)
