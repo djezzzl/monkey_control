@@ -74,7 +74,7 @@ module MonkeyControl
 
     def save(path)
       serialized = entries.map { |e| serialize(e) }
-      return if File.file?(path) && @saved_entries == serialized
+      return if File.file?(path) && @saved_entries == Marshal.dump(serialized)
 
       FileUtils.mkdir_p(File.dirname(path))
       tmp = "#{path}.tmp"
@@ -88,7 +88,7 @@ module MonkeyControl
     end
 
     def remember_entries
-      @saved_entries = entries.map { |entry| serialize(entry) }
+      @saved_entries = Marshal.dump(entries.map { |entry| serialize(entry) })
     end
 
     private

@@ -18,7 +18,7 @@ module MonkeyControl
       @baselines_dirs = baselines_dir ? [baselines_dir] : self.class.baselines_dirs
     end
 
-    def find(preset:, ruby:, rails:)
+    def find(preset:, ruby:, rails:, required: true)
       return nil if preset == "current" || preset == "none"
 
       ruby_minor = minor_version(ruby)
@@ -27,9 +27,24 @@ module MonkeyControl
       candidates = (preset == "rails") ? find_rails_candidates : find_core_candidates
 
       candidate = best_candidate(candidates, ruby_minor: ruby_minor, rails_minor: rails_minor)
-      raise BaselineNotFoundError, baseline_not_found_message(preset, ruby, rails) if candidate.nil?
+      if candidate.nil? && required
+        raise BaselineNotFoundError, baseline_not_found_message(preset, ruby, rails)
+      end
 
       candidate
+    end
+
+    def allowlist(preset:, ruby:, rails:, required: true)
+      path = find(preset: preset, ruby: ruby, rails: rails, required: required)
+      return required ? Allowlist.new : nil unless path
+
+      list = Allowlist.new
+      Schema.load_entries(path, kind: "baseline", required: %w[class type name source_gem]).each do |raw|
+        type = raw.fetch("type").to_sym
+        list.add(gem: raw.fetch("source_gem"), class_name: raw.fetch("class"), type: type,
+          name: Allowlist.coerce_name(raw.fetch("name"), type), source_location: raw["source_location"])
+      end
+      list
     end
 
     def available

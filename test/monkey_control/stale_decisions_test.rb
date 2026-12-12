@@ -55,9 +55,69 @@ class MonkeyControl::StaleDecisionsTest < Minitest::Test
     assert @todo.present?("String", :singleton_method, :live, "patcher")
   end
 
+  def test_manual_approval_matching_a_baseline_is_still_reported
+    @allowlist.add(gem: "patcher", class_name: "String", type: :instance_method,
+      name: :gone, source_location: nil, origin: "explicit")
+    stale = MonkeyControl::StaleDecisions.new(allowlist: @allowlist, todolist: @todo,
+      snapshot: @snapshot, patches: [], loaded_sources: ["patcher"], excluded_sources: [],
+      ruby_version: RUBY_VERSION, rails_version: nil, owners: {"String" => MonkeyControl::Source::CORE},
+      preset: "core", baseline: @allowlist)
+    assert_equal [:gone], stale.warnings.map(&:name)
+    stale.cleanup_presets
+    assert @allowlist.allowed?("String", :instance_method, :gone, "patcher")
+  end
+
+  def test_preset_cleanup_honors_filters_and_migrates_used_legacy_entries
+    add("patcher", :gone)
+    add("patcher", :live)
+    patch = MonkeyControl::Policy::Patch.new(class_name: "String", type: :instance_method,
+      name: :live, source: MonkeyControl::Source.gem("patcher"), location: nil)
+    stale = MonkeyControl::StaleDecisions.new(allowlist: @allowlist, todolist: @todo,
+      snapshot: @snapshot, patches: [patch], loaded_sources: [], excluded_sources: [],
+      ruby_version: RUBY_VERSION, rails_version: nil, owners: {"String" => MonkeyControl::Source::CORE},
+      preset: "core", baseline: @allowlist)
+    assert_empty stale.warnings
+    stale.cleanup_presets(gem: "another_source")
+    assert_equal 2, @allowlist.entries_for("patcher").length
+    stale.cleanup_presets
+    assert_equal [:live], @allowlist.entries_for("patcher").map(&:name)
+    assert_equal "core", @allowlist.entries_for("patcher").first.origin
+  end
+
+  def test_missing_curated_baseline_preserves_unclassified_legacy_approvals
+    add("patcher", :gone)
+    stale = MonkeyControl::StaleDecisions.new(allowlist: @allowlist, todolist: @todo,
+      snapshot: @snapshot, patches: [], loaded_sources: ["patcher"], excluded_sources: [],
+      ruby_version: RUBY_VERSION, rails_version: nil, owners: {"String" => MonkeyControl::Source::CORE},
+      preset: "rails", baseline: nil)
+    assert_empty stale.warnings
+    stale.cleanup_presets
+    assert @allowlist.allowed?("String", :instance_method, :gone, "patcher")
+  end
+
   def test_respects_recorded_rails_version
     add("patcher", :gone)
     @allowlist.remember_file("patcher", {"rails" => "8.0.0"})
     assert_empty detect.warnings
+  end
+
+  def test_false_runtime_metadata_is_not_a_missing_version
+    add("patcher", :gone)
+    %w[ruby rails].each do |key|
+      @allowlist.remember_file("patcher", {key => false})
+      assert_empty detect.warnings
+    end
+  end
+
+  def test_uncertain_target_owners_are_not_eligible
+    add("patcher", :gone)
+    [MonkeyControl::Source::UNKNOWN, MonkeyControl::Source::NATIVE_EXTENSION].each do |owner|
+      stale = MonkeyControl::StaleDecisions.new(allowlist: @allowlist, todolist: @todo,
+        snapshot: @snapshot, patches: [], loaded_sources: ["patcher"], excluded_sources: [],
+        ruby_version: RUBY_VERSION, rails_version: nil, owners: {"String" => owner})
+      assert_empty stale.warnings
+      assert_equal 0, stale.prune
+      assert @allowlist.allowed?("String", :instance_method, :gone, "patcher")
+    end
   end
 end

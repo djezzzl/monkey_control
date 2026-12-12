@@ -19,17 +19,19 @@ module MonkeyControl
         todolist = Todolist.load(Scan::TODO_FILE)
         scan = Scan.new(config, @stderr)
         observed = scan.call(allowlist: allowlist, todolist: todolist).uniq
-        baseline = baseline_allowlist(config.preset, scan.rails_version)
+        baseline = Presets.new.allowlist(preset: config.preset, ruby: RUBY_VERSION, rails: scan.rails_version)
         accepted = observed.select do |patch|
           patch.severity != :warning &&
             (config.preset == "current" || baseline.allowed?(patch.class_name, patch.type, patch.name, patch.source_gem))
         end
         accepted.each do |patch|
           allowlist.add(gem: patch.source_gem, class_name: patch.class_name, type: patch.type,
-            name: patch.name, source_location: patch.source_location, implementation: patch.implementation)
+            name: patch.name, source_location: patch.source_location, implementation: patch.implementation,
+            origin: StaleDecisions::CURATED_PRESETS.include?(config.preset) ? config.preset : "explicit")
         end
 
         pruned = scan.stale_decisions.prune if @options[:prune]
+        scan.stale_decisions.cleanup_presets
 
         # Nothing is written until boot, scan and preset loading all succeed.
         allowlist.save(Scan::ALLOWED_DIR, ruby_version: RUBY_VERSION, rails_version: scan.rails_version)
@@ -73,19 +75,6 @@ module MonkeyControl
         data["strict_changes"] = false unless data.key?("strict_changes")
         data["strict_stale"] = false unless data.key?("strict_stale")
         data
-      end
-
-      def baseline_allowlist(preset, rails_version)
-        path = Presets.new.find(preset: preset, ruby: RUBY_VERSION, rails: rails_version)
-        list = Allowlist.new
-        return list unless path
-
-        Schema.load_entries(path, kind: "baseline", required: %w[class type name source_gem]).each do |raw|
-          type = raw.fetch("type").to_sym
-          list.add(gem: raw.fetch("source_gem"), class_name: raw.fetch("class"), type: type,
-            name: Allowlist.coerce_name(raw.fetch("name"), type), source_location: raw["source_location"])
-        end
-        list
       end
     end
   end

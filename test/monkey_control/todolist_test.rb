@@ -21,6 +21,23 @@ class MonkeyControl::TodolistTest < Minitest::Test
     assert_empty todo.entries
   end
 
+  def test_save_detects_in_place_location_changes_and_preserves_no_op
+    todo = MonkeyControl::Todolist.new
+    location = [+"/old.rb", 1]
+    todo.add(class_name: "String", type: :instance_method, name: :patch,
+      source_gem: "patcher", source_location: location)
+    todo.save(@path)
+    location.first.replace("/new.rb")
+    todo.save(@path)
+    assert_equal ["/new.rb", 1], YAML.safe_load_file(@path).fetch("entries").first.fetch("source_location")
+    original = File.read(@path)
+    modified_at = Time.utc(2026, 1, 1)
+    File.utime(modified_at, modified_at, @path)
+    MonkeyControl::Todolist.load(@path).save(@path)
+    assert_equal original, File.read(@path)
+    assert_equal modified_at, File.mtime(@path)
+  end
+
   def test_rejects_entries_missing_required_fields
     File.write(@path, "version: 1\nentries:\n  - {class: String, type: instance_method, name: blank?}\n")
 

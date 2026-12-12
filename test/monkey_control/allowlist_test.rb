@@ -172,6 +172,18 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     end
   end
 
+  def test_save_detects_in_place_location_changes
+    list = MonkeyControl::Allowlist.new
+    location = [+"/old.rb", 1]
+    list.add(gem: "patcher", class_name: "String", type: :instance_method, name: :patch, source_location: location)
+    list.save(@dir, ruby_version: RUBY_VERSION, rails_version: nil)
+    location.first.replace("/new.rb")
+    list.save(@dir, ruby_version: RUBY_VERSION, rails_version: nil)
+
+    written = YAML.safe_load_file(File.join(@dir, "patcher.yml"))
+    assert_equal ["/new.rb", 1], written.fetch("entries").first.fetch("source_location")
+  end
+
   def test_entries_for_gem
     write_yaml("devise.yml", <<~YAML)
       version: 1

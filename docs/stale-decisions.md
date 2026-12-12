@@ -22,7 +22,8 @@ fingerprints do not affect whether a decision is used.
 
 An entry is eligible only when its source loaded during this run, its target
 class was scanned, and that class is owned by another party. Application-owned
-classes, unloaded sources/classes, and `watch.exclude_gems` sources are skipped.
+classes, uncertain target ownership, unloaded sources/classes, and
+`watch.exclude_gems` sources are skipped.
 Gems merely present in the bundle but not loaded are not eligible. The
 application is considered loaded after successful boot.
 
@@ -33,14 +34,49 @@ runtime metadata; their scope is determined by the loaded source and target.
 This is a scan-scope warning, not proof that a decision is unnecessary in every
 environment, autoload state, or boot mode.
 
+Runtime changes do not automatically retag untouched files: this prevents an
+old environment's approvals from suddenly becoming prune candidates in a new
+one. Inspect an old file before deliberately removing/updating its `ruby` or
+`rails` metadata to evaluate its explicit decisions in the new environment.
+
 `unknown`, `native-extension`, and `ruby-core` entries are not considered stale:
 their source cannot establish that the code responsible for a disappeared patch
 loaded in this run. In particular, removal and visibility approvals attributed
 to `unknown` are preserved. Review these manually when retiring them.
 
-Preset/baseline catalogs are never reported or edited. Only approvals actually
-copied into `.monkey_control/allowed/` are explicit decisions and can become
-unused.
+## Preset approvals are managed silently
+
+Preset/baseline catalogs are never reported or edited. Initialization still
+copies **only the observed intersection** with the selected core/Pro Rails
+baseline, not the entire catalog. Copied approvals carry `origin: core` or
+`origin: rails` in the existing version-1 format.
+
+These library-managed approvals never appear as unused in `check`, and never
+fail `strict_stale`. At the end of **every successful initialization**, unused
+preset-origin approvals are automatically removed, without requiring `--prune`
+or emitting redundant-decision warnings. Review also silently maintains them,
+honoring `--gem` and `--class`. Unlike explicit decision pruning, this cleanup
+can remove unused preset entries for unloaded sources: initialization can
+regenerate library defaults from the selected baseline.
+
+Manual approval through review, or initialization with `current`, records
+`origin: explicit`. It remains user-owned and eligible for stale reporting even
+when its identity also appears in a baseline. Presets never create todo debt.
+
+Legacy files without `origin` are supported. With a configured curated preset,
+identities matching its compatible baseline are treated as preset-managed and
+tagged on the next write; unused ones are silently removed. If that baseline
+is unavailable (including Pro not being loaded), unclassified legacy approvals
+are retained without stale warnings rather than guessing their origin. New
+`origin: explicit` approvals still report normally. Initialization still fails
+if its required curated baseline is unavailable; optional provenance lookup
+does not approve anything or provide a Rails fallback.
+
+Old files cannot reveal whether a matching approval was manually created or
+copied. To retain manual ownership, mark it `origin: explicit`. If configuration
+was switched away from a curated preset before this feature, run initialization
+with the original preset while its baseline is available to classify legacy
+approvals. No-op files retain their formatting and metadata after migration.
 
 ## Pruning
 
@@ -52,8 +88,9 @@ bundle exec monkey_control review --prune --gem application --class Array
 bundle exec monkey_control init --force --preset none --prune
 ```
 
-Both commands remove only eligible unused entries, using the same rules as
-`check`. Review filters apply to pruning as well as interactive/batch decisions.
+Both commands prune only eligible unused **explicit** entries, using the same
+rules as `check`, in addition to automatic preset maintenance. Review filters
+apply to both kinds of cleanup as well as interactive/batch decisions.
 `review --prune` still walks through current findings; it does not approve them
 automatically. `init --prune` retains the normal explicit-preset requirement and
 requires `--force` when configuration already exists.
@@ -63,6 +100,9 @@ Unused approvals are removed from their source file; unused debt is removed from
 entries array. Unchanged decision files are not rewritten: timestamps, runtime
 metadata, formatting, and entry order are preserved. Boot, scan, configuration,
 and preset errors occur before pruning is saved.
+
+Invalid stored patch types or approval origins are configuration errors (exit
+status 2), not unexpected crashes or trusted approvals.
 
 Human reports label unused approvals and unused todo entries separately from
 active todo debt and changed implementations. JSON retains the existing

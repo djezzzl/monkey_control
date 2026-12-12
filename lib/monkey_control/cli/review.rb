@@ -29,6 +29,7 @@ module MonkeyControl
         end
         patches.sort_by! { |patch| [patch.class_name, patch.type.to_s, patch.name.to_s, patch.source_gem] }
         pruned = scan.stale_decisions.prune(gem: @options[:gem], class_name: @options[:class]) if @options[:prune]
+        scan.stale_decisions.cleanup_presets(gem: @options[:gem], class_name: @options[:class])
         patches.each do |patch|
           action = @options[:batch] || prompt(patch)
           break if action == "quit"
@@ -37,7 +38,7 @@ module MonkeyControl
                         source_location: patch.source_location}
           case action
           when "allow"
-            allowlist.replace(**attributes, gem: patch.source_gem, implementation: patch.implementation)
+            allowlist.replace(**attributes, gem: patch.source_gem, implementation: patch.implementation, origin: "explicit")
             todolist.remove(patch.class_name, patch.type, patch.name, patch.source_gem)
           when "todo"
             allowlist.remove(patch.class_name, patch.type, patch.name, patch.source_gem)

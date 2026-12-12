@@ -140,7 +140,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
 
     stdout, stderr, status = run_cli("check", "--format", "json")
 
-    assert_equal 0, status.exitstatus, stderr
+    assert_equal 0, status.exitstatus, stdout + stderr
     stale = JSON.parse(stdout).fetch("violations").select { |v| v["status"].to_s.start_with?("stale_") }
     assert_equal %w[stale_approval stale_todo], stale.map { |v| v["status"] }.sort
     assert_equal %w[disappeared_patch old_patch], stale.map { |v| v["name"] }.sort
@@ -196,9 +196,28 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       when "review" then ["--prune"]
       else []
       end
+
       _stdout, stderr, status = run_cli(command, *args)
       assert_equal 2, status.exitstatus, stderr
       assert_equal before, project_state
+    end
+  end
+
+  def test_invalid_stored_types_are_user_errors
+    seed_stale_decisions
+    paths = [
+      File.join(@tmpdir, ".monkey_control", "allowed", "application.yml"),
+      File.join(@tmpdir, ".monkey_control", "todo.yml")
+    ]
+    paths.each do |path|
+      original = File.read(path)
+      File.write(path, original.sub("instance_method", "instance_methods").sub("singleton_method", "singleton_methods"))
+      before = project_state
+      _stdout, stderr, status = run_cli("check")
+      assert_equal 2, status.exitstatus, stderr
+      assert_includes stderr, "Invalid patch type"
+      assert_equal before, project_state
+      File.write(path, original)
     end
   end
 
@@ -490,6 +509,48 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     %w[wrong_source wrong_type wrong_class not_in_baseline].each do |name|
       refute_nil find(violations, "Array", name), "expected #{name} to need review"
     end
+  end
+
+  def test_preset_approvals_are_silent_and_init_cleans_them_automatically
+    seed_baseline([patch_entry, patch_entry("never_loaded")], preset: "core")
+    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal ["dummy_rails_app_sum_squares"], allowed_entries.map { |e| e["name"] }
+    assert_equal "core", allowed_entries.first["origin"]
+    append_boot("Array.send(:remove_method, :dummy_rails_app_sum_squares)\n")
+    write_config("preset: core\nbootstrap: rails\nstrict_stale: true\nwatch:\n  exclude_gems: [ruby-stdlib, unknown, native-extension, json, bundler]\n")
+    before = project_state
+    stdout, stderr, status = run_cli("check", "--format", "json")
+    assert_equal 0, status.exitstatus, stdout + stderr
+    assert_empty JSON.parse(stdout).fetch("violations")
+    assert_equal before, project_state
+
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    data = YAML.safe_load_file(path)
+    data["entries"] << patch_entry("user_approval", origin: "explicit").except("source_gem")
+    File.write(path, data.to_yaml)
+    assert_equal ["user_approval"], reported.select { |v| v["status"] == "stale_approval" }.map { |v| v["name"] }
+
+    _stdout, stderr, status = run_cli("init", "--force", "--preset", "core")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal ["user_approval"], allowed_entries.map { |e| e["name"] }
+  end
+
+  def test_legacy_preset_approvals_are_inferred_and_review_cleans_them
+    seed_baseline([patch_entry])
+    _stdout, stderr, status = run_cli("init", "--preset", "rails")
+    assert_equal 0, status.exitstatus, stderr
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    data = YAML.safe_load_file(path)
+    data["entries"].each { |entry| entry.delete("origin") }
+    data["entries"] << patch_entry("user_approval", origin: "explicit").except("source_gem")
+    File.write(path, data.to_yaml)
+    append_boot("Array.send(:remove_method, :dummy_rails_app_sum_squares)\n")
+    assert_equal ["user_approval"], reported.select { |v| v["status"] == "stale_approval" }.map { |v| v["name"] }
+
+    _stdout, stderr, status = run_cli("review", "--class", "Array", input: "q\n")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal ["user_approval"], allowed_entries.map { |e| e["name"] }
   end
 
   def test_init_core_uses_combined_baseline_too

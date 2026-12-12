@@ -42,10 +42,13 @@ module MonkeyControl
         violations = policy.violations
         sources = $LOADED_FEATURES.map { |path| attribution.source_for(path).key } +
           policy.observed_patches.map { |patch| patch.source.key } + ["application"]
+        baseline = Presets.new.allowlist(preset: @config.preset, ruby: RUBY_VERSION,
+          rails: rails_version, required: false)
         @stale_decisions = StaleDecisions.new(allowlist: allowlist, todolist: todolist,
           snapshot: snapshot, patches: policy.observed_patches, loaded_sources: sources.uniq,
           excluded_sources: @config.exclude_gems, ruby_version: RUBY_VERSION, rails_version: rails_version,
-          owners: snapshot.classes.to_h { |name, _| [name, provenance.owner_of(name)] })
+          owners: snapshot.classes.to_h { |name, _| [name, provenance.owner_of(name)] },
+          preset: @config.preset, baseline: baseline)
         violations
       end
 

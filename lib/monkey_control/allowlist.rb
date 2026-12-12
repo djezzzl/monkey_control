@@ -8,8 +8,8 @@ require_relative "implementation"
 
 module MonkeyControl
   class Allowlist
-    Entry = Data.define(:class_name, :type, :name, :source_location, :implementation) do
-      def initialize(class_name:, type:, name:, source_location:, implementation: nil)
+    Entry = Data.define(:class_name, :type, :name, :source_location, :implementation, :origin) do
+      def initialize(class_name:, type:, name:, source_location:, implementation: nil, origin: nil)
         super
       end
     end
@@ -51,7 +51,8 @@ module MonkeyControl
             type: raw.fetch("type").to_sym,
             name: coerce_name(raw.fetch("name"), raw.fetch("type").to_sym),
             source_location: raw["source_location"],
-            implementation: raw["implementation"]
+            implementation: raw["implementation"],
+            origin: raw["origin"]
           )
         end
         list.remember_file(gem, YAML.safe_load_file(path, permitted_classes: [Symbol]))
@@ -74,21 +75,22 @@ module MonkeyControl
 
     def remember_file(gem, body)
       @file_metadata[gem] = body
-      @saved_entries[gem] = entries_for(gem).map { |entry| serialize_entry(entry) }
+      # Independent bytes capture nested mutations without warming YAML's IO helpers before scanning.
+      @saved_entries[gem] = Marshal.dump(entries_for(gem).map { |entry| serialize_entry(entry) })
     end
 
     def runtime_compatible?(gem, ruby_version:, rails_version:)
       metadata = @file_metadata.fetch(gem, {})
-      (!metadata["ruby"] || metadata["ruby"] == ruby_version) &&
-        (!metadata["rails"] || metadata["rails"] == rails_version)
+      (metadata["ruby"].nil? || metadata["ruby"] == ruby_version) &&
+        (metadata["rails"].nil? || metadata["rails"] == rails_version)
     end
 
-    def add(gem:, class_name:, type:, name:, source_location:, implementation: nil)
+    def add(gem:, class_name:, type:, name:, source_location:, implementation: nil, origin: nil)
       # Own frozen copies so later mutation cannot desynchronize the identity index.
       class_name = -class_name if class_name.is_a?(String)
       name = -name if name.is_a?(String)
       entry = Entry.new(class_name: class_name, type: type, name: name, source_location: source_location,
-        implementation: implementation)
+        implementation: implementation, origin: origin)
       @by_gem[gem] << entry
       @identities_by_gem[gem][[class_name, type, name]] = entry
     end
@@ -103,14 +105,14 @@ module MonkeyControl
       @by_gem[gem].reject! { |entry| [entry.class_name, entry.type, entry.name] == [class_name, type, name] }
     end
 
-    def replace(gem:, class_name:, type:, name:, source_location:, implementation: nil)
+    def replace(gem:, class_name:, type:, name:, source_location:, implementation: nil, origin: nil)
       entries = @by_gem[gem]
       position = if entry_for(class_name, type, name, gem)
         entries.index { |entry| [entry.class_name, entry.type, entry.name] == [class_name, type, name] }
       end
       remove(class_name, type, name, gem)
       add(gem: gem, class_name: class_name, type: type, name: name, source_location: source_location,
-        implementation: implementation)
+        implementation: implementation, origin: origin)
       entries.insert(position, entries.pop) if position
     end
 
@@ -137,7 +139,7 @@ module MonkeyControl
         path = File.join(dir, "#{gem}.yml")
         tmp_path = "#{path}.tmp"
         serialized = entries.map { |e| serialize_entry(e) }
-        next if File.file?(path) && @saved_entries[gem] == serialized
+        next if File.file?(path) && @saved_entries[gem] == Marshal.dump(serialized)
 
         body = {
           "version" => 1,
@@ -177,6 +179,7 @@ module MonkeyControl
         # emit plain YAML without anchors (safe_load deliberately rejects aliases).
         body["implementation"] = entry.implementation.transform_values { |value| value.is_a?(Array) ? value.dup : value }
       end
+      body["origin"] = entry.origin if entry.origin
       body
     end
   end

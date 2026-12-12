@@ -3,24 +3,48 @@
 module MonkeyControl
   # Only explicit decisions within this scan's observable scope can be stale.
   class StaleDecisions
+    CURATED_PRESETS = %w[core rails].freeze
+
     attr_reader :warnings
 
     def initialize(allowlist:, todolist:, snapshot:, patches:, loaded_sources:, excluded_sources:,
-      ruby_version:, rails_version:, owners:)
+      ruby_version:, rails_version:, owners:, preset: nil, baseline: nil)
       @allowlist = allowlist
       @todolist = todolist
       observed = patches.to_h { |patch| [[patch.class_name, patch.type, patch.name, patch.source.key], true] }
+      @observed = observed
+      @preset_entries = []
+      preset_identities = {}
+      allowlist.gems.each do |gem|
+        allowlist.entries_for(gem).each do |entry|
+          origin = if CURATED_PRESETS.include?(entry.origin)
+            entry.origin
+          elsif entry.origin.nil? && CURATED_PRESETS.include?(preset)
+            if baseline.nil?
+              :unavailable
+            elsif baseline.allowed?(entry.class_name, entry.type, entry.name, gem)
+              preset
+            end
+          end
+          next unless origin
+
+          preset_identities[[entry.class_name, entry.type, entry.name, gem]] = true
+          @preset_entries << [gem, entry, origin] unless origin == :unavailable
+        end
+      end
       sources = (loaded_sources - excluded_sources - %w[unknown native-extension ruby-core]).to_h { |key| [key, true] }
       eligible = lambda do |entry, gem|
         owner = owners[entry.class_name]
         sources.key?(gem) && snapshot.classes.key?(entry.class_name) &&
-          owner && !owner.application? && owner.key != gem &&
+          owner && !owner.application? && !owner.unknown? && !owner.native_extension? && owner.key != gem &&
           !observed.key?([entry.class_name, entry.type, entry.name, gem])
       end
       @warnings = allowlist.gems.flat_map do |gem|
         next [] unless allowlist.runtime_compatible?(gem, ruby_version: ruby_version, rails_version: rails_version)
 
         allowlist.entries_for(gem).filter_map do |entry|
+          next if preset_identities.key?([entry.class_name, entry.type, entry.name, gem])
+
           warning(entry, gem, :stale_approval) if eligible.call(entry, gem)
         end
       end
@@ -29,10 +53,24 @@ module MonkeyControl
       end)
     end
 
+    def cleanup_presets(gem: nil, class_name: nil)
+      @preset_entries.each do |source, entry, origin|
+        next unless selected?(source, entry.class_name, gem, class_name)
+
+        if @observed.key?([entry.class_name, entry.type, entry.name, source])
+          if entry.origin.nil?
+            @allowlist.replace(gem: source, class_name: entry.class_name, type: entry.type, name: entry.name,
+              source_location: entry.source_location, implementation: entry.implementation, origin: origin)
+          end
+        else
+          @allowlist.remove(entry.class_name, entry.type, entry.name, source)
+        end
+      end
+    end
+
     def prune(gem: nil, class_name: nil)
       selected = warnings.select do |warning|
-        (gem.to_s.strip.empty? || warning.source_gem == gem) &&
-          (class_name.to_s.strip.empty? || warning.class_name == class_name)
+        selected?(warning.source_gem, warning.class_name, gem, class_name)
       end
       selected.each do |warning|
         list = (warning.status == :stale_approval) ? @allowlist : @todolist
@@ -42,6 +80,11 @@ module MonkeyControl
     end
 
     private
+
+    def selected?(source, target, gem, class_name)
+      (gem.to_s.strip.empty? || source == gem) &&
+        (class_name.to_s.strip.empty? || target == class_name)
+    end
 
     def warning(entry, gem, status)
       Violation.new(class_name: entry.class_name, type: entry.type, name: entry.name,
