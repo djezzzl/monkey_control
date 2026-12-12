@@ -108,7 +108,7 @@ optionally commits the consolidated files to the selected branch. Only the
 optional commit job has repository write permission. The matrix covers Ruby
 3.3, 3.4, and 4.0, for **core only**. A newly added workflow
 may need to reach the default branch before GitHub offers its Run workflow
-button. It never merges a PR.
+button. It does not release, tag, or merge.
 
 ## Pro baseline-provider API
 
