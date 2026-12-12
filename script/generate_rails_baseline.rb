@@ -6,7 +6,7 @@
 #   ruby script/generate_rails_baseline.rb RAILS_VERSION [--update] [--tool PATH] [--out DIR] [--check]
 #
 # The baseline and the generating app's Gemfile and Gemfile.lock are written
-# under DIR (default: this checkout) at lib/monkey_control/baselines/ and
+# under DIR (default: this checkout; a temporary directory with --check) at lib/monkey_control/baselines/ and
 # provenance/. Without --update the recorded lock is reused, so the result is
 # reproducible. --check then fails unless the results equal this checkout's
 # shipped files, and verifies the tool's shipped baseline on the app:
@@ -26,7 +26,7 @@ require "yaml"
 INSTALLED_BUNDLER = "4.1.2"
 
 root = File.expand_path("..", __dir__)
-options = {tool: root, out: root, update: false, check: false}
+options = {tool: root, out: nil, update: false, check: false}
 OptionParser.new do |parser|
   parser.on("--update") { options[:update] = true }
   parser.on("--check") { options[:check] = true }
@@ -60,6 +60,11 @@ if Gem::Specification.find_all_by_name("bundler", INSTALLED_BUNDLER).all?(&:defa
 end
 
 Dir.mktmpdir("monkey-control-rails") do |tmp|
+  # Never read the invoking user's ~/.bundle (config or plugins): its settings
+  # would change what is installed and booted.
+  clean_env["BUNDLE_USER_HOME"] = File.join(tmp, "bundle-home")
+  # Check mode compares fresh results with this checkout, so never overwrite it.
+  options[:out] ||= options[:check] ? File.join(tmp, "out") : root
   # The app's Gemfile.lock records this relative path, not a machine path.
   File.symlink(options[:tool], File.join(tmp, "monkey_control"))
 

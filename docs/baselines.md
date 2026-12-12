@@ -193,7 +193,12 @@ produces one Rails baseline on the running Ruby:
    `.bundle/config` makes Bundler load its YAML serializer at boot, which can
    define `Psych` before Ruby's own `psych` does. Four boots, unioned.
 4. It writes the baseline and the app's `Gemfile` and `Gemfile.lock` to
-   `provenance/`, which is not packaged.
+   `provenance/`, which is not packaged. With `--check` it instead writes to a
+   temporary directory, fails with a diff if the results differ from the
+   shipped files, and then checks `init --preset rails` on the app.
+
+Every step ignores the invoking user's `~/.bundle` and `BUNDLE_*`/Ruby
+environment, so local settings cannot change what is installed or booted.
 
 Rails boots with eager loading forced on, so one boot covers local and CI runs.
 Rails 8.1's default `image_processing` loads `ruby-vips`, whose bindings depend
