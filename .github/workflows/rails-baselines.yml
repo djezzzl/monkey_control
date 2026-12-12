@@ -1,0 +1,59 @@
+name: Rails baseline generation
+
+on:
+  workflow_call:
+    inputs:
+      check_baselines:
+        description: Compare regenerated baselines with the shipped files, then verify a fresh app
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    # Pinned: libvips (loaded by Rails 8.1's default image_processing) attaches
+    # version-dependent methods, so the image is a freshness input.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.3.14', '3.4.13', '4.0.10']
+        rails: ['7.2.4', '8.0.5.2', '8.1.4.1']
+    name: Ruby ${{ matrix.ruby }} Rails ${{ matrix.rails }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install libvips
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libvips42t64
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          # The generator boots Ruby's default Bundler and a pinned newer one.
+          bundler: none
+      - name: Build and install this checkout
+        run: |
+          gem build monkey_control.gemspec --output monkey_control.gem
+          gem install --no-document --ignore-dependencies ./monkey_control.gem
+          ruby -e 's = Gem::Specification.find_by_name("monkey_control"); File.write("#{s.full_gem_path}/monkey_control.gemspec", s.to_ruby)'
+      - name: Generate from a fresh rails new app
+        id: generate
+        env:
+          RAILS_VERSION: ${{ matrix.rails }}
+          CHECK: ${{ inputs.check_baselines }}
+        run: |
+          set -euo pipefail
+          tool_root=$(ruby -e 'puts Gem::Specification.find_by_name("monkey_control").full_gem_path')
+          echo "name=$(ruby -e 'm = ->(v) { v.split(".").first(2).join(".") }; puts "ruby-#{m[RUBY_VERSION]}-rails-#{m[ARGV[0]]}"' "$RAILS_VERSION")" >> "$GITHUB_OUTPUT"
+          args=(--tool "$tool_root" --out artifacts)
+          # --check fails with the diff when shipped files are stale, then
+          # verifies init --preset rails and check on the generated app.
+          if [ "$CHECK" = true ]; then args+=(--check); fi
+          ruby script/generate_rails_baseline.rb "$RAILS_VERSION" "${args[@]}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rails-baseline-${{ steps.generate.outputs.name }}
+          path: artifacts/
+          if-no-files-found: error

@@ -17,6 +17,11 @@ module MonkeyControl
         end
       end
 
+      # Mixins the framework itself wires and that are therefore not patches.
+      def wired_mixins
+        []
+      end
+
       private
 
       # Works under `bundle exec` and from a plain `ruby` alike.

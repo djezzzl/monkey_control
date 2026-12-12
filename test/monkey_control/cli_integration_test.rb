@@ -477,7 +477,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     File.write(File.join(@tmpdir, "config/environment.rb"), code, mode: "a")
   end
 
-  def seed_baseline(entries, preset: "rails")
+  def seed_baseline(entries, preset: "rails", rails: "8.0.0")
     dir = File.join(@tmpdir, "baselines")
     FileUtils.mkdir_p(dir)
     suffix = (preset == "rails") ? "-rails-8.0" : ""
@@ -492,7 +492,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     append_boot(<<~RUBY)
 
       require #{baseline_setup.dump}
-      module Rails; module VERSION; STRING = '8.0.0'; end; end
+      module Rails; module VERSION; STRING = #{rails.dump}; end; end
     RUBY
   end
 
@@ -527,8 +527,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     before = project_state
     _stdout, stderr, status = run_cli("init")
     assert_equal 2, status.exitstatus
-    assert_includes stderr, "none|current|ruby|rails"
-    assert_includes stderr, "MonkeyControl Pro"
+    %w[none current ruby rails].each { |preset| assert_includes stderr, preset }
     refute_includes stderr, "must not boot"
     assert_equal before, project_state
   end
@@ -554,12 +553,11 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal before, project_state
   end
 
-  def test_init_help_explains_free_and_paid_choices
+  def test_init_help_explains_every_choice
     stdout, stderr, status = run_cli("help", "init")
     assert_equal 0, status.exitstatus, stderr
-    assert_match(/\bnone\|current\|ruby\|rails\b/, stdout)
-    assert_includes stdout, "MonkeyControl Pro"
-    assert_includes stdout, "free"
+    %w[none current ruby rails].each { |preset| assert_includes stdout, preset }
+    refute_includes stdout, "Pro"
   end
 
   def test_init_none_approves_nothing_and_leaves_findings_for_review
@@ -678,7 +676,8 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
   end
 
   def test_refresh_preserves_unclassified_legacy_origin
-    seed_baseline([patch_entry], preset: "ruby")
+    # No Rails baseline supports Rails 7.1, so the origin can't be classified.
+    seed_baseline([patch_entry], preset: "ruby", rails: "7.1.0")
     _stdout, stderr, status = run_cli("init", "--preset", "ruby")
     assert_equal 0, status.exitstatus, stderr
     path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
@@ -907,13 +906,16 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     refute File.exist?(File.join(@tmpdir, ".monkey_control"))
   end
 
-  def test_missing_rails_baseline_promotes_pro_without_writing_files
-    append_boot("\nmodule Rails; module VERSION; STRING = '8.1.4.1'; end; end\n")
+  def test_unsupported_rails_series_fails_with_free_guidance_without_writing_files
+    append_boot("\nmodule Rails; module VERSION; STRING = '7.1.5'; end; end\n")
     before = project_state
     _stdout, stderr, status = run_cli("init", "--preset", "rails")
     assert_equal 2, status.exitstatus
-    assert_includes stderr, "MonkeyControl Pro"
-    %w[none current ruby].each { |preset| assert_includes stderr, "--preset #{preset}" }
+    minor = RUBY_VERSION.split(".").first(2).join(".")
+    assert_includes stderr, "No Rails baseline for Ruby #{RUBY_VERSION} with Rails 7.1.5"
+    assert_includes stderr, "Ruby #{minor} with Rails 8.1"
+    refute_includes stderr, "Pro"
+    %w[none current].each { |preset| assert_includes stderr, "--preset #{preset}" }
     assert_equal before, project_state
     refute File.exist?(File.join(@tmpdir, ".monkey_control"))
   end

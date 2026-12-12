@@ -50,7 +50,7 @@ to `unknown` are preserved. Review these manually when retiring them.
 ## Preset approvals are managed silently
 
 Preset/baseline catalogs are never reported or edited. Initialization still
-copies **only the observed intersection** with the selected Ruby or Pro Rails
+copies **only the observed intersection** with the selected Ruby or Rails
 baseline, not the entire catalog. Copied approvals carry `origin: ruby` or
 `origin: rails` in the existing version-1 format.
 
@@ -77,7 +77,7 @@ review also select the explicit entry's fingerprint regardless of file order.
 Legacy files without `origin` are supported. With a configured curated preset,
 identities matching its compatible baseline are treated as preset-managed and
 tagged on the next write; unused ones are silently removed. If that baseline
-is unavailable (including Pro not being loaded), unclassified legacy approvals
+is unavailable (for example after a Rails upgrade to an unsupported series), unclassified legacy approvals
 are retained without stale warnings rather than guessing their origin. New
 `origin: explicit` approvals still report normally. Initialization still fails
 if its required curated baseline is unavailable; optional provenance lookup

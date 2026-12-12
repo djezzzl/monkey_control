@@ -37,7 +37,7 @@ module MonkeyControl
 
     desc "init --preset none|current|ruby|rails", "Initialize MonkeyControl with an explicit trust choice"
     option :preset, type: :string, enum: %w[none current ruby rails],
-      desc: "Required: none (review all), current (trust observed state), ruby (free Ruby baseline), rails (paid MonkeyControl Pro)"
+      desc: "Required: none (review all), current (trust observed state), ruby (free Ruby baseline), rails (free Ruby and Rails baseline)"
     option :bootstrap, type: :string, enum: %w[rails bundler], desc: "Override bootstrap auto-detection"
     option :force, type: :boolean, default: false,
       desc: "Merge explicit approvals, preserve todo/config settings; reject unknown files in allowed/"

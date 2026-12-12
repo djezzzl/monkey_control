@@ -10,7 +10,8 @@ module MonkeyControl
       def run(output, bootstrap, stock_libraries)
         # The Bundler boot must not auto-require application gems into Ruby baselines.
         config = Config.new("bootstrap" => bootstrap)
-        Bootstrap.create_for(config, app_root: Dir.pwd).load! if bootstrap == "rails"
+        bootstrapper = Bootstrap.create_for(config, app_root: Dir.pwd)
+        bootstrapper.load! if bootstrap == "rails"
         if stock_libraries == "true"
           require_relative "stock_libraries"
           StockLibraries.profile.fetch("requires").each { |library| require library }
@@ -18,11 +19,10 @@ module MonkeyControl
         attribution = SourceAttribution.from_bundler(app_root: Dir.pwd)
         snapshot = Scanner.new.call
         provenance = Provenance.new(snapshot: snapshot, pristine: PristineRuby.capture, attribution: attribution)
-        violations = Policy.new(snapshot: snapshot, provenance: provenance,
+        violations = Policy.new(snapshot: snapshot, provenance: provenance, wired_mixins: bootstrapper.wired_mixins,
           allowlist: Allowlist.new, todolist: Todolist.new).violations
         entries = violations.filter_map do |patch|
-          # Application code is never a curated approval, including the default
-          # Rails app's ApplicationHelper mixin. Users review it explicitly.
+          # Application code is never a curated approval. Users review it explicitly.
           next if patch.source_gem == "application"
 
           # Removals and visibility changes are never traceable, so the clean

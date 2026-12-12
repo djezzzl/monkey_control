@@ -4,6 +4,20 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- Ship curated Rails baselines in the free gem: `init --preset rails` now
+  works without MonkeyControl Pro for Ruby 3.3, 3.4 and 4.0 with Rails 7.2,
+  8.0 and 8.1, observed in each Rails version's default `rails new` app and
+  including the matching Ruby baseline. Other Ruby or Rails series fail with
+  the supported combinations and free alternatives, never a fallback. Rails
+  baselines are generated and checked for freshness (and for a clean first run
+  on a fresh app) by the same Generate baselines workflow, with each
+  generating app's Gemfile and lock recorded in `provenance/`.
+- Boot Rails applications with `config.eager_load` forced on, so `init` and
+  `check` observe the same runtime with or without `CI`, including framework
+  code and routes.
+- Do not report Rails' wiring of helpers from the controllers' `helpers_path`
+  (such as `ApplicationHelper`) into their generated helper modules; the same
+  helper mixed in elsewhere is still reported.
 - Rename `init --preset core` and the corresponding approval origin to `ruby`
   without an alias or schema version change. Use `STOCK_LIBRARIES=true` to
   generate the Ruby baseline with reviewed stock libraries.
@@ -72,16 +86,14 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   target bundle before inherited Ruby preloads and preserving Ruby options.
 - Require an explicit `init --preset none|current|ruby|rails`, including with
   `--force`: `none` approves nothing, `current` explicitly trusts the observed
-  state, `ruby` uses the free bundled Ruby-library baseline, and `rails` uses
-  paid MonkeyControl Pro curation. Missing selections exit 2 before boot/writes.
-- Ship only free Ruby baselines, generated on Ruby 3.3.14, 3.4.13, and 4.0.10,
-  so `init --preset ruby` works on every supported Ruby; remove the bundled
-  Rails baseline and generate only Ruby baselines in the public workflow.
-  Add baseline-directory registration for Pro, retaining compatible-version
-  matching and explicit errors (no fallback) for unavailable Rails baselines.
+  state, `ruby` uses the bundled Ruby-library baseline, and `rails` the bundled
+  Ruby and Rails baselines. Missing selections exit 2 before boot/writes.
+- Ship Ruby baselines, generated on Ruby 3.3.14, 3.4.13, and 4.0.10, so
+  `init --preset ruby` works on every supported Ruby. Add baseline-directory
+  registration for provider gems, with explicit errors (no fallback) for
+  unavailable baselines.
 - Keep existing projects unaffected: `check` and `review` use persisted approvals
-  and todo debt, not the init preset or its baseline. Existing `preset: rails`
-  configurations do not require Pro unless initializing again with that preset.
+  and todo debt, not the init preset or its baseline.
 - Review identities interactively or with explicitly scoped batch actions;
   persist approvals and todo debt, display source locations, and save progress
   on quit or EOF. Promote approved todo entries out of debt.
