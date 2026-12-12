@@ -8,6 +8,7 @@ gems:
   error_highlight: 0.6.0
   monkey_control: 0.1.0
   pathname: 0.3.0
+  prism: 2.3.0
   rake: 13.4.2
   syntax_suggest: 2.0.3
   thor: 1.5.0
@@ -178,6 +179,13 @@ entries:
   name: JSON::Ext::Generator::GeneratorMethods::Object
   source_gem: ruby-stdlib
   source_location:
+- class: Object
+  type: instance_method
+  name: Digest
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/digest.rb
+  - 110
 - class: Object
   type: instance_method
   name: to_yaml
