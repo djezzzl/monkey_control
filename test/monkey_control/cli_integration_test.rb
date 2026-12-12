@@ -62,14 +62,18 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     write_config("bootstrap: rails\n")
     dir = File.join(@tmpdir, ".monkey_control/allowed")
     FileUtils.mkdir_p(dir)
-    File.chmod(0, dir)
-    skip "This user can read permission-denied directories" if File.readable?(dir)
+    File.write(File.join(dir, "application.yml"), "entries: []\n")
 
-    [%w[check], %w[review], %w[init --force --preset current]].each do |args|
-      _stdout, stderr, status = run_cli(*args)
-      assert_equal 2, status.exitstatus, "#{args.join(" ")}: #{stderr}"
-      assert_includes stderr, dir.delete_prefix("#{@tmpdir}/")
-      assert_match(/permissions/i, stderr)
+    [0, 0o644].each do |mode|
+      File.chmod(mode, dir)
+      skip "This user can read/search permission-denied directories" if File.readable?(dir) && File.executable?(dir)
+
+      [%w[check], %w[review], %w[init --force --preset current]].each do |args|
+        _stdout, stderr, status = run_cli(*args)
+        assert_equal 2, status.exitstatus, "#{mode.to_s(8)}: #{args.join(" ")}: #{stderr}"
+        assert_includes stderr, dir.delete_prefix("#{@tmpdir}/")
+        assert_match(/permissions/i, stderr)
+      end
     end
   ensure
     File.chmod(0o700, dir) if dir && File.directory?(dir)

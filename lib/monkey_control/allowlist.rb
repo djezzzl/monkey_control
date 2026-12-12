@@ -23,7 +23,8 @@ module MonkeyControl
 
       unexpected = Schema.with_file_errors(dir, kind: "allowlist directory") { Dir.children(dir) }.reject do |name|
         path = File.join(dir, name)
-        name.end_with?(".yml") && File.file?(path) && !File.symlink?(path) && allowlist_file?(path)
+        stat = Schema.with_file_errors(path, kind: "allowlist") { File.lstat(path) }
+        name.end_with?(".yml") && stat.file? && allowlist_file?(path)
       end
       return if unexpected.empty?
 
@@ -45,7 +46,7 @@ module MonkeyControl
       end
 
       names = Schema.with_file_errors(dir, kind: "allowlist directory") { Dir.children(dir) }
-      names.select { |name| name.end_with?(".yml") }.sort.each do |name|
+      names.select { |name| !name.start_with?(".") && name.end_with?(".yml") }.sort.each do |name|
         path = File.join(dir, name)
         gem = File.basename(path, ".yml")
         entries = Schema.load_entries(path, kind: "allowlist", required: %w[class type name])
