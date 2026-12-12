@@ -76,7 +76,7 @@ module MonkeyControl
             @allowlist.mark_preset(entry, source, origin)
           end
         else
-          @allowlist.remove(entry.class_name, entry.type, entry.name, source)
+          @allowlist.remove_entry(entry, source)
         end
       end
     end

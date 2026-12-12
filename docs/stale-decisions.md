@@ -81,7 +81,9 @@ if its required curated baseline is unavailable; optional provenance lookup
 does not approve anything or provide a Rails fallback.
 
 Migration updates each entry in place, preserving duplicate entries, their
-order, and the fingerprint chosen by the identity index.
+order, and the fingerprint chosen by the identity index. Automatic cleanup
+removes only the managed entry itself, retaining unclassified legacy duplicates
+when their baseline is unavailable.
 
 Old files cannot reveal whether a matching approval was manually created or
 copied. To retain manual ownership, mark it `origin: explicit`. If configuration

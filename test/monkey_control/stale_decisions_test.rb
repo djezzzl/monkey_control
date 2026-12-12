@@ -121,6 +121,21 @@ class MonkeyControl::StaleDecisionsTest < Minitest::Test
     assert @allowlist.allowed?("String", :instance_method, :gone, "patcher")
   end
 
+  def test_preset_cleanup_retains_an_unclassified_duplicate_without_a_baseline
+    add("patcher", :gone)
+    @allowlist.add(gem: "patcher", class_name: "String", type: :instance_method,
+      name: :gone, source_location: nil, origin: "core")
+    stale = MonkeyControl::StaleDecisions.new(allowlist: @allowlist, todolist: @todo,
+      snapshot: @snapshot, patches: [], loaded_sources: ["patcher"], excluded_sources: [],
+      ruby_version: RUBY_VERSION, rails_version: nil, owners: {"String" => MonkeyControl::Source::CORE},
+      preset: "rails", baseline: nil)
+    assert_empty stale.warnings
+    stale.cleanup_presets
+    assert_equal 1, @allowlist.entries_for("patcher").length
+    assert_nil @allowlist.entry_for("String", :instance_method, :gone, "patcher").origin
+    assert @allowlist.allowed?("String", :instance_method, :gone, "patcher")
+  end
+
   def test_respects_recorded_rails_version
     add("patcher", :gone)
     @allowlist.remember_file("patcher", {"rails" => "8.0.0"})

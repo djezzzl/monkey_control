@@ -111,6 +111,23 @@ module MonkeyControl
       end
     end
 
+    def remove_entry(entry, gem)
+      position = @by_gem[gem].index { |candidate| candidate.equal?(entry) }
+      return unless position
+
+      @by_gem[gem].delete_at(position)
+      key = [entry.class_name, entry.type, entry.name]
+      return unless @identities_by_gem[gem][key].equal?(entry)
+
+      remaining = @by_gem[gem].select { |candidate| key == [candidate.class_name, candidate.type, candidate.name] }
+      replacement = remaining.reverse.find { |candidate| candidate.origin == "explicit" } || remaining.last
+      if replacement
+        @identities_by_gem[gem][key] = replacement
+      else
+        @identities_by_gem[gem].delete(key)
+      end
+    end
+
     def entry_for(class_name, type, name, gem)
       @identities_by_gem[gem][[class_name, type, name]]
     end
