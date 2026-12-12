@@ -4,7 +4,7 @@ require "yaml"
 
 module MonkeyControl
   class Config
-    VALID_PRESETS = %w[core rails current none].freeze
+    VALID_PRESETS = %w[none current ruby rails].freeze
     VALID_BOOTSTRAPS = %w[rails bundler].freeze
 
     attr_reader :preset, :bootstrap, :require_paths, :exclude_gems, :strict, :strict_todo,
@@ -25,7 +25,7 @@ module MonkeyControl
     end
 
     def initialize(data)
-      @preset = data["preset"] || "core"
+      @preset = data["preset"] || "ruby"
       @bootstrap = data["bootstrap"] || "bundler"
       @require_paths = Array(data["require_paths"])
       watch = data["watch"] || {}

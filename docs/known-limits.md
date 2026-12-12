@@ -35,11 +35,11 @@ MonkeyControl reopens `STDOUT` to keep boot output out of the report, and
 `IO#reopen` discards singleton methods. Methods defined on `STDOUT` before the
 application boots (e.g. by a `RUBYOPT=-r` preload) are therefore not seen.
 
-## Core baseline and the standard library
+## Ruby baselines and the standard library
 
-Core baselines cover [reviewed stock library entrypoints](baselines.md#reviewed-stock-library-profiles),
+Ruby baselines cover [reviewed stock library entrypoints](baselines.md#reviewed-stock-library-profiles),
 not every optional require or platform. Patches outside that coverage may
-still need review after `init --preset core`.
+still need review after `init --preset ruby`.
 
 ## Attribution gaps
 

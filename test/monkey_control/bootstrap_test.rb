@@ -25,7 +25,7 @@ class MonkeyControl::BootstrapTest < Minitest::Test
 
     status = fork_in_dir(File.join(FIXTURES_DIR, "dummy_plain_gem")) do
       $LOAD_PATH.unshift(File.expand_path("lib", Dir.pwd))
-      config = MonkeyControl::Config.new("preset" => "core", "bootstrap" => "bundler",
+      config = MonkeyControl::Config.new("preset" => "ruby", "bootstrap" => "bundler",
         "require_paths" => ["dummy_plain_gem"])
       MonkeyControl::Bootstrap.create_for(config, app_root: Dir.pwd).load!
 
@@ -41,7 +41,7 @@ class MonkeyControl::BootstrapTest < Minitest::Test
     broken = File.join(Dir.mktmpdir, "broken.rb")
     File.write(broken, "def (\n")
     status = fork_in_dir(File.join(FIXTURES_DIR, "dummy_plain_gem")) do
-      config = MonkeyControl::Config.new("preset" => "core", "bootstrap" => "bundler", "require_paths" => [broken])
+      config = MonkeyControl::Config.new("preset" => "ruby", "bootstrap" => "bundler", "require_paths" => [broken])
       MonkeyControl::Bootstrap.create_for(config, app_root: Dir.pwd).load!
     rescue MonkeyControl::BootstrapError
       exit 0
@@ -80,8 +80,8 @@ class MonkeyControl::BootstrapTest < Minitest::Test
   end
 
   def test_factory_picks_strategy_from_config
-    rails_cfg = MonkeyControl::Config.new("preset" => "core", "bootstrap" => "rails")
-    bundler_cfg = MonkeyControl::Config.new("preset" => "core", "bootstrap" => "bundler")
+    rails_cfg = MonkeyControl::Config.new("preset" => "ruby", "bootstrap" => "rails")
+    bundler_cfg = MonkeyControl::Config.new("preset" => "ruby", "bootstrap" => "bundler")
 
     assert_kind_of MonkeyControl::Bootstrap::Rails,
       MonkeyControl::Bootstrap.create_for(rails_cfg, app_root: "/tmp")

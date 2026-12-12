@@ -9,7 +9,7 @@ require "monkey_control/baseline_generator"
 class MonkeyControl::BaselineGeneratorTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
 
-  def test_task_generates_an_isolated_portable_core_baseline
+  def test_task_generates_an_isolated_portable_ruby_baseline
     Dir.mktmpdir do |dir|
       output = File.join(dir, "baseline.yml")
       script = <<~RUBY
@@ -40,11 +40,11 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
     end
   end
 
-  def test_core_profile_loads_tmpdir_in_the_isolated_worker
-    require "monkey_control/baseline_generator/core_libraries"
+  def test_stock_library_profile_loads_tmpdir_in_the_isolated_worker
+    require "monkey_control/baseline_generator/stock_libraries"
     Dir.mktmpdir do |dir|
       output = File.join(dir, "baseline.yml")
-      File.write(File.join(dir, "Gemfile"), <<~RUBY + MonkeyControl::BaselineGenerator::CoreLibraries.gemfile)
+      File.write(File.join(dir, "Gemfile"), <<~RUBY + MonkeyControl::BaselineGenerator::StockLibraries.gemfile)
         source "https://rubygems.org"
         gem "monkey_control", path: #{ROOT.dump}
         gem "rake", require: false
@@ -61,7 +61,7 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
         require "rake"
         load #{File.join(ROOT, "lib/tasks/monkey_control.rake").dump}
         ENV["OUTPUT"] = #{output.dump}
-        ENV["CORE"] = "true"
+        ENV["STOCK_LIBRARIES"] = "true"
         Rake::Task["monkey_control:generate_baseline"].invoke
       RUBY
       _stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-e", script, chdir: dir)
@@ -73,27 +73,27 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
     end
   end
 
-  def test_core_profile_rejects_an_unreviewed_ruby_minor
-    require "monkey_control/baseline_generator/core_libraries"
+  def test_stock_library_profile_rejects_an_unreviewed_ruby_minor
+    require "monkey_control/baseline_generator/stock_libraries"
     error = assert_raises(MonkeyControl::ConfigError) do
-      MonkeyControl::BaselineGenerator::CoreLibraries.profile(ruby: "4.1.0")
+      MonkeyControl::BaselineGenerator::StockLibraries.profile(ruby: "4.1.0")
     end
-    assert_includes error.message, "No stock core library profile for Ruby 4.1"
+    assert_includes error.message, "No stock library profile for Ruby 4.1"
   end
 
-  def test_core_profile_cannot_be_combined_with_rails_boot
+  def test_stock_library_profile_cannot_be_combined_with_rails_boot
     Dir.mktmpdir do |dir|
       output = File.join(dir, "baseline.yml")
       File.write(output, "previous baseline")
       error = assert_raises(MonkeyControl::ConfigError) do
-        MonkeyControl::BaselineGenerator.new.generate(output: output, bootstrap: "rails", core: true)
+        MonkeyControl::BaselineGenerator.new.generate(output: output, bootstrap: "rails", stock_libraries: true)
       end
       assert_includes error.message, "BOOTSTRAP=bundler"
       assert_equal "previous baseline", File.read(output)
     end
   end
 
-  def test_task_rejects_an_invalid_core_selection_without_overwriting_output
+  def test_task_rejects_an_invalid_stock_library_selection_without_overwriting_output
     Dir.mktmpdir do |dir|
       output = File.join(dir, "baseline.yml")
       File.write(output, "previous baseline")
@@ -101,12 +101,12 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
         require "rake"
         load #{File.join(ROOT, "lib/tasks/monkey_control.rake").dump}
         ENV["OUTPUT"] = #{output.dump}
-        ENV["CORE"] = "typo"
+        ENV["STOCK_LIBRARIES"] = "typo"
         Rake::Task["monkey_control:generate_baseline"].invoke
       RUBY
       _stdout, stderr, status = Open3.capture3(RbConfig.ruby, "-e", script, chdir: ROOT)
       refute status.success?
-      assert_includes stderr, "CORE must be true or false"
+      assert_includes stderr, "STOCK_LIBRARIES must be true or false"
       assert_equal "previous baseline", File.read(output)
     end
   end
@@ -149,7 +149,7 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
     end
   end
 
-  def test_core_does_not_auto_require_a_third_party_patch_from_the_target_bundle
+  def test_bundler_generation_does_not_auto_require_a_third_party_patch
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "patcher/lib"))
       File.write(File.join(dir, "patcher/patcher.gemspec"), <<~RUBY)

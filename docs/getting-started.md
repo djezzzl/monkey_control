@@ -16,13 +16,13 @@ bundle exec monkey_control init --preset current
 | --- | --- | --- | --- |
 | `none` | Nothing; every finding needs review | Review the entire existing state yourself | Free |
 | `current` | All currently observed patch identities, except existing todo debt | Explicitly trust your existing state and gate future additions | Free |
-| `core` | Observed identities matching the bundled Ruby-library baseline | Start with free curated Ruby-library approvals and review the rest | Free; matching runtime baseline required |
+| `ruby` | Observed identities matching the bundled Ruby-library baseline | Start with free curated Ruby-library approvals and review the rest | Free; matching runtime baseline required |
 | `rails` | Observed identities matching a curated Rails baseline | Start with curated Rails approvals and review application-specific differences | **MonkeyControl Pro (paid)**; matching baseline required |
 
 `current` is an explicit acceptance of what is loaded now, **not a curated safety
 judgment**. Curated presets approve only the observed intersection with a
 baseline; unused entries are never copied. MonkeyControl Pro provides paid
-curated Rails baselines; the MIT-licensed free gem ships only core baselines.
+curated Rails baselines; the MIT-licensed free gem ships only Ruby baselines.
 Without a compatible Pro baseline loaded, `--preset rails` exits with status 2
 and free alternatives, never a fallback. See [curated baselines](baselines.md).
 
@@ -39,7 +39,7 @@ bundle exec monkey_control review --gem activesupport --batch allow
 bundle exec monkey_control review --gem application
 ```
 
-Batch approvals are your decision, not a substitute for Pro curation. `core` is
+Batch approvals are your decision, not a substitute for Pro curation. `ruby` is
 also free for Rails users, but curates only Ruby's own libraries, not Rails.
 
 `init` auto-detects the bootstrap: Rails projects (`config/environment.rb`) use

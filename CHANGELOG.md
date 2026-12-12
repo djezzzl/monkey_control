@@ -4,6 +4,9 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- Rename `init --preset core` and the corresponding approval origin to `ruby`
+  without an alias or schema version change. Use `STOCK_LIBRARIES=true` to
+  generate the Ruby baseline with reviewed stock libraries.
 - Warn about unused explicit approvals and todo entries in `check`, with an
   opt-in `strict_stale` gate and scoped `review --prune` / `init --prune`;
   preserve read-only checks, version-1 decisions, and unchanged decision files.
@@ -11,12 +14,12 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   approvals during init/review, never reporting them as stale. Reject invalid
   stored patch types/origins with exit status 2. Approval files are scoped to
   the recorded Ruby/Rails major.minor release, so patch upgrades keep warning.
-- Expand core baselines to reviewed, per-Ruby stock standard-library requires,
+- Expand Ruby baselines to reviewed, per-Ruby stock standard-library requires,
   including `tmpdir`/`etc`'s `IO#pathconf`. Keep unrelated application patches
   unapproved and copy only observed preset identities during init. Cover
   load-order-dependent `OpenStruct` aliases by loading `ostruct` last.
 - Reuse the manual Generate baselines workflow in PR/master CI and fail with a
-  diff and regeneration instructions when shipped core baselines are stale;
+  diff and regeneration instructions when shipped Ruby baselines are stale;
   pin Ruby patches and generation dependencies for reproducible freshness.
 - Shorten README to an overview with one-sentence links, moving feature detail
   to `docs/` (getting started, detection, boot and trust, configuration,
@@ -67,13 +70,13 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   removals without changing todo-file order or serialization.
 - Boot Bundler or Rails applications (with Rails eager loading), activating the
   target bundle before inherited Ruby preloads and preserving Ruby options.
-- Require an explicit `init --preset none|current|core|rails`, including with
+- Require an explicit `init --preset none|current|ruby|rails`, including with
   `--force`: `none` approves nothing, `current` explicitly trusts the observed
-  state, `core` uses the free bundled Ruby-library baseline, and `rails` uses
+  state, `ruby` uses the free bundled Ruby-library baseline, and `rails` uses
   paid MonkeyControl Pro curation. Missing selections exit 2 before boot/writes.
-- Ship only free core baselines, generated on Ruby 3.3.14, 3.4.13, and 4.0.10,
-  so `init --preset core` works on every supported Ruby; remove the bundled
-  Rails baseline and generate only core baselines in the public workflow.
+- Ship only free Ruby baselines, generated on Ruby 3.3.14, 3.4.13, and 4.0.10,
+  so `init --preset ruby` works on every supported Ruby; remove the bundled
+  Rails baseline and generate only Ruby baselines in the public workflow.
   Add baseline-directory registration for Pro, retaining compatible-version
   matching and explicit errors (no fallback) for unavailable Rails baselines.
 - Keep existing projects unaffected: `check` and `review` use persisted approvals

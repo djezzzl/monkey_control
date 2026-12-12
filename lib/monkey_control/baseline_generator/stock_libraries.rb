@@ -5,11 +5,11 @@ require_relative "../error"
 
 module MonkeyControl
   class BaselineGenerator
-    module CoreLibraries
+    module StockLibraries
       def self.profile(ruby: RUBY_VERSION)
         minor = ruby.split(".").first(2).join(".")
-        YAML.safe_load_file(File.join(__dir__, "core_libraries.yml")).fetch(minor) do
-          raise ConfigError, "No stock core library profile for Ruby #{minor}; review and add one before generation"
+        YAML.safe_load_file(File.join(__dir__, "stock_libraries.yml")).fetch(minor) do
+          raise ConfigError, "No stock library profile for Ruby #{minor}; review and add one before generation"
         end
       end
 

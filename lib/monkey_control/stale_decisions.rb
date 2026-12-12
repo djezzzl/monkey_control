@@ -3,7 +3,7 @@
 module MonkeyControl
   # Only explicit decisions within this scan's observable scope can be stale.
   class StaleDecisions
-    CURATED_PRESETS = %w[core rails].freeze
+    CURATED_PRESETS = %w[ruby rails].freeze
 
     attr_reader :warnings
 

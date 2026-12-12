@@ -9,17 +9,17 @@ module MonkeyControl
   class BaselineGenerator
     WORKER = File.expand_path("baseline_generator/worker.rb", __dir__)
 
-    def generate(output:, bootstrap:, core: false)
+    def generate(output:, bootstrap:, stock_libraries: false)
       unless %w[bundler rails].include?(bootstrap)
         raise ConfigError, "Invalid baseline bootstrap #{bootstrap.inspect}"
       end
-      if core && bootstrap != "bundler"
-        raise ConfigError, "Core library generation requires BOOTSTRAP=bundler"
+      if stock_libraries && bootstrap != "bundler"
+        raise ConfigError, "Stock library generation requires BOOTSTRAP=bundler"
       end
 
       require_relative "pristine_ruby"
       env = PristineRuby::CLEAN_ENV.merge("BUNDLE_GEMFILE" => File.expand_path(ENV.fetch("BUNDLE_GEMFILE", "Gemfile")))
-      _stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, WORKER, File.expand_path(output), bootstrap, core.to_s)
+      _stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, WORKER, File.expand_path(output), bootstrap, stock_libraries.to_s)
       raise Error, "Baseline generation failed: #{stderr}" unless status.success?
     end
   end
