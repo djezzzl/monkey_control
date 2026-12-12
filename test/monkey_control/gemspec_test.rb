@@ -20,4 +20,11 @@ class MonkeyControl::GemspecTest < Minitest::Test
     assert_empty development_files
     assert_empty spec.files.grep(%r{\Alib/monkey_control/baselines/.*-rails-})
   end
+
+  # RubyGems warns at build time when two metadata URIs repeat.
+  def test_metadata_uris_are_distinct
+    spec = Gem::Specification.load(File.expand_path("../../monkey_control.gemspec", __dir__))
+    uris = spec.metadata.select { |key, _| key.end_with?("_uri") }.values
+    assert_equal uris.uniq, uris
+  end
 end

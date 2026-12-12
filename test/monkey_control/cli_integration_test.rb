@@ -48,6 +48,29 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_match(/no\s+\.monkey_control\.yml|monkey_control init/i, stderr + stdout)
   end
 
+  def test_malformed_config_is_a_user_error
+    ["[]\n", "watch: true\n", "--- !ruby/object:Object {}\n"].each do |yaml|
+      write_config(yaml)
+      _stdout, stderr, status = run_cli("check")
+      assert_equal 2, status.exitstatus, "#{yaml.inspect}: #{stderr}"
+      refute_match(/Unexpected error/, stderr)
+    end
+  end
+
+  def test_verbose_help_and_version_options_are_accepted
+    _stdout, stderr, status = run_cli("check", "--verbose")
+    assert_equal 2, status.exitstatus
+    assert_match(/run `monkey_control init --preset/, stderr)
+
+    stdout, _stderr, status = run_cli("check", "--help")
+    assert_equal 0, status.exitstatus
+    assert_match(/monkey_control check/, stdout)
+
+    stdout, _stderr, status = run_cli("--version")
+    assert_equal 0, status.exitstatus
+    assert_equal MonkeyControl::VERSION, stdout.strip
+  end
+
   def test_invalid_option_is_a_user_error
     _stdout, stderr, status = run_cli("check", "--format", "xml")
     assert_equal 2, status.exitstatus
@@ -234,7 +257,9 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       "" => "Unrecognized allowlist schema",
       "version: 1\nentries:\n#{entry.sub("}", ", origin: core}")}" => 'Invalid approval origin "core"',
       "version: 1\nentries:\n  - {class: Array, type: instance_method}\n" =>
-        "Malformed allowlist file #{path}: entry 1 must be a mapping with class, type, name."
+        "Malformed allowlist file #{path}: entry 1 must be a mapping with class, type, name.",
+      "version: 1\nentries:\n  - {class: Array, type: instance_method, name: ghost, source_location: true}\n" =>
+        "Invalid source_location true in allowlist file #{path}: entry 1; expected null or [path, line]."
     }.each do |body, message|
       File.write(path, body)
 

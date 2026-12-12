@@ -12,12 +12,12 @@ module MonkeyControl
 
     def self.load(path)
       unless File.exist?(path)
-        raise ConfigError, "No #{File.basename(path)} found at #{path} — run `monkey_control init` to create one."
+        raise ConfigError, "No #{File.basename(path)} found at #{path} — run `monkey_control init --preset #{VALID_PRESETS.join("|")}` to create one."
       end
 
       data = begin
         YAML.safe_load_file(path) || {}
-      rescue Psych::SyntaxError => e
+      rescue Psych::Exception => e
         raise ConfigError, "Malformed #{File.basename(path)}: #{e.message}"
       end
 
@@ -25,11 +25,18 @@ module MonkeyControl
     end
 
     def initialize(data)
+      unless data.is_a?(Hash)
+        raise ConfigError, "Malformed config: expected a mapping of settings, got #{data.inspect}"
+      end
+      unless data["watch"].nil? || data["watch"].is_a?(Hash)
+        raise ConfigError, "Invalid watch #{data["watch"].inspect}. Must be a mapping (e.g. `exclude_gems: [...]`)"
+      end
+
       @preset = data["preset"] || "ruby"
       @bootstrap = data["bootstrap"] || "bundler"
-      @require_paths = Array(data["require_paths"])
+      @require_paths = string_list("require_paths", data["require_paths"])
       watch = data["watch"] || {}
-      @exclude_gems = Array(watch["exclude_gems"])
+      @exclude_gems = string_list("watch.exclude_gems", watch["exclude_gems"])
       @strict = data.fetch("strict", true)
       @strict_todo = data.fetch("strict_todo", false)
       @track_changes = data.fetch("track_changes", false)
@@ -41,6 +48,13 @@ module MonkeyControl
     end
 
     private
+
+    def string_list(key, value)
+      list = Array(value)
+      return list if (value.nil? || value.is_a?(String) || value.is_a?(Array)) && list.all?(String)
+
+      raise ConfigError, "Invalid #{key} #{value.inspect}. Must be a string or a list of strings"
+    end
 
     def validate!
       unless VALID_PRESETS.include?(@preset)

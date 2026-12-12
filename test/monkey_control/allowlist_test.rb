@@ -36,7 +36,7 @@ class MonkeyControl::AllowlistTest < Minitest::Test
         - class: "String"
           type: instance_method
           name: blank?
-          source_location: "activesupport-8.0/lib/blank.rb:24"
+          source_location: ["activesupport-8.0/lib/blank.rb", 24]
     YAML
 
     list = MonkeyControl::Allowlist.load(@dir)
@@ -49,13 +49,13 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     write_yaml("activesupport.yml", <<~YAML)
       version: 1
       entries:
-        - {class: "String", type: instance_method, name: blank?, source_location: "a"}
+        - {class: "String", type: instance_method, name: blank?, source_location: ["a", 1]}
     YAML
     write_yaml("devise.yml", <<~YAML)
       version: 1
       entries:
-        - {class: "ActiveRecord::Base", type: ancestor, name: "Devise::Models", source_location: "b"}
-        - {class: "ActiveRecord::Base", type: singleton_ancestor, name: "Devise::Models::ClassMethods", source_location: "c"}
+        - {class: "ActiveRecord::Base", type: ancestor, name: "Devise::Models", source_location: ["b", 1]}
+        - {class: "ActiveRecord::Base", type: singleton_ancestor, name: "Devise::Models::ClassMethods", source_location: ["c", 1]}
     YAML
 
     list = MonkeyControl::Allowlist.load(@dir)
@@ -71,7 +71,7 @@ class MonkeyControl::AllowlistTest < Minitest::Test
       class_name: "ActiveRecord::Base",
       type: :ancestor,
       name: "Devise::Models",
-      source_location: "/gems/devise-4.9/lib/models.rb:1"
+      source_location: ["/gems/devise-4.9/lib/models.rb", 1]
     )
     list.save(@dir, ruby_version: "3.4.0", rails_version: "8.0.0")
 
@@ -88,7 +88,7 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     write_yaml("activesupport.yml", <<~YAML)
       version: 1
       entries:
-        - {class: "String", type: instance_method, name: blank?, source_location: "a"}
+        - {class: "String", type: instance_method, name: blank?, source_location: ["a", 1]}
     YAML
 
     list = MonkeyControl::Allowlist.load(@dir)
@@ -97,7 +97,7 @@ class MonkeyControl::AllowlistTest < Minitest::Test
       class_name: "Array",
       type: :instance_method,
       name: :sum,
-      source_location: "b"
+      source_location: ["b", 1]
     )
     list.save(@dir, ruby_version: "3.4.0", rails_version: nil)
 
@@ -109,7 +109,7 @@ class MonkeyControl::AllowlistTest < Minitest::Test
   def test_save_leaves_unchanged_file_and_timestamp_untouched
     list = MonkeyControl::Allowlist.new
     list.add(gem: "devise", class_name: "User", type: :instance_method,
-      name: :encrypt_password, source_location: "devise/models.rb:1")
+      name: :encrypt_password, source_location: ["devise/models.rb", 1])
     Time.stub(:now, Time.utc(2026, 1, 1)) do
       list.save(@dir, ruby_version: "3.4.0", rails_version: nil)
     end
@@ -131,7 +131,7 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     list = MonkeyControl::Allowlist.new
     %w[devise activesupport].each do |gem|
       list.add(gem: gem, class_name: "String", type: :instance_method,
-        name: :blank?, source_location: "#{gem}/blank.rb:1")
+        name: :blank?, source_location: ["#{gem}/blank.rb", 1])
     end
     Time.stub(:now, Time.utc(2026, 1, 1)) do
       list.save(@dir, ruby_version: "3.4.0", rails_version: "8.0.0")
@@ -140,7 +140,7 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     original = File.binread(unchanged_path)
 
     list.add(gem: "activesupport", class_name: "Array", type: :instance_method,
-      name: :sum, source_location: "activesupport/array.rb:2")
+      name: :sum, source_location: ["activesupport/array.rb", 2])
     Time.stub(:now, Time.utc(2026, 2, 1)) do
       list.save(@dir, ruby_version: "3.4.0", rails_version: "8.0.0")
     end
@@ -188,8 +188,8 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     write_yaml("devise.yml", <<~YAML)
       version: 1
       entries:
-        - {class: "ActiveRecord::Base", type: ancestor, name: "Devise::Models", source_location: "x"}
-        - {class: "User", type: instance_method, name: encrypt_password, source_location: "y"}
+        - {class: "ActiveRecord::Base", type: ancestor, name: "Devise::Models", source_location: ["x", 1]}
+        - {class: "User", type: instance_method, name: encrypt_password, source_location: ["y", 1]}
     YAML
 
     list = MonkeyControl::Allowlist.load(@dir)
@@ -199,7 +199,7 @@ class MonkeyControl::AllowlistTest < Minitest::Test
   def test_added_approvals_match_only_their_full_identity
     list = MonkeyControl::Allowlist.new
     list.add(gem: "application", class_name: "String", type: :instance_method,
-      name: :blank?, source_location: "original.rb:1")
+      name: :blank?, source_location: ["original.rb", 1])
     list.add(gem: "devise", class_name: "User", type: :ancestor,
       name: "Devise::Models", source_location: nil)
 
@@ -217,18 +217,18 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     write_yaml("devise.yml", <<~YAML)
       version: 1
       entries:
-        - {class: "User", type: instance_method, name: encrypt_password, source_location: "old.rb:1"}
-        - {class: "User", type: instance_method, name: encrypt_password, source_location: "new.rb:2"}
+        - {class: "User", type: instance_method, name: encrypt_password, source_location: ["old.rb", 1]}
+        - {class: "User", type: instance_method, name: encrypt_password, source_location: ["new.rb", 2]}
     YAML
     list = MonkeyControl::Allowlist.load(@dir)
     list.add(gem: "devise", class_name: "User", type: :singleton_method,
-      name: :encrypt_password, source_location: "singleton.rb:3")
+      name: :encrypt_password, source_location: ["singleton.rb", 3])
     assert list.allowed?("User", :instance_method, :encrypt_password, "devise")
     assert list.allowed?("User", :singleton_method, :encrypt_password, "devise")
 
     list.save(@dir, ruby_version: "3.4.0", rails_version: nil)
     written = YAML.safe_load_file(File.join(@dir, "devise.yml"))
-    assert_equal ["old.rb:1", "new.rb:2", "singleton.rb:3"],
+    assert_equal [["old.rb", 1], ["new.rb", 2], ["singleton.rb", 3]],
       written["entries"].map { |entry| entry["source_location"] }
     assert_equal [:instance_method, :instance_method, :singleton_method],
       list.entries_for("devise").map(&:type)

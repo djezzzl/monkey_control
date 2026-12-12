@@ -13,8 +13,16 @@ module MonkeyControl
       true
     end
 
+    HELP_FLAGS = %w[-h --help].freeze
+
+    class_option :verbose, type: :boolean, default: false, desc: "Print a backtrace for unexpected errors"
+
+    map %w[--version -v] => :version
+
     def self.start_with_exit_code(argv)
       Thread.current[:monkey_control_exit_code] = EXIT_SUCCESS
+      # Thor only understands `help <command>`; accept the conventional `<command> --help` too.
+      argv = ["help", argv.first] if argv.length > 1 && all_commands.key?(argv.first) && argv.intersect?(HELP_FLAGS)
       # debug: Thor raises its own errors (bad options, unknown commands) instead
       # of exiting 1, so they map to EXIT_USER_ERROR below.
       start(argv, debug: true)
@@ -55,6 +63,11 @@ module MonkeyControl
       require_relative "cli/check"
       Thread.current[:monkey_control_exit_code] =
         MonkeyControl::CLI::Check.new(options, $stdout, $stderr).run
+    end
+
+    desc "version", "Print the MonkeyControl version"
+    def version
+      $stdout.puts MonkeyControl::VERSION
     end
 
     desc "review", "Walk through violations interactively"
