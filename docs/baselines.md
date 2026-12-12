@@ -1,13 +1,46 @@
-# Generating curated baselines
+# Curated baselines
 
-The free gem ships only curated **core** baselines; curated Rails baselines
-belong to **MonkeyControl Pro (paid)**. Free Rails boot/scanning and the generic
-generation task remain available. Generation does not install or activate Pro,
-or make a locally generated snapshot a Pro-curated baseline.
+A curated baseline is a list of patch identities observed in a clean
+environment. `init --preset core` (free) or `init --preset rails`
+(MonkeyControl Pro) approves only the identities you observe that also appear
+in the matching baseline.
 
-Use the target Ruby, not the development bundle's Ruby. The shipped core snapshots
-were generated with Ruby **3.3.14**, **3.4.13**, and **4.0.10**; their `gems` maps record
-the resolved dependency versions. Baselines are observations, not compatibility claims
+## What ships
+
+The free gem ships **core** baselines for Ruby **3.3**, **3.4**, and **4.0**,
+generated on Ruby **3.3.14**, **3.4.13**, and **4.0.10**. They cover Ruby's own
+libraries loaded by the tool, not arbitrary gems; see
+[known limits](known-limits.md#core-baseline-and-the-standard-library) for the
+standard-library gap. Curated **Rails baselines belong to MonkeyControl Pro
+(paid)** and are not bundled in the free gem. Free Rails boot, scanning,
+checking, reviewing, and your own explicit approvals remain available.
+
+## Selection
+
+Selection prefers the closest compatible earlier-or-equal minor within the
+same major (for both Ruby and Rails). Without a matching baseline, initialization
+fails with exit status 2; there is **no silent fallback**. Explicitly choose
+`init --preset current` if accepting the existing state is appropriate, or
+`init --preset none` to review everything yourself.
+Different dependency patch versions or application settings may still need review.
+
+Curated baselines intentionally contain no application approvals. For example,
+Rails' application-specific `ApplicationHelper` mixed into
+`ApplicationController::HelperMethods` requires review.
+
+Presets seed approvals **only during init**. Existing projects keep working:
+`check` and `review` use stored approvals and todo debt, not preset baselines.
+A previously initialized project with `preset: rails` does not need Pro to keep
+checking or reviewing. Reinitializing with `--force` requires a fresh explicit
+choice.
+
+## Generating baselines
+
+The generic generation task is free. It does not install or activate Pro, or
+make a locally generated snapshot a Pro-curated baseline.
+
+Use the target Ruby, not the development bundle's Ruby. The shipped core
+snapshots' `gems` maps record the resolved dependency versions. Baselines are observations, not compatibility claims
 for every dependency version or Rails application configuration.
 
 The installed gem exposes a standalone Rake task. No Railtie is necessary:
