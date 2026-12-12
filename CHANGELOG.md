@@ -4,6 +4,11 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- Expand core baselines to reviewed, per-Ruby stock standard-library requires,
+  including `tmpdir`/`etc`'s `IO#pathconf`. Keep unrelated application patches
+  unapproved and copy only observed preset identities during init.
+- Reuse the manual Generate baselines workflow in PR/master CI and fail with a
+  diff and regeneration instructions when shipped core baselines are stale.
 - Add `AGENTS.md` contributor and coding-agent rules (development, free/Pro
   boundary, documentation, and pull request review cycle).
 - Add opt-in YAML `track_changes` for per-approval normalized Prism source

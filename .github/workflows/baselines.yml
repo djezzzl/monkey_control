@@ -13,51 +13,7 @@ permissions:
 
 jobs:
   generate:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        ruby: ['3.3', '3.4', '4.0']
-    name: Ruby ${{ matrix.ruby }} core
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: ${{ matrix.ruby }}
-          # Generate with the Bundler each Ruby ships; a newer Bundler adds its
-          # own RubyGems patches to the snapshot.
-          bundler: none
-      - name: Build and install this checkout
-        run: |
-          gem build monkey_control.gemspec --output monkey_control.gem
-          gem install --no-document ./monkey_control.gem
-      - name: Generate in a fresh target bundle
-        env:
-          TARGET_RUBY: ${{ matrix.ruby }}
-        run: |
-          set -euo pipefail
-          tool_root=$(ruby -e 'puts Gem::Specification.find_by_name("monkey_control").full_gem_path')
-          # Bundler path sources need a gemspec alongside the installed files.
-          ruby -e 's = Gem::Specification.find_by_name("monkey_control"); File.write("#{s.full_gem_path}/monkey_control.gemspec", s.to_ruby)'
-          target="$RUNNER_TEMP/monkey-control-target"
-          mkdir -p "$GITHUB_WORKSPACE/artifacts"
-          mkdir -p "$target"
-          printf 'source "https://rubygems.org"\ngem "rake", require: false\n' > "$target/Gemfile"
-          filename="ruby-$TARGET_RUBY.yml"
-          cd "$target"
-          # A path to the installed gem verifies packaging and never resolves a
-          # (nonexistent) published monkey_control release.
-          printf '\ngem "monkey_control", path: "%s"\n' "$tool_root" >> Gemfile
-          bundle install --quiet
-          bundle exec rake -f "$tool_root/lib/tasks/monkey_control.rake" \
-            monkey_control:generate_baseline OUTPUT="$GITHUB_WORKSPACE/artifacts/$filename"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: baseline-ruby-${{ matrix.ruby }}-core
-          path: artifacts/*.yml
-          if-no-files-found: error
+    uses: ./.github/workflows/core-baselines.yml
 
   commit:
     if: inputs.commit_baselines

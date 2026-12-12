@@ -40,6 +40,73 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
     end
   end
 
+  def test_core_profile_loads_tmpdir_in_the_isolated_worker
+    require "monkey_control/baseline_generator/core_libraries"
+    Dir.mktmpdir do |dir|
+      output = File.join(dir, "baseline.yml")
+      File.write(File.join(dir, "Gemfile"), <<~RUBY + MonkeyControl::BaselineGenerator::CoreLibraries.gemfile)
+        source "https://rubygems.org"
+        gem "monkey_control", path: #{ROOT.dump}
+        gem "rake", require: false
+      RUBY
+      env = MonkeyControl::PristineRuby::CLEAN_ENV.merge("BUNDLE_GEMFILE" => File.join(dir, "Gemfile"))
+      _stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, Gem.bin_path("bundler", "bundle"),
+        "lock", "--local", chdir: dir)
+      assert status.success?, stderr
+      script = <<~RUBY
+        require "rake"
+        load #{File.join(ROOT, "lib/tasks/monkey_control.rake").dump}
+        ENV["OUTPUT"] = #{output.dump}
+        ENV["CORE"] = "true"
+        Rake::Task["monkey_control:generate_baseline"].invoke
+      RUBY
+      _stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-e", script, chdir: dir)
+      assert status.success?, stderr
+      identities = YAML.safe_load_file(output).fetch("entries").map do |entry|
+        entry.values_at("class", "type", "name")
+      end
+      assert_includes identities, ["IO", "instance_method", "pathconf"]
+    end
+  end
+
+  def test_core_profile_rejects_an_unreviewed_ruby_minor
+    require "monkey_control/baseline_generator/core_libraries"
+    error = assert_raises(MonkeyControl::ConfigError) do
+      MonkeyControl::BaselineGenerator::CoreLibraries.profile(ruby: "4.1.0")
+    end
+    assert_includes error.message, "No stock core library profile for Ruby 4.1"
+  end
+
+  def test_core_profile_cannot_be_combined_with_rails_boot
+    Dir.mktmpdir do |dir|
+      output = File.join(dir, "baseline.yml")
+      File.write(output, "previous baseline")
+      error = assert_raises(MonkeyControl::ConfigError) do
+        MonkeyControl::BaselineGenerator.new.generate(output: output, bootstrap: "rails", core: true)
+      end
+      assert_includes error.message, "BOOTSTRAP=bundler"
+      assert_equal "previous baseline", File.read(output)
+    end
+  end
+
+  def test_task_rejects_an_invalid_core_selection_without_overwriting_output
+    Dir.mktmpdir do |dir|
+      output = File.join(dir, "baseline.yml")
+      File.write(output, "previous baseline")
+      script = <<~RUBY
+        require "rake"
+        load #{File.join(ROOT, "lib/tasks/monkey_control.rake").dump}
+        ENV["OUTPUT"] = #{output.dump}
+        ENV["CORE"] = "typo"
+        Rake::Task["monkey_control:generate_baseline"].invoke
+      RUBY
+      _stdout, stderr, status = Open3.capture3(RbConfig.ruby, "-e", script, chdir: ROOT)
+      refute status.success?
+      assert_includes stderr, "CORE must be true or false"
+      assert_equal "previous baseline", File.read(output)
+    end
+  end
+
   def test_rails_generation_eager_loads_without_approving_application_patches
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "config"))

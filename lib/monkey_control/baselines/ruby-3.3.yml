@@ -6,10 +6,13 @@ gems:
   bundler: 2.5.22
   did_you_mean: 1.6.3
   error_highlight: 0.6.0
+  forwardable: 1.3.3
   monkey_control: 0.1.0
   pathname: 0.3.0
+  prime: 0.1.2
   prism: 2.3.0
   rake: 13.4.2
+  singleton: 0.2.0
   syntax_suggest: 2.0.3
   thor: 1.5.0
 entries:
@@ -18,6 +21,41 @@ entries:
   name: JSON::Ext::Generator::GeneratorMethods::Array
   source_gem: ruby-stdlib
   source_location:
+- class: Array
+  type: instance_method
+  name: abbrev
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/abbrev.rb
+  - 130
+- class: Array
+  type: instance_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 370
+- class: Array
+  type: instance_method
+  name: pretty_print_cycle
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 378
+- class: Array
+  type: instance_method
+  name: shelljoin
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/shellwords.rb
+  - 239
+- class: Array
+  type: instance_method
+  name: to_csv
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/csv/core_ext/array.rb
+  - 6
 - class: Class
   type: instance_method
   name: json_creatable?
@@ -25,20 +63,358 @@ entries:
   source_location:
   - ruby-stdlib/json/common.rb
   - 695
+- class: Complex
+  type: instance_method
+  name: to_d
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/bigdecimal/util.rb
+  - 157
+- class: Data
+  type: instance_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 424
+- class: Data
+  type: instance_method
+  name: pretty_print_cycle
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 438
+- class: Delegator
+  type: instance_method
+  name: class
+  source_gem: ruby-core
+  source_location:
+  - "<internal:kernel>"
+  - 18
+- class: Delegator
+  type: instance_method
+  name: clone
+  source_gem: ruby-core
+  source_location:
+  - "<internal:kernel>"
+  - 47
+- class: Delegator
+  type: instance_method
+  name: frozen?
+  source_gem: ruby-core
+  source_location:
+  - "<internal:kernel>"
+  - 67
+- class: Delegator
+  type: instance_method
+  name: tap
+  source_gem: ruby-core
+  source_location:
+  - "<internal:kernel>"
+  - 89
+- class: Delegator
+  type: instance_method
+  name: then
+  source_gem: ruby-core
+  source_location:
+  - "<internal:kernel>"
+  - 129
+- class: Delegator
+  type: instance_method
+  name: yield_self
+  source_gem: ruby-core
+  source_location:
+  - "<internal:kernel>"
+  - 144
+- class: Dir
+  type: singleton_method
+  name: mktmpdir
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/tmpdir.rb
+  - 91
+- class: Dir
+  type: singleton_method
+  name: tmpdir
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/tmpdir.rb
+  - 26
+- class: ENV
+  type: singleton_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 394
 - class: FalseClass
   type: ancestor
   name: JSON::Ext::Generator::GeneratorMethods::FalseClass
   source_gem: ruby-stdlib
   source_location:
+- class: FalseClass
+  type: instance_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 627
+- class: FalseClass
+  type: instance_method
+  name: pretty_print_cycle
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 619
+- class: File::Stat
+  type: instance_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 470
 - class: Float
   type: ancestor
   name: JSON::Ext::Generator::GeneratorMethods::Float
   source_gem: ruby-stdlib
   source_location:
+- class: Float
+  type: instance_method
+  name: to_d
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/bigdecimal/util.rb
+  - 50
 - class: Hash
   type: ancestor
   name: JSON::Ext::Generator::GeneratorMethods::Hash
   source_gem: ruby-stdlib
+  source_location:
+- class: Hash
+  type: instance_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 384
+- class: Hash
+  type: instance_method
+  name: pretty_print_cycle
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 388
+- class: IO
+  type: instance_method
+  name: beep
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: check_winsize_changed
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: clear_screen
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: console_mode
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: console_mode=
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: cooked
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: cooked!
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: cursor
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: cursor=
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: cursor_down
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: cursor_left
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: cursor_right
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: cursor_up
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: echo=
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: echo?
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: erase_line
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: erase_screen
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: expect
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/expect.rb
+  - 33
+- class: IO
+  type: instance_method
+  name: getch
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: getpass
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: goto
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: goto_column
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: iflush
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: ioflush
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: noecho
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: nonblock
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: nonblock=
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: nonblock?
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: nread
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: oflush
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: pathconf
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: pressed?
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: raw
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: raw!
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: ready?
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: scroll_backward
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: scroll_forward
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: winsize
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: instance_method
+  name: winsize=
+  source_gem: native-extension
+  source_location:
+- class: IO
+  type: singleton_method
+  name: console
+  source_gem: native-extension
+  source_location:
+- class: IO::generic_readable
+  type: instance_method
+  name: getch
+  source_gem: native-extension
+  source_location:
+- class: IO::generic_readable
+  type: instance_method
+  name: getpass
+  source_gem: native-extension
   source_location:
 - class: IO::generic_readable
   type: instance_method
@@ -105,6 +481,67 @@ entries:
   name: JSON::Ext::Generator::GeneratorMethods::Integer
   source_gem: ruby-stdlib
   source_location:
+- class: Integer
+  type: instance_method
+  name: miller_rabin_bases
+  source_gem: prime
+  source_location:
+  - gems/prime-0.1.2/lib/prime.rb
+  - 69
+- class: Integer
+  type: instance_method
+  name: miller_rabin_test
+  source_gem: prime
+  source_location:
+  - gems/prime-0.1.2/lib/prime.rb
+  - 96
+- class: Integer
+  type: instance_method
+  name: prime?
+  source_gem: prime
+  source_location:
+  - gems/prime-0.1.2/lib/prime.rb
+  - 35
+- class: Integer
+  type: instance_method
+  name: prime_division
+  source_gem: prime
+  source_location:
+  - gems/prime-0.1.2/lib/prime.rb
+  - 29
+- class: Integer
+  type: instance_method
+  name: to_bn
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/openssl/bn.rb
+  - 37
+- class: Integer
+  type: instance_method
+  name: to_d
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/bigdecimal/util.rb
+  - 23
+- class: Integer
+  type: singleton_method
+  name: each_prime
+  source_gem: prime
+  source_location:
+  - gems/prime-0.1.2/lib/prime.rb
+  - 122
+- class: Integer
+  type: singleton_method
+  name: from_prime_division
+  source_gem: prime
+  source_location:
+  - gems/prime-0.1.2/lib/prime.rb
+  - 22
+- class: Kernel
+  type: instance_method
+  name: BigDecimal
+  source_gem: native-extension
+  source_location:
 - class: Kernel
   type: instance_method
   name: JSON
@@ -117,6 +554,13 @@ entries:
   name: Pathname
   source_gem: native-extension
   source_location:
+- class: Kernel
+  type: instance_method
+  name: URI
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/uri/common.rb
+  - 844
 - class: Kernel
   type: instance_method
   name: gem
@@ -140,6 +584,20 @@ entries:
   - 667
 - class: Kernel
   type: instance_method
+  name: pp
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 644
+- class: Kernel
+  type: instance_method
+  name: pretty_inspect
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 637
+- class: Kernel
+  type: instance_method
   name: require
   source_gem: ruby-stdlib
   source_location:
@@ -147,9 +605,21 @@ entries:
   - 61
 - class: Kernel
   type: singleton_method
+  name: BigDecimal
+  source_gem: native-extension
+  source_location:
+- class: Kernel
+  type: singleton_method
   name: Pathname
   source_gem: native-extension
   source_location:
+- class: Kernel
+  type: singleton_method
+  name: URI
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/uri/common.rb
+  - 844
 - class: Kernel
   type: singleton_method
   name: gem
@@ -164,21 +634,96 @@ entries:
   source_location:
 - class: Kernel
   type: singleton_method
+  name: pp
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 644
+- class: Kernel
+  type: singleton_method
   name: require
   source_gem: ruby-stdlib
   source_location:
   - ruby-stdlib/bundled_gems.rb
   - 61
+- class: MatchData
+  type: instance_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 553
+- class: Module
+  type: instance_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 627
+- class: Module
+  type: instance_method
+  name: pretty_print_cycle
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 619
 - class: NilClass
   type: ancestor
   name: JSON::Ext::Generator::GeneratorMethods::NilClass
   source_gem: ruby-stdlib
   source_location:
+- class: NilClass
+  type: instance_method
+  name: pretty_print_cycle
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 619
+- class: NilClass
+  type: instance_method
+  name: to_d
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/bigdecimal/util.rb
+  - 182
+- class: Numeric
+  type: instance_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 627
+- class: Numeric
+  type: instance_method
+  name: pretty_print_cycle
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 619
 - class: Object
   type: ancestor
   name: JSON::Ext::Generator::GeneratorMethods::Object
   source_gem: ruby-stdlib
   source_location:
+- class: Object
+  type: ancestor
+  name: PP::ObjectMixin
+  source_gem: ruby-stdlib
+  source_location:
+- class: Object
+  type: instance_method
+  name: CSV
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/csv.rb
+  - 2876
+- class: Object
+  type: instance_method
+  name: DelegateClass
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/delegate.rb
+  - 394
 - class: Object
   type: instance_method
   name: Digest
@@ -200,16 +745,636 @@ entries:
   source_location:
   - ruby-stdlib/psych/core_ext.rb
   - 3
+- class: ObjectSpace
+  type: instance_method
+  name: _dump
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: _dump_all
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: _dump_shapes
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: allocation_class_path
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: allocation_generation
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: allocation_method_id
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: allocation_sourcefile
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: allocation_sourceline
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: count_imemo_objects
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: count_nodes
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: count_objects_size
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: count_symbols
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: count_tdata_objects
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: dump
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/objspace.rb
+  - 28
+- class: ObjectSpace
+  type: instance_method
+  name: dump_all
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/objspace.rb
+  - 84
+- class: ObjectSpace
+  type: instance_method
+  name: dump_shapes
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/objspace.rb
+  - 116
+- class: ObjectSpace
+  type: instance_method
+  name: internal_class_of
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: internal_super_of
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: memsize_of
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: memsize_of_all
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: reachable_objects_from
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: reachable_objects_from_root
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: trace_object_allocations
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: trace_object_allocations_clear
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: trace_object_allocations_debug_start
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: trace_object_allocations_start
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: instance_method
+  name: trace_object_allocations_stop
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: _dump
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: _dump_all
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: _dump_shapes
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: allocation_class_path
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: allocation_generation
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: allocation_method_id
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: allocation_sourcefile
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: allocation_sourceline
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: count_imemo_objects
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: count_nodes
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: count_objects_size
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: count_symbols
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: count_tdata_objects
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: dump
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/objspace.rb
+  - 28
+- class: ObjectSpace
+  type: singleton_method
+  name: dump_all
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/objspace.rb
+  - 84
+- class: ObjectSpace
+  type: singleton_method
+  name: dump_shapes
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/objspace.rb
+  - 116
+- class: ObjectSpace
+  type: singleton_method
+  name: internal_class_of
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: internal_super_of
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: memsize_of
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: memsize_of_all
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: reachable_objects_from
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: reachable_objects_from_root
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: trace_object_allocations
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: trace_object_allocations_clear
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: trace_object_allocations_debug_start
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: trace_object_allocations_start
+  source_gem: native-extension
+  source_location:
+- class: ObjectSpace
+  type: singleton_method
+  name: trace_object_allocations_stop
+  source_gem: native-extension
+  source_location:
+- class: OpenStruct
+  type: instance_method
+  name: class!
+  source_gem: ruby-core
+  source_location:
+  - "<internal:kernel>"
+  - 18
+- class: OpenStruct
+  type: instance_method
+  name: clone!
+  source_gem: ruby-core
+  source_location:
+  - "<internal:kernel>"
+  - 47
+- class: OpenStruct
+  type: instance_method
+  name: tap!
+  source_gem: ruby-core
+  source_location:
+  - "<internal:kernel>"
+  - 89
+- class: OpenStruct
+  type: instance_method
+  name: then!
+  source_gem: ruby-core
+  source_location:
+  - "<internal:kernel>"
+  - 129
+- class: OpenStruct
+  type: instance_method
+  name: yield_self!
+  source_gem: ruby-core
+  source_location:
+  - "<internal:kernel>"
+  - 144
+- class: Prime
+  type: ancestor
+  name: Singleton
+  source_gem: ruby-stdlib
+  source_location:
+- class: Prime
+  type: singleton_ancestor
+  name: Singleton::SingletonClassMethods
+  source_gem: ruby-stdlib
+  source_location:
+- class: Prime
+  type: singleton_method
+  name: each
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/forwardable.rb
+  - 231
+- class: Prime
+  type: singleton_method
+  name: include?
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/forwardable.rb
+  - 231
+- class: Prime
+  type: singleton_method
+  name: int_from_prime_division
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/forwardable.rb
+  - 231
+- class: Prime
+  type: singleton_method
+  name: prime?
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/forwardable.rb
+  - 231
+- class: Prime
+  type: singleton_method
+  name: prime_division
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/forwardable.rb
+  - 231
+- class: Prime::EratosthenesSieve
+  type: ancestor
+  name: Singleton
+  source_gem: ruby-stdlib
+  source_location:
+- class: Prime::EratosthenesSieve
+  type: singleton_ancestor
+  name: Singleton::SingletonClassMethods
+  source_gem: ruby-stdlib
+  source_location:
+- class: Prime::TrialDivision
+  type: ancestor
+  name: Singleton
+  source_gem: ruby-stdlib
+  source_location:
+- class: Prime::TrialDivision
+  type: singleton_ancestor
+  name: Singleton::SingletonClassMethods
+  source_gem: ruby-stdlib
+  source_location:
+- class: Random::Formatter
+  type: instance_method
+  name: alphanumeric
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/random/formatter.rb
+  - 369
+- class: Random::Formatter
+  type: instance_method
+  name: base64
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/random/formatter.rb
+  - 115
+- class: Random::Formatter
+  type: instance_method
+  name: choose
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/random/formatter.rb
+  - 314
+- class: Random::Formatter
+  type: instance_method
+  name: gen_random
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/random/formatter.rb
+  - 296
+- class: Random::Formatter
+  type: instance_method
+  name: hex
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/random/formatter.rb
+  - 93
+- class: Random::Formatter
+  type: instance_method
+  name: random_bytes
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/random/formatter.rb
+  - 72
+- class: Random::Formatter
+  type: instance_method
+  name: urlsafe_base64
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/random/formatter.rb
+  - 146
+- class: Random::Formatter
+  type: instance_method
+  name: uuid
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/random/formatter.rb
+  - 170
+- class: Random::Formatter
+  type: instance_method
+  name: uuid_v4
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/random/formatter.rb
+  - 170
+- class: Random::Formatter
+  type: instance_method
+  name: uuid_v7
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/random/formatter.rb
+  - 248
+- class: Range
+  type: instance_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 444
+- class: Rational
+  type: instance_method
+  name: to_d
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/bigdecimal/util.rb
+  - 132
+- class: RubyVM::AbstractSyntaxTree::Node
+  type: instance_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 592
+- class: RubyVM::AbstractSyntaxTree::Node
+  type: instance_method
+  name: pretty_print_children
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 579
 - class: String
   type: ancestor
   name: JSON::Ext::Generator::GeneratorMethods::String
   source_gem: ruby-stdlib
   source_location:
 - class: String
+  type: instance_method
+  name: iseuc
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/kconv.rb
+  - 264
+- class: String
+  type: instance_method
+  name: isjis
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/kconv.rb
+  - 276
+- class: String
+  type: instance_method
+  name: issjis
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/kconv.rb
+  - 270
+- class: String
+  type: instance_method
+  name: isutf8
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/kconv.rb
+  - 282
+- class: String
+  type: instance_method
+  name: kconv
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/kconv.rb
+  - 205
+- class: String
+  type: instance_method
+  name: parse_csv
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/csv/core_ext/string.rb
+  - 6
+- class: String
+  type: instance_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 454
+- class: String
+  type: instance_method
+  name: shellescape
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/shellwords.rb
+  - 226
+- class: String
+  type: instance_method
+  name: shellsplit
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/shellwords.rb
+  - 215
+- class: String
+  type: instance_method
+  name: to_d
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/bigdecimal/util.rb
+  - 72
+- class: String
+  type: instance_method
+  name: toeuc
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/kconv.rb
+  - 224
+- class: String
+  type: instance_method
+  name: tojis
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/kconv.rb
+  - 218
+- class: String
+  type: instance_method
+  name: tolocale
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/kconv.rb
+  - 254
+- class: String
+  type: instance_method
+  name: tosjis
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/kconv.rb
+  - 230
+- class: String
+  type: instance_method
+  name: toutf16
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/kconv.rb
+  - 242
+- class: String
+  type: instance_method
+  name: toutf32
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/kconv.rb
+  - 248
+- class: String
+  type: instance_method
+  name: toutf8
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/kconv.rb
+  - 236
+- class: String
   type: singleton_ancestor
   name: JSON::Ext::Generator::GeneratorMethods::String::Extend
   source_gem: ruby-stdlib
   source_location:
+- class: Struct
+  type: instance_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 404
+- class: Struct
+  type: instance_method
+  name: pretty_print_cycle
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 418
+- class: Symbol
+  type: instance_method
+  name: pretty_print_cycle
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 619
 - class: Time
   type: instance_method
   name: httpdate
@@ -356,3 +1521,17 @@ entries:
   name: JSON::Ext::Generator::GeneratorMethods::TrueClass
   source_gem: ruby-stdlib
   source_location:
+- class: TrueClass
+  type: instance_method
+  name: pretty_print
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 627
+- class: TrueClass
+  type: instance_method
+  name: pretty_print_cycle
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/pp.rb
+  - 619
