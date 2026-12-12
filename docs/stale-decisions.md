@@ -65,9 +65,11 @@ New manual approval through review, or initialization with `current`, records
 `origin: explicit`. It remains user-owned and eligible for stale reporting even
 when its identity also appears in a baseline. Presets never create todo debt.
 Refreshing fingerprints or re-approving an existing approval preserves its
-origin. If duplicate entries share an identity, any explicit entry takes
+origin exactly, including an unclassified legacy origin. If duplicate entries
+share an identity, any explicit entry takes
 precedence: automatic preset cleanup neither removes nor replaces that
-identity, and only its explicit entries can produce stale warnings.
+identity, and only its explicit entries can produce stale warnings. Policy and
+review also select the explicit entry's fingerprint regardless of file order.
 
 Legacy files without `origin` are supported. With a configured curated preset,
 identities matching its compatible baseline are treated as preset-managed and

@@ -92,7 +92,11 @@ module MonkeyControl
       entry = Entry.new(class_name: class_name, type: type, name: name, source_location: source_location,
         implementation: implementation, origin: origin)
       @by_gem[gem] << entry
-      @identities_by_gem[gem][[class_name, type, name]] = entry
+      key = [class_name, type, name]
+      previous = @identities_by_gem[gem][key]
+      unless previous&.origin == "explicit" && origin != "explicit"
+        @identities_by_gem[gem][key] = entry
+      end
     end
 
     def entry_for(class_name, type, name, gem)
