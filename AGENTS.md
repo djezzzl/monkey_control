@@ -22,7 +22,8 @@ proprietary product.
 
 - Free: detection, scanning, source attribution, approvals and todo debt,
   `check`/`review`/`init`, Rails and Bundler boot, curated **core** (Ruby
-  library) baselines, and the generic baseline generator.
+  plus reviewed stock standard-library requires) baselines, and the generic
+  baseline generator.
 - Pro: curation, interpretation, and team workflow, such as curated **Rails**
   baselines.
 - Never add Pro features, proprietary code, curated Rails baselines, or Pro
@@ -43,6 +44,14 @@ bundle exec rake standard:fix  # autofix lint
 - Run `bundle exec rake` before pushing; it must pass. Run it on the oldest
   supported Ruby (3.3) too when touching version-sensitive reflection or Prism
   code.
+- After detection, provenance, scanning, bootstrap, generator, stock-library
+  list, or supported Ruby/dependency changes, run **Generate baselines** on your
+  branch with `commit_baselines: true` and review its commit. PR/master CI reuse
+  this workflow and fail with a diff when any shipped core baseline is stale.
+  Do not maintain a separate regeneration recipe; see [docs/baselines.md](docs/baselines.md).
+- CI and baseline generation pin exact Ruby patches and generation tool versions.
+  Update those pins deliberately with the reviewed stock profiles and baselines,
+  rather than letting unrelated upstream releases change freshness inputs.
 - Code style is [Standard](https://github.com/standardrb/standard), targeting
   Ruby 3.3 ([.standard.yml](.standard.yml)). Every Ruby file starts with
   `# frozen_string_literal: true`.

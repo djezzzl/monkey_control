@@ -8,10 +8,9 @@ in the matching baseline.
 ## What ships
 
 The free gem ships **core** baselines for Ruby **3.3**, **3.4**, and **4.0**,
-generated on Ruby **3.3.14**, **3.4.13**, and **4.0.10**. They cover Ruby's own
-libraries loaded by the tool, not arbitrary gems; see
-[known limits](known-limits.md#core-baseline-and-the-standard-library) for the
-standard-library gap. Curated **Rails baselines belong to MonkeyControl Pro
+generated on Ruby **3.3.14**, **3.4.13**, and **4.0.10**. They cover stock Ruby
+and its [reviewed standard-library profiles](#reviewed-stock-library-profiles),
+not arbitrary gems. Curated **Rails baselines belong to MonkeyControl Pro
 (paid)** and are not bundled in the free gem. Free Rails boot, scanning,
 checking, reviewing, and your own explicit approvals remain available.
 
@@ -40,8 +39,9 @@ The generic generation task is free. It does not install or activate Pro, or
 make a locally generated snapshot a Pro-curated baseline.
 
 Use the target Ruby, not the development bundle's Ruby. The shipped core
-snapshots' `gems` maps record the resolved dependency versions. Baselines are observations, not compatibility claims
-for every dependency version or Rails application configuration.
+snapshots' `gems` maps record the resolved dependency versions. Baselines are
+observations, not compatibility claims for every dependency version or Rails
+application configuration.
 
 The installed gem exposes a standalone Rake task. No Railtie is necessary:
 
@@ -65,29 +65,112 @@ review the resulting approvals, and never curate from a production application.
 
 Generation starts a new process using the current Ruby, removing Ruby preloads
 and Bundler launcher state. It does not scan the invoking Rake/test process.
-Core loads only the tool, Bundler, and its normal JSON, Psych, date and time
-libraries: it deliberately does **not** auto-require the target Gemfile's gems.
+The **core** preset represents stock Ruby plus an explicitly reviewed set of
+standard-library/default/bundled-gem requires, not only patches made by
+MonkeyControl itself. It does **not** represent every gem available on RubyGems.
+`CORE=true` loads the target Ruby minor's list from
+[`core_libraries.yml`](../lib/monkey_control/baseline_generator/core_libraries.yml)
+inside the isolated worker. The list and stock gem versions are data shipped
+with the tool; an unsupported Ruby minor fails instead of silently using another
+version's list. The generic task without `CORE=true` retains its existing minimal
+boot, and Rails generation is unchanged.
+
+Core deliberately does **not** auto-require the target Gemfile's gems.
 Thus an unrelated application or third-party library cannot become a core
 approval merely by being present in that bundle. Rails, by contrast, boots the
 generated app's ordinary dependencies. Native code has no source location;
 its entries retain the detector's `native-extension` source, not a guessed gem.
 The policy itself has no standard-library exemptions.
+`init --preset core` copies only baseline identities actually observed in the app,
+not the whole baseline. Unloaded library approvals are not written to the user's
+store; unrelated application patches still need review.
 
-## Reproduce the shipped core baselines
+## Reviewed stock library profiles
 
-1. Make a fresh directory with a Gemfile containing `monkey_control` (a path to
-   the checkout) and `rake, require: false`; run `bundle install` with the
-   Bundler that the target Ruby ships (e.g. `bundle _2.5.22_ install` on Ruby
-   3.3 if a newer Bundler is installed). A newer Bundler patches RubyGems
-   itself, adding `bundler` entries that a default install never produces.
-2. From there, run the standalone task with
-   `OUTPUT=/checkout/lib/monkey_control/baselines/ruby-<minor>.yml`, using
-   each target Ruby version for its corresponding core snapshot.
-3. Run `bundle exec monkey_control init --preset core`, then
-   `bundle exec monkey_control check --format json`.
-   The core report should contain no violations. A new application patch must
-   still be reported. Different dependency versions, including a non-default
-   Bundler, may need review.
+The Ruby 3.3, 3.4 and 4.0 profiles currently share these 35 safe entrypoints
+(each minor has its own explicit list, so future differences are reviewable):
+
+```text
+etc tmpdir json bigdecimal/util io/console io/wait securerandom set pathname
+date time digest openssl socket ipaddr yaml uri cgi erb pp prettyprint
+readline monitor open-uri abbrev csv delegate expect kconv shellwords
+io/nonblock prime objspace tempfile ostruct
+```
+
+These are passive requires: generation does not open a network connection,
+start a debugger, launch a service, or execute a library's commands.
+Examples of resulting core extensions include `IO#pathconf` (`etc`, also loaded
+by `tmpdir`), `Dir.tmpdir`/`Dir.mktmpdir`, console/wait/nonblock methods on `IO`,
+numeric conversions from `bigdecimal/util`, `Array#abbrev`, CSV and shellwords
+methods on `String`/`Array`, pretty-print methods, and date/time/JSON/YAML methods.
+Some entries introduce no cross-source patches themselves but load their stock
+dependencies; they do not authorize arbitrary code from those libraries.
+
+Ruby's packaging differs even when requires are identical. The fresh Gemfile
+declares bundled libraries **and pins their dependency closure** to shipped versions,
+including defaults: otherwise Bundler can upgrade a transitive dependency
+such as `forwardable`, `singleton`, or `io-console` beyond stock Ruby.
+The subset packaged as **bundled** rather than default gems differs:
+
+| Ruby | Bundled libraries declared for generation |
+| --- | --- |
+| 3.3 | `prime` 0.1.2 |
+| 3.4 | `abbrev` 0.1.2, `bigdecimal` 3.1.8, `csv` 3.3.2, `nkf` 0.2.0, `prime` 0.1.3 |
+| 4.0 | `abbrev` 0.1.2, `bigdecimal` 4.0.1, `csv` 3.3.5, `nkf` 0.2.0, `ostruct` 0.6.3, `prime` 0.1.4, `readline` 0.0.4, `reline` 0.6.3 |
+
+The YAML also pins `forwardable`/`singleton` (Prime's dependencies) and, on 4.0,
+`io-console` (ReLine's dependency). Other default gems stay undeclared so Ruby
+loads its own stdlib paths rather than separate installed copies.
+`date` is a default gem in all three releases; `Set` and `Pathname` are built
+into Ruby 4.0 and need no gem entries there.
+The baselines record actual loaded versions and patches, not a common result
+assumed across Rubies.
+
+`ostruct` is deliberately required last: it aliases the public `Object` methods
+present at load time. On Ruby 4.0 this includes `pp`'s `pretty_print!` and related
+aliases on `OpenStruct`. The shipped baseline covers both ordinary and reverse
+load order; init still copies only aliases the app actually creates.
+
+Generation and test CI pin Ruby **3.3.14**, **3.4.13** and **4.0.10**.
+The profile data also pins generation's Rake **13.4.2**, Thor **1.5.0**, and
+Prism **2.3.0** (3.3), **1.5.3** (3.4) or **1.8.2** (4.0).
+Both installation and the fresh target Gemfile use these pins, retaining a
+matching default gem when available. Upstream tool or Ruby patch releases do
+not silently change freshness inputs; update the pins deliberately together
+with the reviewed library profiles and regenerated baselines.
+
+The initial audit used Ruby 3.3.14, 3.4.13 and 4.0.10 on Linux, isolated gem
+paths containing only release-manifest bundled gems and Ruby's default gems.
+It probed 75 candidate entrypoints in fresh processes and compared initially
+named modules' methods and ancestry before/after requires. The selected lists
+also loaded together and in reverse order, both outside Bundler and in an empty
+bundle with the profile's declarations. Dependency-closure checks also verified
+that resolution selected no non-stock library versions with newer installed
+gems present. This is a curated entrypoint set, not
+exhaustive coverage of every nested/optional file or every platform.
+
+Deliberate exclusions:
+
+- `debug`/`debug/start`, `irb`: debugger/session and interactive-shell setup.
+- `un`, `mkmf`: command execution/argument parsing and build probes/file writes.
+- `rdoc`, `rbs`, `typeprof`: documentation/type tooling, not passive runtime coverage.
+- `resolv-replace`: opt-in global DNS/socket behavior replacement.
+- DRb/Rinda service/command entrypoints: distributed services, not passive loading.
+- `continuation`: obsolete control-flow extension; Ruby warns to use `Fiber`.
+- `dbm`, `gdbm`, `readline/ext`: failed to load on all three stock Linux installs;
+  stock `readline` uses the ReLine wrapper instead.
+- `win32ole`: platform-specific and unavailable in the audited Linux installs.
+
+RubyGems and Bundler are already part of generator boot, not recursively loaded
+as optional libraries. Excluded/optional libraries remain detectable and can
+be explicitly approved by users; core never invents a fallback approval.
+
+## Generic snapshots and baseline format
+
+The standalone task can create local diagnostic snapshots outside the shipped
+baseline directory. They are not authoritative core artifacts: use the manual
+workflow below for every change to shipped core baselines, not a separate local
+regeneration recipe.
 
 For private Rails baseline generation, use the same standalone task in a fresh
 generated Rails app and save outside this repository's shipped baseline directory.
@@ -101,14 +184,32 @@ entry has `class`, `type`, `name`, `source_gem` (the actual Source key), and
 instead of machine-specific absolute paths; native/mixin locations remain null.
 Init matches the four identity fields, not source locations or line numbers.
 
-The manual **Generate baselines** workflow performs the same recipe against
-an installed gem built from the checkout (materializing its installed gemspec
+The manual **Generate baselines** workflow calls the shared, read-only generation
+matrix against an installed gem built from the checkout (materializing its installed gemspec
 for Bundler's local path source), uploads each matrix result, and
 optionally commits the consolidated files to the selected branch. Only the
 optional commit job has repository write permission. The matrix covers Ruby
-3.3, 3.4, and 4.0, for **core only**. A newly added workflow
+3.3.14, 3.4.13, and 4.0.10, for **core only**. A newly added workflow
 may need to reach the default branch before GitHub offers its Run workflow
 button. It does not release, tag, or merge.
+
+## Keeping shipped baselines current
+
+The manual **Generate baselines** workflow is the single regeneration entry
+point. Run it after changing detection, provenance, scanning, bootstrap, baseline
+generation, or the stock library lists; also run it when upgrading the supported
+Ruby/dependency versions. Select your branch and enable `commit_baselines: true`,
+then review the generated commit before requesting reviews:
+
+```sh
+gh workflow run baselines.yml --ref YOUR_BRANCH -f commit_baselines=true
+```
+
+PR and master CI call that same workflow with freshness checking enabled. Each
+supported Ruby regenerates against the built, installed gem in a fresh bundle
+and compares the result byte-for-byte with its shipped YAML. A mismatch prints
+the diff and the command guidance; it does not rewrite baselines or auto-commit
+from PR CI. The optional manual commit job alone has write permission.
 
 ## Pro baseline-provider API
 

@@ -11,6 +11,13 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   approvals during init/review, never reporting them as stale. Reject invalid
   stored patch types/origins with exit status 2. Approval files are scoped to
   the recorded Ruby/Rails major.minor release, so patch upgrades keep warning.
+- Expand core baselines to reviewed, per-Ruby stock standard-library requires,
+  including `tmpdir`/`etc`'s `IO#pathconf`. Keep unrelated application patches
+  unapproved and copy only observed preset identities during init. Cover
+  load-order-dependent `OpenStruct` aliases by loading `ostruct` last.
+- Reuse the manual Generate baselines workflow in PR/master CI and fail with a
+  diff and regeneration instructions when shipped core baselines are stale;
+  pin Ruby patches and generation dependencies for reproducible freshness.
 - Shorten README to an overview with one-sentence links, moving feature detail
   to `docs/` (getting started, detection, boot and trust, configuration,
   checking and reviewing, change tracking, curated baselines). Add a known

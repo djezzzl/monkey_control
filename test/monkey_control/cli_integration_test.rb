@@ -271,6 +271,99 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
 
   REPO_LOCKFILE = File.expand_path("../../Gemfile.lock", __dir__)
 
+  def test_built_gem_core_preset_covers_stock_libraries_but_not_application_patches
+    require "rubygems/package"
+    require "monkey_control/baseline_generator/core_libraries"
+    root = File.expand_path("../..", __dir__)
+    profile = MonkeyControl::BaselineGenerator::CoreLibraries.profile
+    Dir.mktmpdir do |dir|
+      package = File.join(dir, "monkey_control.gem")
+      env = MonkeyControl::PristineRuby::CLEAN_ENV.merge(
+        "GEM_PATH" => (Gem.path + [Gem.default_dir]).uniq.join(File::PATH_SEPARATOR),
+        "BUNDLE_PATH" => nil, "BUNDLE_DISABLE_SHARED_GEMS" => nil, "BUNDLE_IGNORE_CONFIG" => "1"
+      )
+      _stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-S", "gem", "build",
+        "monkey_control.gemspec", "--output", package, chdir: root)
+      assert status.success?, stderr
+      spec = Gem::Package.new(package).spec
+      Gem::Package.new(package).extract_files(File.join(dir, "tool"))
+      tool = File.join(dir, "tool")
+      File.write(File.join(tool, "monkey_control.gemspec"), spec.to_ruby)
+      gem_home = File.join(dir, "gems")
+      isolate = <<~RUBY
+        require "fileutils"
+        home = #{gem_home.dump}
+        specs = #{profile.fetch("gems").inspect}.filter_map do |name, version|
+          available = Gem::Specification.find_all_by_name(name, version)
+          next if available.any?(&:default_gem?)
+          Gem::Specification.find_by_name(name, version)
+        end
+        specs += [
+          Gem::Specification.find_by_name("thor", "~> 1.3"),
+          Gem::Specification.find_by_name("prism", ">= 1.4", "< 3")
+        ]
+        FileUtils.mkdir_p([File.join(home, "gems"), File.join(home, "specifications")])
+        specs.uniq.each do |spec|
+          FileUtils.cp_r(spec.full_gem_path, File.join(home, "gems", spec.full_name))
+          path = File.join(home, "specifications", "\#{spec.full_name}.gemspec")
+          File.write(path, spec.to_ruby)
+          if File.directory?(spec.extension_dir)
+            extension = Gem::Specification.load(path).extension_dir
+            FileUtils.mkdir_p(File.dirname(extension))
+            FileUtils.cp_r(spec.extension_dir, extension)
+          end
+        end
+      RUBY
+      _stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-e", isolate)
+      assert status.success?, stderr
+      app = File.join(dir, "app")
+      FileUtils.mkdir_p(app)
+      boot = File.join(app, "boot.rb")
+      File.write(boot, "require 'tmpdir'\n")
+      File.write(File.join(app, "Gemfile"), <<~RUBY)
+        source "https://rubygems.org"
+        gem "monkey_control", path: #{tool.dump}, require: ["monkey_control", #{boot.dump}]
+      RUBY
+      bundled = Gem::Specification.load(Dir.glob(File.join(Gem.default_specifications_dir, "bundler-*.gemspec")).first)
+      launcher = "gem 'bundler', #{bundled.version.to_s.dump}; load #{File.join(bundled.full_gem_path, "exe/bundle").dump}"
+      bundle = [RbConfig.ruby, "-e", launcher, "--"]
+      env = env.merge("BUNDLE_GEMFILE" => File.join(app, "Gemfile"), "GEM_HOME" => gem_home, "GEM_PATH" => gem_home)
+      _stdout, stderr, status = Open3.capture3(env, *bundle, "lock", "--local", chdir: app)
+      assert status.success?, stderr
+      cli = ->(*args) { Open3.capture3(env, *bundle, "exec", RbConfig.ruby, File.join(tool, "exe/monkey_control"), *args, chdir: app) }
+      _stdout, stderr, status = cli.call("init", "--preset", "core")
+      assert status.success?, stderr
+      stdout, stderr, status = cli.call("check", "--format", "json")
+      assert status.success?, "#{stdout}\n#{stderr}"
+      assert_empty JSON.parse(stdout).fetch("violations")
+      copied = Dir.glob(File.join(app, ".monkey_control/allowed/*.yml")).flat_map do |path|
+        YAML.safe_load_file(path).fetch("entries")
+      end
+      assert copied.any? { |entry| entry["class"] == "IO" && entry["name"] == "pathconf" }
+      refute copied.any? { |entry| entry["class"] == "IO" && entry["name"] == "raw" },
+        "init must not copy io/console approvals into an app that has not loaded it"
+
+      File.write(File.join(app, "Gemfile"), MonkeyControl::BaselineGenerator::CoreLibraries.gemfile, mode: "a")
+      _stdout, stderr, status = Open3.capture3(env, *bundle, "lock", "--local", chdir: app)
+      assert status.success?, stderr
+      [profile.fetch("requires").reverse, profile.fetch("requires")].each do |libraries|
+        File.write(boot, libraries.map { |library| "require #{library.dump}" }.join("\n") + "\n")
+        _stdout, stderr, status = cli.call("init", "--preset", "core", "--force")
+        assert status.success?, stderr
+        stdout, stderr, status = cli.call("check", "--format", "json")
+        assert status.success?, "#{stdout}\n#{stderr}"
+        assert_empty JSON.parse(stdout).fetch("violations")
+      end
+
+      File.write(boot, "\nclass String; def unrelated_app_patch; end; end\n", mode: "a")
+      stdout, stderr, status = cli.call("check", "--format", "json")
+      assert_equal 1, status.exitstatus, "#{stdout}\n#{stderr}"
+      patch = find(JSON.parse(stdout).fetch("violations"), "String", "unrelated_app_patch")
+      refute_nil patch
+      assert_equal "application", patch.fetch("source_gem")
+    end
+  end
+
   def test_bundler_bootstrap_loads_the_gemfile_outside_bundle_exec
     Dir.mktmpdir do |app|
       FileUtils.mkdir_p(File.join(app, "patcher", "lib"))

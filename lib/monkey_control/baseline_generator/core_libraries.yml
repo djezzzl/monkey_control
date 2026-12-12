@@ -1,0 +1,153 @@
+# Reviewed on stock Ruby 3.3.14, 3.4.13 and 4.0.10 on Linux.
+# Requires are ordered and explicit; do not expand them from installed gems.
+# Declare bundled gems and pin their dependency closure, including defaults.
+# Leave other default gems undeclared: explicit declarations can select separate
+# installed copies and change attribution away from Ruby's own stdlib paths.
+# Load ostruct last: it aliases the public Object methods present when required.
+"3.3":
+  generation_gems:
+    rake: "13.4.2"
+    thor: "1.5.0"
+    prism: "2.3.0"
+  requires:
+    - etc
+    - tmpdir
+    - json
+    - bigdecimal/util
+    - io/console
+    - io/wait
+    - securerandom
+    - set
+    - pathname
+    - date
+    - time
+    - digest
+    - openssl
+    - socket
+    - ipaddr
+    - yaml
+    - uri
+    - cgi
+    - erb
+    - pp
+    - prettyprint
+    - readline
+    - monitor
+    - open-uri
+    - abbrev
+    - csv
+    - delegate
+    - expect
+    - kconv
+    - shellwords
+    - io/nonblock
+    - prime
+    - objspace
+    - tempfile
+    - ostruct
+  gems:
+    forwardable: "1.3.3"
+    prime: "0.1.2"
+    singleton: "0.2.0"
+"3.4":
+  generation_gems:
+    rake: "13.4.2"
+    thor: "1.5.0"
+    prism: "1.5.3"
+  requires:
+    - etc
+    - tmpdir
+    - json
+    - bigdecimal/util
+    - io/console
+    - io/wait
+    - securerandom
+    - set
+    - pathname
+    - date
+    - time
+    - digest
+    - openssl
+    - socket
+    - ipaddr
+    - yaml
+    - uri
+    - cgi
+    - erb
+    - pp
+    - prettyprint
+    - readline
+    - monitor
+    - open-uri
+    - abbrev
+    - csv
+    - delegate
+    - expect
+    - kconv
+    - shellwords
+    - io/nonblock
+    - prime
+    - objspace
+    - tempfile
+    - ostruct
+  gems:
+    abbrev: "0.1.2"
+    bigdecimal: "3.1.8"
+    csv: "3.3.2"
+    forwardable: "1.3.3"
+    nkf: "0.2.0"
+    prime: "0.1.3"
+    singleton: "0.3.0"
+"4.0":
+  generation_gems:
+    rake: "13.4.2"
+    thor: "1.5.0"
+    prism: "1.8.2"
+  requires:
+    - etc
+    - tmpdir
+    - json
+    - bigdecimal/util
+    - io/console
+    - io/wait
+    - securerandom
+    - set
+    - pathname
+    - date
+    - time
+    - digest
+    - openssl
+    - socket
+    - ipaddr
+    - yaml
+    - uri
+    - cgi
+    - erb
+    - pp
+    - prettyprint
+    - readline
+    - monitor
+    - open-uri
+    - abbrev
+    - csv
+    - delegate
+    - expect
+    - kconv
+    - shellwords
+    - io/nonblock
+    - prime
+    - objspace
+    - tempfile
+    - ostruct
+  gems:
+    abbrev: "0.1.2"
+    bigdecimal: "4.0.1"
+    csv: "3.3.5"
+    forwardable: "1.4.0"
+    io-console: "0.8.2"
+    nkf: "0.2.0"
+    ostruct: "0.6.3"
+    prime: "0.1.4"
+    readline: "0.0.4"
+    reline: "0.6.3"
+    singleton: "0.3.0"
