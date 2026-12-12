@@ -65,6 +65,17 @@ class MonkeyControl::StaleDecisionsTest < Minitest::Test
     assert @allowlist.allowed?("String", :instance_method, :gone, "patcher")
   end
 
+  def test_runtime_metadata_matches_by_major_minor
+    add("patcher", :gone)
+    major, minor, = RUBY_VERSION.split(".")
+    @allowlist.remember_file("patcher", {"ruby" => "#{major}.#{minor}.999"})
+    assert_equal [:gone], detect.warnings.map(&:name)
+    @allowlist.remember_file("patcher", {"ruby" => "#{major}.#{minor.to_i + 1}.0"})
+    assert_empty detect.warnings
+    @allowlist.remember_file("patcher", {"ruby" => RUBY_VERSION, "rails" => "8.1.0"})
+    assert_empty detect.warnings
+  end
+
   def test_explicit_duplicate_is_not_suppressed_or_replaced_by_preset_cleanup
     @allowlist.add(gem: "patcher", class_name: "String", type: :instance_method,
       name: :gone, source_location: nil, origin: "core")

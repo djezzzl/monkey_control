@@ -81,8 +81,16 @@ module MonkeyControl
 
     def runtime_compatible?(gem, ruby_version:, rails_version:)
       metadata = @file_metadata.fetch(gem, {})
-      (metadata["ruby"].nil? || metadata["ruby"] == ruby_version) &&
-        (metadata["rails"].nil? || metadata["rails"] == rails_version)
+      same_minor?(metadata["ruby"], ruby_version) && same_minor?(metadata["rails"], rails_version)
+    end
+
+    # Patch upgrades keep a file in scope; untouched files are not restamped,
+    # so exact matching would silently disable stale warnings after one.
+    private def same_minor?(recorded, current)
+      return true if recorded.nil?
+      return false if current.nil?
+
+      recorded.to_s.split(".").first(2) == current.to_s.split(".").first(2)
     end
 
     def add(gem:, class_name:, type:, name:, source_location:, implementation: nil, origin: nil)

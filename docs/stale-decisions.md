@@ -27,15 +27,18 @@ classes, uncertain target ownership, unloaded sources/classes, and
 Gems merely present in the bundle but not loaded are not eligible. The
 application is considered loaded after successful boot.
 
-Approval files with a non-null `ruby` or `rails` value different from this
-runtime are skipped, using exact version-string comparisons. Legacy version-1
+Approval files with a non-null `ruby` or `rails` value from a different
+major.minor release than this runtime are skipped (for example, a file recorded
+on Ruby `3.4.1` stays in scope on `3.4.7` but not on `3.5.0`). Patch upgrades
+therefore keep warnings working, while multi-Ruby/Rails CI only evaluates files
+from its own minor release. Legacy version-1
 files without runtime metadata remain valid and eligible. Todo files have no
 runtime metadata; their scope is determined by the loaded source and target.
 This is a scan-scope warning, not proof that a decision is unnecessary in every
 environment, autoload state, or boot mode.
 
 Runtime changes do not automatically retag untouched files: this prevents an
-old environment's approvals from suddenly becoming prune candidates in a new
+old minor release's approvals from suddenly becoming prune candidates in a new
 one. Inspect an old file before deliberately removing/updating its `ruby` or
 `rails` metadata to evaluate its explicit decisions in the new environment.
 
