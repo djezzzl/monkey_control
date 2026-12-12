@@ -39,6 +39,10 @@ bundle exec monkey_control review --gem activesupport --batch allow
 bundle exec monkey_control review --gem application
 ```
 
+When findings remain, `init` also lists how many need review per source (the
+five largest, then a count of the rest) and suggests the next `check` and
+`review --gem SOURCE` commands; it approves nothing beyond the chosen preset.
+
 Batch approvals are your decision, not a substitute for Pro curation. `ruby` is
 also free for Rails users, but curates only Ruby's own libraries, not Rails.
 

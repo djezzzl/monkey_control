@@ -10,8 +10,9 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   approval, todo, or baseline `source_location` values that are not null or
   `[path, line]`. Accept `--verbose` on every command, `--version`, and
   `<command> --help`; the missing-config error lists the `init --preset`
-  choices. README links to unpackaged docs are absolute so they work from the
-  installed gem and rubygems.org.
+  choices. `init` lists remaining findings per source with next-step commands.
+  The packaged gem no longer includes README.md (docs/ was already excluded);
+  documentation is linked through `documentation_uri`.
 - Rename `init --preset core` and the corresponding approval origin to `ruby`
   without an alias or schema version change. Use `STOCK_LIBRARIES=true` to
   generate the Ruby baseline with reviewed stock libraries.

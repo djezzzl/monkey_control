@@ -530,7 +530,9 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     append_boot("puts 'booting init'\n")
     stdout, stderr, status = run_cli("init", "--preset", "current")
     assert_equal 0, status.exitstatus, stderr
-    assert_match(/allowed.*review/i, stdout)
+    assert_match(/allowed; 0 need review\./, stdout)
+    refute_includes stdout, "Need review by source"
+    refute_includes stdout, "Next:"
     refute_includes stdout, "booting init"
     assert_includes stderr, "booting init"
     config = YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))
@@ -591,6 +593,9 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     stdout, stderr, status = run_cli("init", "--preset", "none")
     assert_equal 0, status.exitstatus, stderr
     assert_match(/0 allowed/, stdout)
+    assert_match(/^Need review by source:\n  \S+: \d+\n/, stdout)
+    assert_match(/^  application: \d+$/, stdout)
+    assert_includes stdout, "Next: run `monkey_control check` to list them, then `monkey_control review --gem SOURCE`"
     assert_equal "none", YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))["preset"]
     Dir.glob(File.join(@tmpdir, ".monkey_control/allowed/*.yml")).each do |path|
       assert_empty YAML.safe_load_file(path).fetch("entries")

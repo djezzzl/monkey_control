@@ -42,11 +42,25 @@ module MonkeyControl
           # Unknown files in allowed/ must be moved aside manually before initialization.
         COMMENTS
         @stdout.puts "#{accepted.length} allowed; #{observed.length - accepted.length} need review."
+        report_remaining(observed - accepted)
         @stdout.puts "#{pruned} unused decision(s) pruned." if pruned
         CLI::EXIT_SUCCESS
       end
 
       private
+
+      REMAINING_SOURCES_SHOWN = 5
+
+      def report_remaining(remaining)
+        return if remaining.empty?
+
+        counts = remaining.map { |patch| patch.source_gem.to_s }.tally.sort_by { |source, count| [-count, source] }
+        @stdout.puts "Need review by source:"
+        counts.first(REMAINING_SOURCES_SHOWN).each { |source, count| @stdout.puts "  #{source}: #{count}" }
+        hidden = counts.length - REMAINING_SOURCES_SHOWN
+        @stdout.puts "  and #{hidden} more source(s)" if hidden > 0
+        @stdout.puts "Next: run `monkey_control check` to list them, then `monkey_control review --gem SOURCE` to decide per source."
+      end
 
       def configuration
         unless @options[:preset]
