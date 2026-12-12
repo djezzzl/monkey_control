@@ -21,8 +21,9 @@ module MonkeyControl
       def call(allowlist:, todolist:, refresh_fingerprints: false)
         # Scan before STDOUT is restored: IO#reopen resets its class, dropping
         # any singleton methods the boot defined on it.
+        bootstrap = Bootstrap.create_for(@config, app_root: Dir.pwd)
         snapshot = BootOutput.redirect_to(@stderr) do
-          Bootstrap.create_for(@config, app_root: Dir.pwd).load!
+          bootstrap.load!
           Scanner.new.call
         end
         attribution = SourceAttribution.from_bundler(app_root: Dir.pwd)
@@ -33,7 +34,7 @@ module MonkeyControl
         )
         policy = Policy.new(
           snapshot: snapshot, allowlist: allowlist, todolist: todolist, provenance: provenance,
-          excluded_sources: @config.exclude_gems, track_changes: @config.track_changes,
+          excluded_sources: @config.exclude_gems, wired_mixins: bootstrap.wired_mixins, track_changes: @config.track_changes,
           refresh_fingerprints: refresh_fingerprints,
           on_unavailable: ->(patch, reason) {
             @stderr.puts "Change tracking unavailable for #{patch.class_name} #{patch.type} #{patch.name} (#{patch.source.key}): #{reason}."

@@ -527,7 +527,6 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     _stdout, stderr, status = run_cli("init")
     assert_equal 2, status.exitstatus
     %w[none current core rails].each { |preset| assert_includes stderr, preset }
-    assert_includes stderr, "MonkeyControl Pro"
     refute_includes stderr, "must not boot"
     assert_equal before, project_state
   end
@@ -541,12 +540,11 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal before, project_state
   end
 
-  def test_init_help_explains_free_and_paid_choices
+  def test_init_help_explains_every_choice
     stdout, stderr, status = run_cli("help", "init")
     assert_equal 0, status.exitstatus, stderr
     %w[none current core rails].each { |preset| assert_includes stdout, preset }
-    assert_includes stdout, "MonkeyControl Pro"
-    assert_includes stdout, "free"
+    refute_includes stdout, "Pro"
   end
 
   def test_init_none_approves_nothing_and_leaves_findings_for_review
@@ -893,13 +891,16 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     refute File.exist?(File.join(@tmpdir, ".monkey_control"))
   end
 
-  def test_missing_rails_baseline_promotes_pro_without_writing_files
-    append_boot("\nmodule Rails; module VERSION; STRING = '8.1.4.1'; end; end\n")
+  def test_unsupported_rails_series_fails_with_free_guidance_without_writing_files
+    append_boot("\nmodule Rails; module VERSION; STRING = '7.1.5'; end; end\n")
     before = project_state
     _stdout, stderr, status = run_cli("init", "--preset", "rails")
     assert_equal 2, status.exitstatus
-    assert_includes stderr, "MonkeyControl Pro"
-    %w[none current core].each { |preset| assert_includes stderr, preset }
+    minor = RUBY_VERSION.split(".").first(2).join(".")
+    assert_includes stderr, "No Rails baseline for Ruby #{RUBY_VERSION} with Rails 7.1.5"
+    assert_includes stderr, "Ruby #{minor} with Rails 8.1"
+    refute_includes stderr, "Pro"
+    %w[none current].each { |preset| assert_includes stderr, "--preset #{preset}" }
     assert_equal before, project_state
     refute File.exist?(File.join(@tmpdir, ".monkey_control"))
   end

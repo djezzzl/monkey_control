@@ -12,12 +12,12 @@ class MonkeyControl::GemspecTest < Minitest::Test
       lib/monkey_control/bundle_setup.rb
       lib/tasks/monkey_control.rake
       lib/monkey_control/baselines/ruby-4.0.yml
+      lib/monkey_control/baselines/ruby-4.0-rails-8.1.yml
     ].each { |path| assert_includes spec.files, path }
 
     development_files = spec.files.grep(
-      %r{\A(?:Rakefile\z|AGENTS\.md\z|Gemfile|bin/|test/|docs/|config/|\.github/|\.standard\.yml|\.gitignore)}
+      %r{\A(?:Rakefile\z|AGENTS\.md\z|Gemfile|bin/|test/|docs/|config/|script/|provenance/|\.github/|\.standard\.yml|\.gitignore)}
     )
     assert_empty development_files
-    assert_empty spec.files.grep(%r{\Alib/monkey_control/baselines/.*-rails-})
   end
 end
