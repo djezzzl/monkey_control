@@ -11,6 +11,11 @@ Initial v1 scope, with source version 0.1.0. No release has been published.
   approvals during init/review, never reporting them as stale. Reject invalid
   stored patch types/origins with exit status 2. Approval files are scoped to
   the recorded Ruby/Rails major.minor release, so patch upgrades keep warning.
+- Shorten README to an overview with one-sentence links, moving feature detail
+  to `docs/` (getting started, detection, boot and trust, configuration,
+  checking and reviewing, change tracking, curated baselines). Add a known
+  limits page, a configuration key reference, and the optional JSON `status`,
+  `implementation`, and `previous_implementation` fields.
 - Add `AGENTS.md` contributor and coding-agent rules (development, free/Pro
   boundary, documentation, and pull request review cycle).
 - Add opt-in YAML `track_changes` for per-approval normalized Prism source
