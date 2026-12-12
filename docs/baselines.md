@@ -183,12 +183,15 @@ produces one Rails baseline on the running Ruby:
 2. Unless `--update` is given, it reuses the recorded
    `provenance/ruby-X.Y-rails-A.B/Gemfile.lock` and stops if `rails new`
    produced a different Gemfile, so results are reproducible.
-3. It boots the app through the generic task twice and ships the union.
+3. It boots the app through the generic task several times and ships the union.
    Bundler patches RubyGems while booting, and those patches belong to
    `bundler` when it runs as an installed gem (as setup-ruby and many CI images
    provide) but to `ruby-stdlib` when it is Ruby's default gem (a stock
-   `rails new`). The lock's `BUNDLED WITH` selects the Bundler, so one boot uses
-   Ruby's default Bundler and one a pinned installed Bundler (4.1.2).
+   `rails new`). The lock's `BUNDLED WITH` selects the Bundler, so it boots
+   with Ruby's default Bundler and with a pinned installed Bundler (4.1.2),
+   each with and without a Bundler config file: a `~/.bundle/config` or
+   `.bundle/config` makes Bundler load its YAML serializer at boot, which can
+   define `Psych` before Ruby's own `psych` does. Four boots, unioned.
 4. It writes the baseline and the app's `Gemfile` and `Gemfile.lock` to
    `provenance/`, which is not packaged.
 

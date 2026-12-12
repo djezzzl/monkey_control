@@ -93,12 +93,19 @@ Dir.mktmpdir("monkey-control-rails") do |tmp|
   # when it runs as an installed gem and to `ruby-stdlib` when it is Ruby's
   # default gem. Applications use both, so boot with each (activated by the
   # lock's BUNDLED WITH, as `init` and `check` are) and ship the union.
+  # A Bundler config file (~/.bundle/config or the app's .bundle/config, both
+  # common) makes Bundler load its YAML serializer at boot, which can define
+  # Psych before Ruby's psych does; boot with and without one.
   task = File.join(options[:tool], "lib/tasks/monkey_control.rake")
-  boots = [default_bundler, INSTALLED_BUNDLER].map do |bundler|
+  config_dir = File.join(tmp, "bundle-config")
+  FileUtils.mkdir_p(config_dir)
+  File.write(File.join(config_dir, "config"), %(---\nBUNDLE_JOBS: "4"\n))
+  configs = [{}, {"BUNDLE_APP_CONFIG" => config_dir}]
+  boots = [default_bundler, INSTALLED_BUNDLER].product(configs).each_with_index.map do |(bundler, config), index|
     File.write(File.join(app, "Gemfile.lock"), lock.sub(/^(BUNDLED WITH\n\s+)\S+/) { "#{$1}#{bundler}" })
-    output = File.join(tmp, "boot-#{bundler}.yml")
+    output = File.join(tmp, "boot-#{index}.yml")
     run.call("-S", "bundle", "_#{bundler}_", "exec", "rake", "-f", task, "monkey_control:generate_baseline",
-      "BOOTSTRAP=rails", "OUTPUT=#{output}", chdir: app, env: {"BUNDLE_FROZEN" => "true"})
+      "BOOTSTRAP=rails", "OUTPUT=#{output}", chdir: app, env: config.merge("BUNDLE_FROZEN" => "true"))
     boot = YAML.safe_load_file(output)
     abort "Booted Bundler #{boot.dig("gems", "bundler")}, expected #{bundler}" unless boot.dig("gems", "bundler") == bundler
     abort "Booted Rails #{boot["rails"]}, expected #{rails}" unless boot["rails"] == rails
