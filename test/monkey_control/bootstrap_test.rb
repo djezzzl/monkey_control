@@ -115,7 +115,7 @@ class MonkeyControl::BootstrapTest < Minitest::Test
       dir = Dir.mktmpdir
       FileUtils.mkdir_p(File.join(dir, "config"))
       File.write(File.join(dir, "config/application.rb"), <<~RUBY)
-        $application_loads = ($application_loads || 0) + 1
+        (Object.const_defined?(:APPLICATION_LOADS) ? APPLICATION_LOADS : Object.const_set(:APPLICATION_LOADS, [])) << :load
         module Rails
           class Application
             Config = Struct.new(:eager_load)
@@ -140,7 +140,8 @@ class MonkeyControl::BootstrapTest < Minitest::Test
         expected = initialized ? [] : [[:monkey_control_eager_load, {before: :eager_load!}]]
         raise "registered #{registered.inspect}" unless registered == expected
         raise "eager_load is #{Rails.application.config.eager_load}" unless Rails.application.config.eager_load == !initialized
-        raise "application.rb loaded #{$application_loads} times" unless $application_loads == 1
+        loads = Object.const_get(:APPLICATION_LOADS).size
+        raise "application.rb loaded #{loads} times" unless loads == 1
       end
 
       assert_equal 0, status, "initialized: #{initialized}"
