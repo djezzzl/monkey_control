@@ -12628,6 +12628,258 @@ entries:
   name: Bootsnap::CompileCache::YAML::Patch
   source_gem: bootsnap
   source_location:
+- class: Psych
+  type: singleton_method
+  name: add_builtin_type
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 729
+- class: Psych
+  type: singleton_method
+  name: add_domain_type
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 723
+- class: Psych
+  type: singleton_method
+  name: add_tag
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 739
+- class: Psych
+  type: singleton_method
+  name: config
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 755
+- class: Psych
+  type: singleton_method
+  name: domain_types
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 767
+- class: Psych
+  type: singleton_method
+  name: domain_types=
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 779
+- class: Psych
+  type: singleton_method
+  name: dump
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 515
+- class: Psych
+  type: singleton_method
+  name: dump_stream
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 613
+- class: Psych
+  type: singleton_method
+  name: dump_tags
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 763
+- class: Psych
+  type: singleton_method
+  name: dump_tags=
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 775
+- class: Psych
+  type: singleton_method
+  name: load
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 369
+- class: Psych
+  type: singleton_method
+  name: load_file
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 716
+- class: Psych
+  type: singleton_method
+  name: load_stream
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 644
+- class: Psych
+  type: singleton_method
+  name: load_tags
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 759
+- class: Psych
+  type: singleton_method
+  name: load_tags=
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 771
+- class: Psych
+  type: singleton_method
+  name: parse
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 400
+- class: Psych
+  type: singleton_method
+  name: parse_file
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 412
+- class: Psych
+  type: singleton_method
+  name: parse_stream
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 454
+- class: Psych
+  type: singleton_method
+  name: parser
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 421
+- class: Psych
+  type: singleton_method
+  name: remove_type
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 735
+- class: Psych
+  type: singleton_method
+  name: safe_dump
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 596
+- class: Psych
+  type: singleton_method
+  name: safe_load
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 323
+- class: Psych
+  type: singleton_method
+  name: safe_load_file
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 705
+- class: Psych
+  type: singleton_method
+  name: safe_load_stream
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 671
+- class: Psych
+  type: singleton_method
+  name: to_json
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 623
+- class: Psych
+  type: singleton_method
+  name: unsafe_load
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 272
+- class: Psych
+  type: singleton_method
+  name: unsafe_load_file
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych.rb
+  - 694
+- class: Psych::AliasesNotEnabled
+  type: instance_method
+  name: initialize
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych/exception.rb
+  - 11
+- class: Psych::DisallowedClass
+  type: instance_method
+  name: initialize
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych/exception.rb
+  - 24
+- class: Psych::SyntaxError
+  type: instance_method
+  name: column
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych/syntax_error.rb
+  - 6
+- class: Psych::SyntaxError
+  type: instance_method
+  name: context
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych/syntax_error.rb
+  - 6
+- class: Psych::SyntaxError
+  type: instance_method
+  name: file
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych/syntax_error.rb
+  - 6
+- class: Psych::SyntaxError
+  type: instance_method
+  name: initialize
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych/syntax_error.rb
+  - 8
+- class: Psych::SyntaxError
+  type: instance_method
+  name: line
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych/syntax_error.rb
+  - 6
+- class: Psych::SyntaxError
+  type: instance_method
+  name: offset
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych/syntax_error.rb
+  - 6
+- class: Psych::SyntaxError
+  type: instance_method
+  name: problem
+  source_gem: ruby-stdlib
+  source_location:
+  - ruby-stdlib/psych/syntax_error.rb
+  - 6
 - class: Rack::Test::Cookie
   type: ancestor
   name: Rack::Utils
