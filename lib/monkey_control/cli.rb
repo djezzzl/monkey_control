@@ -17,7 +17,9 @@ module MonkeyControl
 
     class_option :verbose, type: :boolean, default: false, desc: "Print a backtrace for unexpected errors"
 
-    map %w[--version -v] => :version
+    VERSION_FLAGS = %w[--version -v].freeze
+
+    map VERSION_FLAGS => :version
 
     def self.start_with_exit_code(argv)
       Thread.current[:monkey_control_exit_code] = EXIT_SUCCESS
@@ -25,6 +27,7 @@ module MonkeyControl
       # help with exit 0, so `--verbose check` would skip the check; move them after.
       command_at = argv.index { |arg| all_commands.key?(arg) }
       argv = argv[command_at..] + argv[0...command_at] if command_at&.positive? && argv[0...command_at].all? { |arg| arg.start_with?("-") }
+      argv = ["version"] if argv.intersect?(VERSION_FLAGS) && (argv - VERSION_FLAGS - ["--verbose"]).empty?
       # Thor only understands `help <command>`; accept the conventional `<command> --help` too.
       argv = ["help", argv.first] if argv.length > 1 && all_commands.key?(argv.first) && argv.intersect?(HELP_FLAGS)
       # debug: Thor raises its own errors (bad options, unknown commands) instead

@@ -73,6 +73,10 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     stdout, _stderr, status = run_cli("--version")
     assert_equal 0, status.exitstatus
     assert_equal MonkeyControl::VERSION, stdout.strip
+
+    stdout, _stderr, status = run_cli("--verbose", "--version")
+    assert_equal 0, status.exitstatus
+    assert_equal MonkeyControl::VERSION, stdout.strip
   end
 
   def test_invalid_option_is_a_user_error
