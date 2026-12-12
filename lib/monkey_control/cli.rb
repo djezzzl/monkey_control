@@ -48,17 +48,26 @@ module MonkeyControl
         ((VERBOSE_TRUE + VERBOSE_FALSE).include?(arg) && index.positive? && argv[index - 1] == "--verbose")
     end
 
+    # Thor treats options before the command name as a bare invocation and prints
+    # help with exit 0, so `--verbose check` would skip the check. Move only the
+    # command name to the front, keeping option order (and override precedence).
+    def self.normalize_argv(argv)
+      command_at = argv.index { |arg| all_commands.key?(arg) }
+      if command_at&.positive? && argv.first.start_with?("-")
+        argv = [argv[command_at]] + argv[0...command_at] + argv[(command_at + 1)..]
+      end
+      others = argv.each_index.reject { |index| verbose_argument?(argv, index) }.map { |index| argv[index] }
+      return ["version"] if others.any? && (others - VERSION_FLAGS).empty?
+      # Thor only understands `help <command>`; accept the conventional `<command> --help` too.
+      return ["help", argv.first] if argv.length > 1 && all_commands.key?(argv.first) && argv.intersect?(HELP_FLAGS)
+
+      argv
+    end
+
     def self.start_with_exit_code(argv)
       Thread.current[:monkey_control_exit_code] = EXIT_SUCCESS
       verbose = verbose?(argv)
-      # Thor treats options before the command name as a bare invocation and prints
-      # help with exit 0, so `--verbose check` would skip the check; move them after.
-      command_at = argv.index { |arg| all_commands.key?(arg) }
-      argv = argv[command_at..] + argv[0...command_at] if command_at&.positive? && argv.first.start_with?("-")
-      others = argv.each_index.reject { |index| verbose_argument?(argv, index) }.map { |index| argv[index] }
-      argv = ["version"] if others.any? && (others - VERSION_FLAGS).empty?
-      # Thor only understands `help <command>`; accept the conventional `<command> --help` too.
-      argv = ["help", argv.first] if argv.length > 1 && all_commands.key?(argv.first) && argv.intersect?(HELP_FLAGS)
+      argv = normalize_argv(argv)
       # debug: Thor raises its own errors (bad options, unknown commands) instead
       # of exiting 1, so they map to EXIT_USER_ERROR below.
       start(argv, debug: true)
