@@ -49,7 +49,11 @@ class MonkeyControl::BaselineGeneratorTest < Minitest::Test
         gem "monkey_control", path: #{ROOT.dump}
         gem "rake", require: false
       RUBY
-      env = MonkeyControl::PristineRuby::CLEAN_ENV.merge("BUNDLE_GEMFILE" => File.join(dir, "Gemfile"))
+      env = MonkeyControl::PristineRuby::CLEAN_ENV.merge(
+        "BUNDLE_GEMFILE" => File.join(dir, "Gemfile"),
+        "GEM_PATH" => (Gem.path + [Gem.default_dir]).uniq.join(File::PATH_SEPARATOR),
+        "BUNDLE_PATH" => nil, "BUNDLE_DISABLE_SHARED_GEMS" => nil, "BUNDLE_IGNORE_CONFIG" => "1"
+      )
       _stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, Gem.bin_path("bundler", "bundle"),
         "lock", "--local", chdir: dir)
       assert status.success?, stderr

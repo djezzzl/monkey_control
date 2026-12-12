@@ -171,7 +171,10 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     profile = MonkeyControl::BaselineGenerator::CoreLibraries.profile
     Dir.mktmpdir do |dir|
       package = File.join(dir, "monkey_control.gem")
-      env = MonkeyControl::PristineRuby::CLEAN_ENV
+      env = MonkeyControl::PristineRuby::CLEAN_ENV.merge(
+        "GEM_PATH" => (Gem.path + [Gem.default_dir]).uniq.join(File::PATH_SEPARATOR),
+        "BUNDLE_PATH" => nil, "BUNDLE_DISABLE_SHARED_GEMS" => nil, "BUNDLE_IGNORE_CONFIG" => "1"
+      )
       _stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-S", "gem", "build",
         "monkey_control.gemspec", "--output", package, chdir: root)
       assert status.success?, stderr
