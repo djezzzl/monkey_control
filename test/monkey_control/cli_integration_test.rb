@@ -62,6 +62,10 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal 2, status.exitstatus
     assert_match(/run `monkey_control init --preset/, stderr)
 
+    _stdout, stderr, status = run_cli("--verbose", "check")
+    assert_equal 2, status.exitstatus
+    assert_match(/run `monkey_control init --preset/, stderr)
+
     stdout, _stderr, status = run_cli("check", "--help")
     assert_equal 0, status.exitstatus
     assert_match(/monkey_control check/, stdout)

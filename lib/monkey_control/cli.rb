@@ -21,6 +21,10 @@ module MonkeyControl
 
     def self.start_with_exit_code(argv)
       Thread.current[:monkey_control_exit_code] = EXIT_SUCCESS
+      # Thor treats options before the command name as a bare invocation and prints
+      # help with exit 0, so `--verbose check` would skip the check; move them after.
+      command_at = argv.index { |arg| all_commands.key?(arg) }
+      argv = argv[command_at..] + argv[0...command_at] if command_at&.positive? && argv[0...command_at].all? { |arg| arg.start_with?("-") }
       # Thor only understands `help <command>`; accept the conventional `<command> --help` too.
       argv = ["help", argv.first] if argv.length > 1 && all_commands.key?(argv.first) && argv.intersect?(HELP_FLAGS)
       # debug: Thor raises its own errors (bad options, unknown commands) instead
