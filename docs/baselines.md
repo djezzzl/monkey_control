@@ -1,12 +1,12 @@
 # Curated baselines
 
 A curated baseline is a list of patch identities observed in a clean
-environment. `init --preset core` or `init --preset rails` approves only the
+environment. `init --preset ruby` or `init --preset rails` approves only the
 identities you observe that also appear in the matching baseline.
 
 ## What ships
 
-The free gem ships **core** baselines for Ruby **3.3**, **3.4**, and **4.0**,
+The free gem ships **Ruby** baselines for Ruby **3.3**, **3.4**, and **4.0**,
 generated on Ruby **3.3.14**, **3.4.13**, and **4.0.10**. They cover stock Ruby
 and its [reviewed standard-library profiles](#reviewed-stock-library-profiles),
 not arbitrary gems.
@@ -23,11 +23,11 @@ beyond that default stack are not covered and are left for your review. See
 
 ## Selection
 
-`core` prefers the closest compatible earlier-or-equal Ruby minor within the
+`ruby` prefers the closest compatible earlier-or-equal Ruby minor within the
 same major. `rails` requires the exact Ruby and Rails series (any patch
 release): a Rails baseline observes one release series, so Rails 7.1 or 8.2,
 or another Ruby series, is unsupported rather than approximated. `rails`
-also includes the matching `core` baseline, since a Rails app may load
+also includes the matching `ruby` baseline, since a Rails app may load
 reviewed standard libraries its default boot doesn't. Without a matching
 baseline, initialization fails with exit status 2, listing the supported
 combinations; there is **no silent fallback**. Explicitly choose
@@ -44,7 +44,7 @@ choice.
 
 ## Generating baselines
 
-Use the target Ruby, not the development bundle's Ruby. The shipped core
+Use the target Ruby, not the development bundle's Ruby. The shipped Ruby
 snapshots' `gems` maps record the resolved dependency versions. Baselines are
 observations, not compatibility claims for every dependency version or Rails
 application configuration.
@@ -72,23 +72,23 @@ review the resulting approvals, and never curate from a production application.
 
 Generation starts a new process using the current Ruby, removing Ruby preloads
 and Bundler launcher state. It does not scan the invoking Rake/test process.
-The **core** preset represents stock Ruby plus an explicitly reviewed set of
+The `ruby` preset represents stock Ruby plus an explicitly reviewed set of
 standard-library/default/bundled-gem requires, not only patches made by
 MonkeyControl itself. It does **not** represent every gem available on RubyGems.
-`CORE=true` loads the target Ruby minor's list from
-[`core_libraries.yml`](../lib/monkey_control/baseline_generator/core_libraries.yml)
+`STOCK_LIBRARIES=true` loads the target Ruby minor's list from
+[`stock_libraries.yml`](../lib/monkey_control/baseline_generator/stock_libraries.yml)
 inside the isolated worker. The list and stock gem versions are data shipped
 with the tool; an unsupported Ruby minor fails instead of silently using another
-version's list. The generic task without `CORE=true` retains its existing minimal
+version's list. The generic task without `STOCK_LIBRARIES=true` retains its minimal
 boot, and Rails generation is unchanged.
 
-Core deliberately does **not** auto-require the target Gemfile's gems.
-Thus an unrelated application or third-party library cannot become a core
-approval merely by being present in that bundle. Rails, by contrast, boots the
+Ruby baseline generation deliberately does **not** auto-require the target
+Gemfile's gems. An unrelated application or third-party library cannot enter the
+Ruby baseline merely by being present in that bundle. Rails, by contrast, boots the
 generated app's ordinary dependencies. Native code has no source location;
 its entries retain the detector's `native-extension` source, not a guessed gem.
 The policy itself has no standard-library exemptions.
-`init --preset core` copies only baseline identities actually observed in the app,
+`init --preset ruby` copies only baseline identities actually observed in the app,
 not the whole baseline. Unloaded library approvals are not written to the user's
 store; unrelated application patches still need review.
 
@@ -106,7 +106,7 @@ io/nonblock prime objspace tempfile ostruct
 
 These are passive requires: generation does not open a network connection,
 start a debugger, launch a service, or execute a library's commands.
-Examples of resulting core extensions include `IO#pathconf` (`etc`, also loaded
+Examples of extensions to Ruby's core classes include `IO#pathconf` (`etc`, also loaded
 by `tmpdir`), `Dir.tmpdir`/`Dir.mktmpdir`, console/wait/nonblock methods on `IO`,
 numeric conversions from `bigdecimal/util`, `Array#abbrev`, CSV and shellwords
 methods on `String`/`Array`, pretty-print methods, and date/time/JSON/YAML methods.
@@ -170,7 +170,7 @@ Deliberate exclusions:
 
 RubyGems and Bundler are already part of generator boot, not recursively loaded
 as optional libraries. Excluded/optional libraries remain detectable and can
-be explicitly approved by users; core never invents a fallback approval.
+be explicitly approved by users; the `ruby` preset never invents a fallback approval.
 
 ## Rails baselines
 
@@ -218,8 +218,8 @@ Rails class are still reported.
 ## Generic snapshots and baseline format
 
 The standalone task can create local diagnostic snapshots outside the shipped
-baseline directory. They are not authoritative core artifacts: use the manual
-workflow below for every change to shipped core baselines, not a separate local
+baseline directory. They are not authoritative Ruby baselines: use the manual
+workflow below for every change to shipped Ruby baselines, not a separate local
 regeneration recipe.
 
 The combined YAML uses `version`, `ruby`, `rails`, `gems` and `entries`. Each
@@ -234,7 +234,7 @@ matrix against an installed gem built from the checkout (materializing its insta
 for Bundler's local path source), uploads each matrix result, and
 optionally commits the consolidated files to the selected branch. Only the
 optional commit job has repository write permission. The matrix covers Ruby
-3.3.14, 3.4.13, and 4.0.10 for core, and each of them with Rails 7.2.4,
+3.3.14, 3.4.13, and 4.0.10 for the `ruby` preset, and each of them with Rails 7.2.4,
 8.0.5.2 and 8.1.4.1 (nine jobs) for Rails. A newly added workflow
 may need to reach the default branch before GitHub offers its Run workflow
 button. It does not release, tag, or merge.
@@ -278,7 +278,7 @@ require). Merely installing a gem does not register it. No provider is downloade
 auto-installed, or silently substituted by the free gem.
 
 Use the existing combined YAML format and filenames `ruby-X.Y.yml` or
-`ruby-X.Y-rails-A.B.yml`. Registered directories augment the bundled core files;
+`ruby-X.Y-rails-A.B.yml`. Registered directories augment the bundled Ruby baselines;
 paths are expanded and duplicate registrations are ignored. Selection considers
 all directories and chooses the closest compatible earlier-or-equal minors
 within the same major. Equal-version ties prefer the first registered directory,

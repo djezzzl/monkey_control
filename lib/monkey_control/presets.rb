@@ -19,12 +19,15 @@ module MonkeyControl
     end
 
     def find(preset:, ruby:, rails:, required: true)
-      return nil if preset == "current" || preset == "none"
+      candidates = case preset
+      when "current", "none" then return nil
+      when "ruby" then find_ruby_candidates
+      when "rails" then find_rails_candidates
+      else raise ConfigError, "Invalid preset #{preset.inspect}."
+      end
 
       ruby_minor = minor_version(ruby)
       rails_minor = (preset == "rails" && rails) ? minor_version(rails) : nil
-
-      candidates = (preset == "rails") ? find_rails_candidates : find_core_candidates
 
       candidate = best_candidate(candidates, ruby_minor: ruby_minor, rails_minor: rails_minor)
       if candidate.nil? && required
@@ -41,7 +44,7 @@ module MonkeyControl
       return required ? Allowlist.new : nil unless path
 
       paths = [path]
-      paths << find(preset: "core", ruby: ruby, rails: nil, required: false) if preset == "rails"
+      paths << find(preset: "ruby", ruby: ruby, rails: nil, required: false) if preset == "rails"
       list = Allowlist.new
       paths.compact.each do |baseline|
         Schema.load_entries(baseline, kind: "baseline", required: %w[class type name source_gem]).each do |raw|
@@ -68,7 +71,7 @@ module MonkeyControl
       available.select { |p| File.basename(p).include?("-rails-") }
     end
 
-    def find_core_candidates
+    def find_ruby_candidates
       available.reject { |p| File.basename(p).include?("-rails-") }
     end
 
@@ -109,7 +112,7 @@ module MonkeyControl
     end
 
     # Rails baselines are observations of one exact Ruby and Rails series, so
-    # only those series match; core falls back to an earlier Ruby minor.
+    # only those series match; ruby falls back to an earlier Ruby minor.
     def version_proximity(path_v, target_v, exact: false)
       return (path_v == target_v) ? 100 : -1 if exact
 

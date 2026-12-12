@@ -54,8 +54,9 @@ upgrading a gem that keeps the same patches does not invalidate reviewed
 decisions. Tracking body changes is a separate, opt-in concern; see
 [change tracking](change-tracking.md).
 
-Presets only seed approvals during `init`. After that, the stored approvals and
-todo debt are the sole inputs to `check` and `review`.
+Presets only seed approvals during `init`. The `ruby` preset covers stock Ruby
+and reviewed standard libraries; `rails` uses a Rails baseline. After init,
+`check` and `review` use the stored decisions, not the preset catalogs.
 
 ## Report, never guess
 

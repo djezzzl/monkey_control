@@ -1,4 +1,4 @@
-name: Core baseline generation
+name: Ruby baseline generation
 
 on:
   workflow_call:
@@ -24,7 +24,7 @@ jobs:
             minor: '3.4'
           - ruby: '4.0.10'
             minor: '4.0'
-    name: Ruby ${{ matrix.ruby }} core
+    name: Ruby ${{ matrix.ruby }} baseline
     steps:
       - uses: actions/checkout@v6
         with:
@@ -37,8 +37,8 @@ jobs:
       - name: Build and install this checkout
         run: |
           gem build monkey_control.gemspec --output monkey_control.gem
-          ruby -r ./lib/monkey_control/baseline_generator/core_libraries -e '
-            MonkeyControl::BaselineGenerator::CoreLibraries.profile.fetch("generation_gems").each do |name, version|
+          ruby -r ./lib/monkey_control/baseline_generator/stock_libraries -e '
+            MonkeyControl::BaselineGenerator::StockLibraries.profile.fetch("generation_gems").each do |name, version|
               next unless Gem::Specification.find_all_by_name(name, version).empty?
               system(Gem.ruby, "-S", "gem", "install", "--no-document", name, "--version", version, exception: true)
             end'
@@ -56,17 +56,17 @@ jobs:
           filename="ruby-$TARGET_RUBY.yml"
           cd "$target"
           printf '\ngem "monkey_control", path: "%s"\n' "$tool_root" >> Gemfile
-          ruby -r "$tool_root/lib/monkey_control/baseline_generator/core_libraries" \
+          ruby -r "$tool_root/lib/monkey_control/baseline_generator/stock_libraries" \
             -e '
-              MonkeyControl::BaselineGenerator::CoreLibraries.profile.fetch("generation_gems").each do |name, version|
+              MonkeyControl::BaselineGenerator::StockLibraries.profile.fetch("generation_gems").each do |name, version|
                 puts "gem #{name.dump}, #{version.dump}, require: false"
               end
-              puts MonkeyControl::BaselineGenerator::CoreLibraries.gemfile' >> Gemfile
+              puts MonkeyControl::BaselineGenerator::StockLibraries.gemfile' >> Gemfile
           # Resolve only the tool plus stock libraries already shipped with Ruby;
           # network resolution can replace default gems even at the same version.
           bundle install --local --quiet
           bundle exec rake -f "$tool_root/lib/tasks/monkey_control.rake" \
-            monkey_control:generate_baseline CORE=true BOOTSTRAP=bundler \
+            monkey_control:generate_baseline STOCK_LIBRARIES=true BOOTSTRAP=bundler \
             OUTPUT="$GITHUB_WORKSPACE/artifacts/$filename"
       - name: Check shipped baseline freshness
         if: inputs.check_baselines
@@ -74,11 +74,11 @@ jobs:
           TARGET_RUBY: ${{ matrix.minor }}
         run: |
           if ! diff -u "lib/monkey_control/baselines/ruby-$TARGET_RUBY.yml" "artifacts/ruby-$TARGET_RUBY.yml"; then
-            echo "::error::Core baseline is stale. Run Generate baselines on this branch with commit_baselines: true, then review the committed diff."
+            echo "::error::Ruby baseline is stale. Run Generate baselines on this branch with commit_baselines: true, then review the committed diff."
             exit 1
           fi
       - uses: actions/upload-artifact@v7
         with:
-          name: baseline-ruby-${{ matrix.minor }}-core
+          name: baseline-ruby-${{ matrix.minor }}
           path: artifacts/*.yml
           if-no-files-found: error

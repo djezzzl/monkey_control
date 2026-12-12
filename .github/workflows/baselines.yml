@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   generate:
-    uses: ./.github/workflows/core-baselines.yml
+    uses: ./.github/workflows/ruby-baselines.yml
 
   generate-rails:
     uses: ./.github/workflows/rails-baselines.yml

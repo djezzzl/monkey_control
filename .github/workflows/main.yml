@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   baselines:
-    uses: ./.github/workflows/core-baselines.yml
+    uses: ./.github/workflows/ruby-baselines.yml
     with:
       check_baselines: true
 

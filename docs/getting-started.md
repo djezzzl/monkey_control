@@ -16,7 +16,7 @@ bundle exec monkey_control init --preset current
 | --- | --- | --- | --- |
 | `none` | Nothing; every finding needs review | Review the entire existing state yourself | Free |
 | `current` | All currently observed patch identities, except existing todo debt | Explicitly trust your existing state and gate future additions | Free |
-| `core` | Observed identities matching the bundled Ruby-library baseline | Start with free curated Ruby-library approvals and review the rest | Free; matching runtime baseline required |
+| `ruby` | Observed identities matching the bundled Ruby-library baseline | Start with free curated Ruby-library approvals and review the rest | Free; matching runtime baseline required |
 | `rails` | Observed identities matching the curated Ruby and Rails baselines | Start with curated Rails approvals and review application-specific differences | Free; supported Ruby and Rails series required |
 
 `current` is an explicit acceptance of what is loaded now, **not a curated safety

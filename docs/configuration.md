@@ -23,7 +23,7 @@ strict_stale: false
 
 | Key | Meaning |
 | --- | --- |
-| `preset` | The explicit `init` choice: `none`, `current`, `core`, or `rails` |
+| `preset` | The explicit `init` choice: `none`, `current`, `ruby`, or `rails` |
 | `bootstrap` | `bundler` or `rails`; see [boot and trust](boot-and-trust.md) |
 | `require_paths` | Files the `bundler` bootstrap requires after `Bundler.require` |
 | `watch.exclude_gems` | Source keys to ignore entirely |

@@ -10,13 +10,20 @@ class MonkeyControl::PresetsTest < Minitest::Test
     @presets = MonkeyControl::Presets.new(baselines_dir: @baselines_dir)
   end
 
-  def test_finds_exact_core_match
-    path = @presets.find(preset: "core", ruby: "3.4.0", rails: nil)
+  def test_finds_exact_ruby_match
+    path = @presets.find(preset: "ruby", ruby: "3.4.0", rails: nil)
     assert_equal File.join(@baselines_dir, "ruby-3.4.yml"), path
   end
 
-  def test_core_preset_ignores_the_rails_version
-    path = @presets.find(preset: "core", ruby: "3.4.0", rails: "8.0.0")
+  def test_old_core_preset_does_not_resolve_to_a_baseline
+    error = assert_raises(MonkeyControl::ConfigError) do
+      @presets.find(preset: "core", ruby: "3.4.0", rails: nil)
+    end
+    assert_includes error.message, 'Invalid preset "core"'
+  end
+
+  def test_ruby_preset_ignores_the_rails_version
+    path = @presets.find(preset: "ruby", ruby: "3.4.0", rails: "8.0.0")
     assert_equal File.join(@baselines_dir, "ruby-3.4.yml"), path
   end
 
@@ -77,7 +84,7 @@ class MonkeyControl::PresetsTest < Minitest::Test
     assert_equal File.join(@baselines_dir, "ruby-3.4-rails-8.0.yml"),
       presets.find(preset: "rails", ruby: "3.4.2", rails: "8.0.1")
     assert_equal File.join(MonkeyControl::Presets::DEFAULT_BASELINES_DIR, "ruby-4.0.yml"),
-      presets.find(preset: "core", ruby: "4.0.10", rails: nil)
+      presets.find(preset: "ruby", ruby: "4.0.10", rails: nil)
 
     isolated = registry.new(baselines_dir: MonkeyControl::Presets::DEFAULT_BASELINES_DIR)
     refute_includes isolated.available, File.join(@baselines_dir, "ruby-3.4-rails-8.0.yml")
@@ -91,9 +98,9 @@ class MonkeyControl::PresetsTest < Minitest::Test
       registry.register_baselines_dir(@baselines_dir)
       registry.register_baselines_dir(dir)
       assert_equal File.join(@baselines_dir, "ruby-3.4.yml"),
-        registry.new.find(preset: "core", ruby: "3.4.2", rails: nil)
+        registry.new.find(preset: "ruby", ruby: "3.4.2", rails: nil)
       assert_equal File.join(dir, "ruby-3.5.yml"),
-        registry.new.find(preset: "core", ruby: "3.5.0", rails: nil)
+        registry.new.find(preset: "ruby", ruby: "3.5.0", rails: nil)
     end
   end
 
@@ -113,14 +120,14 @@ class MonkeyControl::PresetsTest < Minitest::Test
     end
   end
 
-  def test_shipped_core_baselines_are_nonempty_and_portable
+  def test_shipped_ruby_baselines_are_nonempty_and_portable
     presets = MonkeyControl::Presets.new
     [
       ["3.3.14", "ruby-3.3.yml"],
       ["3.4.13", "ruby-3.4.yml"],
       ["4.0.10", "ruby-4.0.yml"]
     ].each do |ruby, filename|
-      path = presets.find(preset: "core", ruby: ruby, rails: nil)
+      path = presets.find(preset: "ruby", ruby: ruby, rails: nil)
       assert_equal filename, File.basename(path)
       data = YAML.safe_load_file(path)
       assert_equal ruby, data.fetch("ruby")
@@ -134,8 +141,8 @@ class MonkeyControl::PresetsTest < Minitest::Test
     end
   end
 
-  def test_core_snapshot_uses_the_observed_standard_and_native_source_keys
-    path = MonkeyControl::Presets.new.find(preset: "core", ruby: "4.0.10", rails: nil)
+  def test_ruby_baseline_uses_the_observed_standard_and_native_source_keys
+    path = MonkeyControl::Presets.new.find(preset: "ruby", ruby: "4.0.10", rails: nil)
     entries = YAML.safe_load_file(path).fetch("entries")
     [
       ["Kernel", "instance_method", "JSON", "ruby-stdlib"],

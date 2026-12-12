@@ -21,7 +21,7 @@ This repository is the free core. **MonkeyControl Pro** is a separate, private,
 proprietary product.
 
 - Free: detection, scanning, source attribution, approvals and todo debt,
-  `check`/`review`/`init`, Rails and Bundler boot, curated **core** (Ruby
+  `check`/`review`/`init`, Rails and Bundler boot, curated **Ruby** (Ruby
   plus reviewed stock standard-library requires) and **Rails** (default
   `rails new` app) baselines, and the baseline generators.
 - Pro: further curation, interpretation, and team workflow, such as SARIF
@@ -49,7 +49,7 @@ bundle exec rake standard:fix  # autofix lint
 - After detection, provenance, scanning, bootstrap, generator, stock-library
   list, or supported Ruby/Rails/dependency changes, run **Generate baselines** on
   your branch with `commit_baselines: true` and review its commit. PR/master CI
-  reuse this workflow and fail with a diff when any shipped core or Rails
+  reuse this workflow and fail with a diff when any shipped Ruby or Rails
   baseline is stale.
   Do not maintain a separate regeneration recipe; see [docs/baselines.md](docs/baselines.md).
 - CI and baseline generation pin exact Ruby patches and generation tool versions.
@@ -78,7 +78,7 @@ The code lives in `lib/monkey_control/`:
   identities, stored decisions, and their strictly validated file formats.
 - `implementation.rb`: opt-in normalized Prism fingerprints.
 - `presets.rb`, `baselines/`, `baseline_generator*`: presets and curated
-  core and Rails baselines. Rails baselines come from
+  Ruby and Rails baselines. Rails baselines come from
   `script/generate_rails_baseline.rb` (not packaged), with each generating
   app's Gemfile and lock recorded in `provenance/`.
 - `reporter.rb`: human and JSON output.
@@ -118,7 +118,7 @@ The code lives in `lib/monkey_control/`:
   development, contributing, and license.
 - Each feature's detailed description lives in its own `docs/<name>.md`.
   README links to it with a **one-sentence summary**, e.g.
-  `- [Curated baselines](docs/baselines.md): generating and maintaining curated core baselines.`
+  `- [Curated baselines](docs/baselines.md): generating and maintaining curated Ruby baselines.`
 - When adding a feature, create or extend its `docs/<name>.md` and add or update
   its README link. Do not add long explanations to README.
 - Some existing README sections predate this rule; they are moved to `docs/`

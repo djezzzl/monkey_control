@@ -34,7 +34,7 @@ module MonkeyControl
         unless Violation::VALID_TYPES.include?(raw.fetch("type").to_sym)
           raise ConfigError, "Invalid patch type #{raw["type"].inspect} in #{kind} file #{path}: entry #{index + 1}."
         end
-        if kind == "allowlist" && raw.key?("origin") && !%w[explicit core rails].include?(raw["origin"])
+        if kind == "allowlist" && raw.key?("origin") && !%w[explicit ruby rails].include?(raw["origin"])
           raise ConfigError, "Invalid approval origin #{raw["origin"].inspect} in #{path}: entry #{index + 1}."
         end
       end

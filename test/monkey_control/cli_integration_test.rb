@@ -232,6 +232,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       "version: 1\n" => "Unrecognized allowlist schema",
       "version: 1\nentries: {}\n" => "Unrecognized allowlist schema",
       "" => "Unrecognized allowlist schema",
+      "version: 1\nentries:\n#{entry.sub("}", ", origin: core}")}" => 'Invalid approval origin "core"',
       "version: 1\nentries:\n  - {class: Array, type: instance_method}\n" =>
         "Malformed allowlist file #{path}: entry 1 must be a mapping with class, type, name."
     }.each do |body, message|
@@ -271,11 +272,11 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
 
   REPO_LOCKFILE = File.expand_path("../../Gemfile.lock", __dir__)
 
-  def test_built_gem_core_preset_covers_stock_libraries_but_not_application_patches
+  def test_built_gem_ruby_preset_covers_stock_libraries_but_not_application_patches
     require "rubygems/package"
-    require "monkey_control/baseline_generator/core_libraries"
+    require "monkey_control/baseline_generator/stock_libraries"
     root = File.expand_path("../..", __dir__)
-    profile = MonkeyControl::BaselineGenerator::CoreLibraries.profile
+    profile = MonkeyControl::BaselineGenerator::StockLibraries.profile
     Dir.mktmpdir do |dir|
       package = File.join(dir, "monkey_control.gem")
       env = MonkeyControl::PristineRuby::CLEAN_ENV.merge(
@@ -331,7 +332,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       _stdout, stderr, status = Open3.capture3(env, *bundle, "lock", "--local", chdir: app)
       assert status.success?, stderr
       cli = ->(*args) { Open3.capture3(env, *bundle, "exec", RbConfig.ruby, File.join(tool, "exe/monkey_control"), *args, chdir: app) }
-      _stdout, stderr, status = cli.call("init", "--preset", "core")
+      _stdout, stderr, status = cli.call("init", "--preset", "ruby")
       assert status.success?, stderr
       stdout, stderr, status = cli.call("check", "--format", "json")
       assert status.success?, "#{stdout}\n#{stderr}"
@@ -343,12 +344,12 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
       refute copied.any? { |entry| entry["class"] == "IO" && entry["name"] == "raw" },
         "init must not copy io/console approvals into an app that has not loaded it"
 
-      File.write(File.join(app, "Gemfile"), MonkeyControl::BaselineGenerator::CoreLibraries.gemfile, mode: "a")
+      File.write(File.join(app, "Gemfile"), MonkeyControl::BaselineGenerator::StockLibraries.gemfile, mode: "a")
       _stdout, stderr, status = Open3.capture3(env, *bundle, "lock", "--local", chdir: app)
       assert status.success?, stderr
       [profile.fetch("requires").reverse, profile.fetch("requires")].each do |libraries|
         File.write(boot, libraries.map { |library| "require #{library.dump}" }.join("\n") + "\n")
-        _stdout, stderr, status = cli.call("init", "--preset", "core", "--force")
+        _stdout, stderr, status = cli.call("init", "--preset", "ruby", "--force")
         assert status.success?, stderr
         stdout, stderr, status = cli.call("check", "--format", "json")
         assert status.success?, "#{stdout}\n#{stderr}"
@@ -381,7 +382,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
         end
       RUBY
       File.write(File.join(app, "patcher", "lib", "patcher.rb"), "class String; def patcher_shout = upcase; end\n")
-      File.write(File.join(app, ".monkey_control.yml"), "preset: core\nbootstrap: bundler\n")
+      File.write(File.join(app, ".monkey_control.yml"), "preset: ruby\nbootstrap: bundler\n")
 
       lockfile_before = File.read(REPO_LOCKFILE)
       stdout, stderr, status = Open3.capture3(MonkeyControl::PristineRuby::CLEAN_ENV, "ruby", "-I", File.expand_path("../../lib", __dir__),
@@ -526,7 +527,19 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     before = project_state
     _stdout, stderr, status = run_cli("init")
     assert_equal 2, status.exitstatus
-    %w[none current core rails].each { |preset| assert_includes stderr, preset }
+    %w[none current ruby rails].each { |preset| assert_includes stderr, preset }
+    refute_includes stderr, "must not boot"
+    assert_equal before, project_state
+  end
+
+  def test_init_rejects_old_core_preset_before_boot_or_writes
+    append_boot("raise 'must not boot'\n")
+    before = project_state
+    _stdout, stderr, status = run_cli("init", "--preset", "core")
+
+    assert_equal 2, status.exitstatus, stderr
+    assert_includes stderr, "--preset"
+    assert_includes stderr, "ruby"
     refute_includes stderr, "must not boot"
     assert_equal before, project_state
   end
@@ -543,7 +556,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
   def test_init_help_explains_every_choice
     stdout, stderr, status = run_cli("help", "init")
     assert_equal 0, status.exitstatus, stderr
-    %w[none current core rails].each { |preset| assert_includes stdout, preset }
+    %w[none current ruby rails].each { |preset| assert_includes stdout, preset }
     refute_includes stdout, "Pro"
   end
 
@@ -603,55 +616,56 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
   end
 
   def test_preset_approvals_are_silent_and_init_cleans_them_automatically
-    seed_baseline([patch_entry, patch_entry("never_loaded")], preset: "core")
-    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    seed_baseline([patch_entry, patch_entry("never_loaded")], preset: "ruby")
+    _stdout, stderr, status = run_cli("init", "--preset", "ruby")
     assert_equal 0, status.exitstatus, stderr
     assert_equal ["dummy_rails_app_sum_squares"], allowed_entries.map { |e| e["name"] }
-    assert_equal "core", allowed_entries.first["origin"]
+    assert_equal "ruby", allowed_entries.first["origin"]
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    assert_equal 1, YAML.safe_load_file(path).fetch("version")
     append_boot("Array.send(:remove_method, :dummy_rails_app_sum_squares)\n")
-    write_config("preset: core\nbootstrap: rails\nstrict_stale: true\nwatch:\n  exclude_gems: [ruby-stdlib, unknown, native-extension, json, bundler]\n")
+    write_config("preset: ruby\nbootstrap: rails\nstrict_stale: true\nwatch:\n  exclude_gems: [ruby-stdlib, unknown, native-extension, json, bundler]\n")
     before = project_state
     stdout, stderr, status = run_cli("check", "--format", "json")
     assert_equal 0, status.exitstatus, stdout + stderr
     assert_empty JSON.parse(stdout).fetch("violations")
     assert_equal before, project_state
 
-    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
     data = YAML.safe_load_file(path)
     data["entries"] << patch_entry("user_approval", origin: "explicit").except("source_gem")
     File.write(path, data.to_yaml)
     assert_equal ["user_approval"], reported.select { |v| v["status"] == "stale_approval" }.map { |v| v["name"] }
 
-    _stdout, stderr, status = run_cli("init", "--force", "--preset", "core")
+    _stdout, stderr, status = run_cli("init", "--force", "--preset", "ruby")
     assert_equal 0, status.exitstatus, stderr
     assert_equal ["user_approval"], allowed_entries.map { |e| e["name"] }
   end
 
   def test_refresh_preserves_preset_origin_and_silent_cleanup
-    seed_baseline([patch_entry], preset: "core")
-    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    seed_baseline([patch_entry], preset: "ruby")
+    _stdout, stderr, status = run_cli("init", "--preset", "ruby")
     assert_equal 0, status.exitstatus, stderr
-    write_config("preset: core\nbootstrap: rails\ntrack_changes: true\nstrict_stale: true\n")
+    write_config("preset: ruby\nbootstrap: rails\ntrack_changes: true\nstrict_stale: true\n")
     _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application",
       "--batch", "allow", "--refresh-fingerprints")
     assert_equal 0, status.exitstatus, stderr
-    assert_equal "core", allowed_entries.first["origin"]
+    assert_equal "ruby", allowed_entries.first["origin"]
     append_boot("class Array; def dummy_rails_app_sum_squares; :changed; end; end\n")
     _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", "--batch", "allow")
     assert_equal 0, status.exitstatus, stderr
-    assert_equal "core", allowed_entries.first["origin"]
+    assert_equal "ruby", allowed_entries.first["origin"]
     append_boot("Array.send(:remove_method, :dummy_rails_app_sum_squares)\n")
     refute reported.any? { |v| v["status"] == "stale_approval" }
   end
 
   def test_automatic_cleanup_does_not_retag_other_runtime_files
-    seed_baseline([patch_entry], preset: "core")
-    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    seed_baseline([patch_entry], preset: "ruby")
+    _stdout, stderr, status = run_cli("init", "--preset", "ruby")
     assert_equal 0, status.exitstatus, stderr
     path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
     data = YAML.safe_load_file(path)
     data["ruby"] = "0.0.0"
-    data["entries"] << patch_entry("preset_gone", origin: "core").except("source_gem")
+    data["entries"] << patch_entry("preset_gone", origin: "ruby").except("source_gem")
     data["entries"] << patch_entry("user_gone", origin: "explicit").except("source_gem")
     File.write(path, data.to_yaml)
     before = File.read(path)
@@ -663,8 +677,8 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
 
   def test_refresh_preserves_unclassified_legacy_origin
     # No Rails baseline supports Rails 7.1, so the origin can't be classified.
-    seed_baseline([patch_entry], preset: "core", rails: "7.1.0")
-    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    seed_baseline([patch_entry], preset: "ruby", rails: "7.1.0")
+    _stdout, stderr, status = run_cli("init", "--preset", "ruby")
     assert_equal 0, status.exitstatus, stderr
     path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
     data = YAML.safe_load_file(path)
@@ -680,15 +694,15 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
   end
 
   def test_refresh_preserves_legacy_origin_from_another_runtime
-    seed_baseline([patch_entry], preset: "core")
-    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    seed_baseline([patch_entry], preset: "ruby")
+    _stdout, stderr, status = run_cli("init", "--preset", "ruby")
     assert_equal 0, status.exitstatus, stderr
     path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
     data = YAML.safe_load_file(path)
     data["ruby"] = "0.0.0"
     data["entries"].each { |entry| entry.delete("origin") }
     File.write(path, data.to_yaml)
-    write_config("preset: core\nbootstrap: rails\ntrack_changes: true\n")
+    write_config("preset: ruby\nbootstrap: rails\ntrack_changes: true\n")
     _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application",
       "--batch", "allow", "--refresh-fingerprints")
     assert_equal 0, status.exitstatus, stderr
@@ -701,7 +715,7 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
     data = YAML.safe_load_file(path)
     explicit = data["entries"].first
-    data["entries"] << explicit.except("implementation").merge("origin" => "core",
+    data["entries"] << explicit.except("implementation").merge("origin" => "ruby",
       "source_location" => explicit["source_location"]&.dup)
     File.write(path, data.to_yaml)
     change_tracked_patch
@@ -716,21 +730,21 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
   end
 
   def test_legacy_duplicate_migration_preserves_indexed_preset_fingerprint
-    seed_baseline([patch_entry], preset: "core")
+    seed_baseline([patch_entry], preset: "ruby")
     tracking_config
     approve_tracked_patch
     path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
     data = YAML.safe_load_file(path)
-    managed = data["entries"].first.merge("origin" => "core")
+    managed = data["entries"].first.merge("origin" => "ruby")
     legacy = managed.except("origin", "implementation").merge("source_location" => managed["source_location"]&.dup)
     data["entries"] = [legacy, managed]
     File.write(path, data.to_yaml)
-    write_config("preset: core\nbootstrap: rails\ntrack_changes: true\n")
+    write_config("preset: ruby\nbootstrap: rails\ntrack_changes: true\n")
     _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", input: "q\n")
     assert_equal 0, status.exitstatus, stderr
     entries = allowed_entries
     assert_equal 2, entries.length
-    assert_equal %w[core core], entries.map { |entry| entry["origin"] }
+    assert_equal %w[ruby ruby], entries.map { |entry| entry["origin"] }
     assert_equal managed["implementation"], entries.last["implementation"]
     change_tracked_patch
     assert_equal "changed", find(reported, "Array", "dummy_rails_app_sum_squares")["status"]
@@ -753,22 +767,22 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal ["user_approval"], allowed_entries.map { |e| e["name"] }
   end
 
-  def test_init_core_uses_combined_baseline_too
-    seed_baseline([patch_entry], preset: "core")
-    _stdout, stderr, status = run_cli("init", "--preset", "core")
+  def test_init_ruby_uses_combined_baseline_too
+    seed_baseline([patch_entry], preset: "ruby")
+    _stdout, stderr, status = run_cli("init", "--preset", "ruby")
     assert_equal 0, status.exitstatus, stderr
     assert_equal ["dummy_rails_app_sum_squares"], allowed_entries.map { |e| e["name"] }
   end
 
-  def test_init_core_uses_shipped_baseline
+  def test_init_ruby_uses_shipped_baseline
     FileUtils.rm_r(File.join(@tmpdir, "config"))
     FileUtils.rm_f(File.join(@tmpdir, "Gemfile.lock"))
     gemfile = File.join(@tmpdir, "Gemfile")
     File.write(gemfile, "source 'https://rubygems.org'\ngem 'monkey_control', path: #{File.expand_path("../..", __dir__).dump}\n")
-    _stdout, stderr, status = run_cli("init", "--preset", "core",
+    _stdout, stderr, status = run_cli("init", "--preset", "ruby",
       env: {"BUNDLE_GEMFILE" => gemfile, "BUNDLE_LOCKFILE" => nil, "BUNDLE_FROZEN" => nil})
     assert_equal 0, status.exitstatus, stderr
-    assert_equal "core", YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))["preset"]
+    assert_equal "ruby", YAML.safe_load_file(File.join(@tmpdir, ".monkey_control.yml"))["preset"]
     assert_includes allowed_entries("ruby-stdlib").map { |e| e["name"] }, "JSON"
   end
 
