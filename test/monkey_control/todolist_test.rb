@@ -164,14 +164,14 @@ class MonkeyControl::TodolistTest < Minitest::Test
   def test_re_adding_a_removed_identity_keeps_the_new_entry_at_the_end
     todo = MonkeyControl::Todolist.new
     %w[A B C].each do |klass|
-      todo.add(class_name: klass, type: :instance_method, name: :x, source_gem: "g", source_location: ["#{klass}", 1])
+      todo.add(class_name: klass, type: :instance_method, name: :x, source_gem: "g", source_location: "#{klass}:1")
     end
     todo.remove("A", :instance_method, :x, "g")
     todo.remove("Missing", :instance_method, :x, "g")
-    todo.add(class_name: "A", type: :instance_method, name: :x, source_gem: "g", source_location: ["A", 2])
+    todo.add(class_name: "A", type: :instance_method, name: :x, source_gem: "g", source_location: "A:2")
 
     assert todo.present?("A", :instance_method, :x, "g")
-    assert_equal [["B", 1], ["C", 1], ["A", 2]], todo.entries.map(&:source_location)
+    assert_equal ["B:1", "C:1", "A:2"], todo.entries.map(&:source_location)
   end
 
   def test_entries_returns_a_snapshot_that_cannot_desynchronize_lookups
