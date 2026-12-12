@@ -54,6 +54,7 @@ module MonkeyControl
             implementation: raw["implementation"]
           )
         end
+        list.remember_file(gem, YAML.safe_load_file(path, permitted_classes: [Symbol]))
       end
 
       list
@@ -67,6 +68,19 @@ module MonkeyControl
     def initialize
       @by_gem = Hash.new { |h, k| h[k] = [] }
       @identities_by_gem = Hash.new { |h, k| h[k] = {} }
+      @file_metadata = {}
+      @saved_entries = {}
+    end
+
+    def remember_file(gem, body)
+      @file_metadata[gem] = body
+      @saved_entries[gem] = entries_for(gem).map { |entry| serialize_entry(entry) }
+    end
+
+    def runtime_compatible?(gem, ruby_version:, rails_version:)
+      metadata = @file_metadata.fetch(gem, {})
+      (!metadata["ruby"] || metadata["ruby"] == ruby_version) &&
+        (!metadata["rails"] || metadata["rails"] == rails_version)
     end
 
     def add(gem:, class_name:, type:, name:, source_location:, implementation: nil)
@@ -122,18 +136,21 @@ module MonkeyControl
       @by_gem.each do |gem, entries|
         path = File.join(dir, "#{gem}.yml")
         tmp_path = "#{path}.tmp"
+        serialized = entries.map { |e| serialize_entry(e) }
+        next if File.file?(path) && @saved_entries[gem] == serialized
 
         body = {
           "version" => 1,
           "ruby" => ruby_version,
           "rails" => rails_version,
           "generated_at" => generated_at,
-          "entries" => entries.map { |e| serialize_entry(e) }
+          "entries" => serialized
         }
         next if unchanged?(path, body)
 
         File.write(tmp_path, body.to_yaml)
         File.rename(tmp_path, path)
+        remember_file(gem, body)
       end
     end
 

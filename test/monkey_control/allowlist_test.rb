@@ -151,7 +151,7 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     assert_equal original, File.binread(unchanged_path)
   end
 
-  def test_save_refreshes_timestamp_when_runtime_metadata_changes
+  def test_save_preserves_unchanged_decisions_from_another_runtime
     list = MonkeyControl::Allowlist.new
     list.add(gem: "devise", class_name: "User", type: :ancestor,
       name: "Devise::Models", source_location: nil)
@@ -166,9 +166,9 @@ class MonkeyControl::AllowlistTest < Minitest::Test
       end
 
       written = YAML.safe_load_file(File.join(@dir, "devise.yml"))
-      assert_equal now.iso8601, written["generated_at"]
-      assert_equal ruby, written["ruby"]
-      rails ? assert_equal(rails, written["rails"]) : assert_nil(written["rails"])
+      assert_equal "2026-01-01T00:00:00Z", written["generated_at"]
+      assert_equal "3.4.0", written["ruby"]
+      assert_nil written["rails"]
     end
   end
 

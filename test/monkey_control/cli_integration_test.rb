@@ -114,6 +114,94 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_nil find(reported, "Array", "dummy_rails_app_sum_squares")
   end
 
+  def seed_stale_decisions
+    _stdout, stderr, status = run_cli("init", "--preset", "current", "--bootstrap", "rails")
+    assert_equal 0, status.exitstatus, stderr
+    write_config("bootstrap: rails\n")
+    dir = File.join(@tmpdir, ".monkey_control", "allowed")
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "application.yml"), <<~YAML)
+      version: 1
+      entries:
+        - {class: Array, type: instance_method, name: dummy_rails_app_sum_squares}
+        - {class: Array, type: instance_method, name: disappeared_patch}
+    YAML
+    File.write(File.join(@tmpdir, ".monkey_control", "todo.yml"), <<~YAML)
+      version: 1
+      entries:
+        - {class: String, type: singleton_method, name: old_patch, source_gem: application}
+        - {class: String, type: instance_method, name: unloaded_patch, source_gem: not_loaded}
+    YAML
+  end
+
+  def test_check_warns_about_stale_decisions_without_writing
+    seed_stale_decisions
+    before = project_state
+
+    stdout, stderr, status = run_cli("check", "--format", "json")
+
+    assert_equal 0, status.exitstatus, stderr
+    stale = JSON.parse(stdout).fetch("violations").select { |v| v["status"].to_s.start_with?("stale_") }
+    assert_equal %w[stale_approval stale_todo], stale.map { |v| v["status"] }.sort
+    assert_equal %w[disappeared_patch old_patch], stale.map { |v| v["name"] }.sort
+    assert_equal before, project_state
+    File.write(File.join(@tmpdir, ".monkey_control.yml"), "bootstrap: rails\nstrict_todo: true\n")
+    assert_equal 0, run_cli("check").last.exitstatus
+    File.write(File.join(@tmpdir, ".monkey_control.yml"), "bootstrap: rails\nstrict_stale: true\n")
+    assert_equal 1, run_cli("check").last.exitstatus
+    assert_equal 0, run_cli("check", "--no-strict").last.exitstatus
+  end
+
+  def test_review_prunes_only_eligible_filtered_decisions_and_is_stable
+    seed_stale_decisions
+
+    stdout, stderr, status = run_cli("review", "--prune", "--class", "Array", input: "q\n")
+
+    assert_equal 0, status.exitstatus, stderr
+    assert_includes stdout, "1 unused decision(s) pruned."
+    entries = YAML.safe_load_file(File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")).fetch("entries")
+    assert_equal ["dummy_rails_app_sum_squares"], entries.map { |e| e["name"] }
+    assert_equal 2, YAML.safe_load_file(File.join(@tmpdir, ".monkey_control", "todo.yml")).fetch("entries").length
+    before = project_state
+    assert_equal 0, run_cli("review", "--prune", "--class", "Array").last.exitstatus
+    assert_equal before, project_state
+
+    assert_equal 0, run_cli("init", "--force", "--preset", "none", "--prune").last.exitstatus
+    todo = YAML.safe_load_file(File.join(@tmpdir, ".monkey_control", "todo.yml")).fetch("entries")
+    assert_equal ["unloaded_patch"], todo.map { |e| e["name"] }
+  end
+
+  def test_other_runtime_approvals_and_unscanned_targets_are_not_stale
+    seed_stale_decisions
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    body = YAML.safe_load_file(path)
+    body["ruby"] = "0.0.0"
+    body["entries"] << {"class" => "NotLoaded", "type" => "instance_method", "name" => "old"}
+    File.write(path, body.to_yaml)
+    original = File.read(path)
+
+    refute reported.any? { |v| v["status"] == "stale_approval" }
+    assert_equal 0, run_cli("review", "--prune", input: "q\n").last.exitstatus
+    assert_equal original, File.read(path)
+  end
+
+  def test_failed_boot_does_not_save_pruning
+    seed_stale_decisions
+    File.write(File.join(@tmpdir, "config", "environment.rb"), "raise 'boot failed'\n")
+    before = project_state
+
+    %w[check review init].each do |command|
+      args = case command
+      when "init" then ["--force", "--preset", "none", "--prune"]
+      when "review" then ["--prune"]
+      else []
+      end
+      _stdout, stderr, status = run_cli(command, *args)
+      assert_equal 2, status.exitstatus, stderr
+      assert_equal before, project_state
+    end
+  end
+
   def test_check_rejects_unsupported_or_malformed_allowlist_files
     write_config("bootstrap: rails\n")
     dir = File.join(@tmpdir, ".monkey_control", "allowed")

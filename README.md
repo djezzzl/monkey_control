@@ -33,6 +33,8 @@ Run `bundle install`. The examples below run from the application's root.
 
 ## Configure once, then check changes
 
+- [Unused decisions](docs/stale-decisions.md): reporting and safely pruning unused approvals and todo debt.
+
 Initialize after installation, before adding the next dependency. Choose a preset
 explicitly; `init` never decides what you trust for you:
 

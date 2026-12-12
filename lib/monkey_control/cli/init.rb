@@ -29,14 +29,18 @@ module MonkeyControl
             name: patch.name, source_location: patch.source_location, implementation: patch.implementation)
         end
 
+        pruned = scan.stale_decisions.prune if @options[:prune]
+
         # Nothing is written until boot, scan and preset loading all succeed.
         allowlist.save(Scan::ALLOWED_DIR, ruby_version: RUBY_VERSION, rails_version: scan.rails_version)
+        todolist.save(Scan::TODO_FILE) if pruned && pruned > 0
         File.write(Scan::CONFIG_FILE, <<~COMMENTS + data.to_yaml)
           # Explicit source approvals live in .monkey_control/allowed/<source>.yml.
           # init --force merges approvals and preserves todo debt and config settings.
           # Unknown files in allowed/ must be moved aside manually before initialization.
         COMMENTS
         @stdout.puts "#{accepted.length} allowed; #{observed.length - accepted.length} need review."
+        @stdout.puts "#{pruned} unused decision(s) pruned." if pruned
         CLI::EXIT_SUCCESS
       end
 
@@ -67,6 +71,7 @@ module MonkeyControl
         data["strict_todo"] = false unless data.key?("strict_todo")
         data["track_changes"] = false unless data.key?("track_changes")
         data["strict_changes"] = false unless data.key?("strict_changes")
+        data["strict_stale"] = false unless data.key?("strict_stale")
         data
       end
 

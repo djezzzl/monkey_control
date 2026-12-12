@@ -41,6 +41,7 @@ module MonkeyControl
     option :bootstrap, type: :string, enum: %w[rails bundler], desc: "Override bootstrap auto-detection"
     option :force, type: :boolean, default: false,
       desc: "Merge explicit approvals, preserve todo/config settings; reject unknown files in allowed/"
+    option :prune, type: :boolean, default: false, desc: "Remove unused decisions within this scan's scope"
     def init
       require_relative "cli/init"
       Thread.current[:monkey_control_exit_code] =
@@ -63,6 +64,7 @@ module MonkeyControl
     option :all, type: :boolean, default: false, desc: "Explicitly permit an unfiltered --batch allow|todo"
     option :refresh_fingerprints, type: :boolean, default: false,
       desc: "Also review existing method approvals to explicitly capture fingerprints (requires track_changes)"
+    option :prune, type: :boolean, default: false, desc: "Remove unused decisions, honoring --gem and --class filters"
     def review
       require_relative "cli/review"
       Thread.current[:monkey_control_exit_code] =
