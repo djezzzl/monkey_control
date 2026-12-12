@@ -1,0 +1,100 @@
+# Getting started
+
+Configure MonkeyControl once, then run `check` whenever dependencies change.
+Install it first as described in the [README](../README.md#installation).
+
+## Choose an explicit preset
+
+Initialize after installation, before adding the next dependency. Choose a preset
+explicitly; `init` never decides what you trust for you:
+
+```sh
+bundle exec monkey_control init --preset current
+```
+
+| Preset | Initial approvals | When to choose it | Availability |
+| --- | --- | --- | --- |
+| `none` | Nothing; every finding needs review | Review the entire existing state yourself | Free |
+| `current` | All currently observed patch identities, except existing todo debt | Explicitly trust your existing state and gate future additions | Free |
+| `core` | Observed identities matching the bundled Ruby-library baseline | Start with free curated Ruby-library approvals and review the rest | Free; matching runtime baseline required |
+| `rails` | Observed identities matching a curated Rails baseline | Start with curated Rails approvals and review application-specific differences | **MonkeyControl Pro (paid)**; matching baseline required |
+
+`current` is an explicit acceptance of what is loaded now, **not a curated safety
+judgment**. Curated presets approve only the observed intersection with a
+baseline; unused entries are never copied. MonkeyControl Pro provides paid
+curated Rails baselines; the MIT-licensed free gem ships only core baselines.
+Without a compatible Pro baseline loaded, `--preset rails` exits with status 2
+and free alternatives, never a fallback. See [curated baselines](baselines.md).
+
+## Recommended free first run, including Rails
+
+Choose `current` if trusting your existing state is appropriate. For a
+deliberate review from zero, use:
+
+```sh
+bundle exec monkey_control init --preset none
+bundle exec monkey_control review --gem activesupport
+# After inspecting a source's findings, explicitly approve that source:
+bundle exec monkey_control review --gem activesupport --batch allow
+bundle exec monkey_control review --gem application
+```
+
+Batch approvals are your decision, not a substitute for Pro curation. `core` is
+also free for Rails users, but curates only Ruby's own libraries, not Rails.
+
+`init` auto-detects the bootstrap: Rails projects (`config/environment.rb`) use
+`rails`; others use `bundler`. Override it with `init --bootstrap rails|bundler`;
+the choice is stored as `bootstrap` in `.monkey_control.yml`. See
+[boot and trust](boot-and-trust.md).
+
+For a non-Rails app, configure `require_paths` to load your actual application
+entry point (see [configuration](configuration.md)). If it was not loaded
+during initialization, load it before reviewing the remaining patches.
+
+```sh
+bundle exec monkey_control check
+bundle exec monkey_control review
+bundle exec monkey_control check
+git add .monkey_control.yml .monkey_control/
+git commit -m "Review initial monkey patches"
+```
+
+Check the config, per-source approvals, and any todo debt into Git.
+
+## Check dependency changes
+
+After adding or upgrading a dependency, run `check` again to surface **new
+identities**. Do not rerun `init --preset current --force` as an upgrade
+routine: it would approve newly observed patches without individual review.
+
+For example, after the initial setup, add `gem "oj", require: false` to your
+Gemfile and run `bundle install`. Merely installing a gem does not exercise its
+patches. Load and activate the intended integration in your application's boot
+path, for example:
+
+```ruby
+require "oj"
+Oj.mimic_JSON
+```
+
+Then run `bundle exec monkey_control check`, inspect new reports, and explicitly
+review the intended changes. A non-Rails app must load that boot file through
+`require_paths`; Rails can load it from an initializer. The exact findings depend
+on the integration and existing approvals: unchanged, already-approved
+identities are not reported again by default. Enable
+[`track_changes`](change-tracking.md) to also review implementation changes.
+
+## CI
+
+After preparing your application's environment, run:
+
+```sh
+bundle install
+bundle exec monkey_control check
+```
+
+Commit the config and decisions first. CI must provide any required environment
+variables, secrets, database/services, and other boot prerequisites; the scanner
+does not make an otherwise unbootable application work in an empty CI environment.
+See [checking and reviewing](checking-and-reviewing.md) for output formats and
+exit statuses.
