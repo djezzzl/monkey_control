@@ -14,7 +14,7 @@ gems:
   nkf: 0.2.0
   pathname: 0.4.0
   prime: 0.1.3
-  prism: 2.3.0
+  prism: 1.5.3
   rake: 13.4.2
   singleton: 0.3.0
   syntax_suggest: 2.0.3
