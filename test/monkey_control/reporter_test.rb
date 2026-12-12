@@ -83,4 +83,19 @@ class MonkeyControl::ReporterTest < Minitest::Test
     parsed = JSON.parse(io.string)
     assert_equal 0, parsed["count"]
   end
+
+  def test_unused_decisions_are_not_labeled_as_active_todo_debt
+    io = StringIO.new
+    warnings = %i[stale_approval stale_todo].map do |status|
+      MonkeyControl::Violation.new(class_name: "String", type: :instance_method, name: :gone,
+        source_gem: "application", source_location: nil, severity: :warning, status: status)
+    end
+
+    MonkeyControl::Reporter.new(io: io).report(warnings)
+
+    assert_includes io.string, "2 unused decision(s)"
+    assert_includes io.string, "unused approval"
+    assert_includes io.string, "unused todo"
+    refute_includes io.string, "debt to address"
+  end
 end

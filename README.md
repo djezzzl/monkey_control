@@ -60,6 +60,7 @@ project.
 - [Configuration](docs/configuration.md): `.monkey_control.yml` keys and the approval and todo files.
 - [Checking and reviewing](docs/checking-and-reviewing.md): `check` output, JSON, exit statuses, and `review` actions and filters.
 - [Change tracking](docs/change-tracking.md): opt-in fingerprints that report changed implementations of approved methods.
+- [Unused decisions](docs/stale-decisions.md): reporting and safely pruning unused approvals and todo debt.
 - [Curated baselines](docs/baselines.md): how baselines are selected, generated, and provided by Pro.
 - [Known limits](docs/known-limits.md): what a boot-time runtime scan cannot see.
 

@@ -18,6 +18,7 @@ strict: true
 strict_todo: false
 track_changes: false
 strict_changes: false
+strict_stale: false
 ```
 
 | Key | Meaning |
@@ -30,8 +31,9 @@ strict_changes: false
 | `strict_todo` | Also fail on todo debt when `strict` is on; default `false` |
 | `track_changes` | Record implementation fingerprints; see [change tracking](change-tracking.md) |
 | `strict_changes` | Also fail on changed approvals when `strict` is on; default `false` |
+| `strict_stale` | Also fail on [unused decisions](stale-decisions.md) when `strict` is on; default `false` |
 
-`strict`, `strict_todo`, `track_changes`, and `strict_changes` must be YAML
+`strict`, `strict_todo`, `track_changes`, `strict_changes`, and `strict_stale` must be YAML
 booleans, not strings or null; anything else exits with status **2**.
 
 For Rails, use `bootstrap: rails`; its bootstrap loads the app without

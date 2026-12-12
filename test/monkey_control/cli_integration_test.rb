@@ -114,6 +114,113 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_nil find(reported, "Array", "dummy_rails_app_sum_squares")
   end
 
+  def seed_stale_decisions
+    _stdout, stderr, status = run_cli("init", "--preset", "current", "--bootstrap", "rails")
+    assert_equal 0, status.exitstatus, stderr
+    write_config("bootstrap: rails\n")
+    dir = File.join(@tmpdir, ".monkey_control", "allowed")
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "application.yml"), <<~YAML)
+      version: 1
+      entries:
+        - {class: Array, type: instance_method, name: dummy_rails_app_sum_squares}
+        - {class: Array, type: instance_method, name: disappeared_patch}
+    YAML
+    File.write(File.join(@tmpdir, ".monkey_control", "todo.yml"), <<~YAML)
+      version: 1
+      entries:
+        - {class: String, type: singleton_method, name: old_patch, source_gem: application}
+        - {class: String, type: instance_method, name: unloaded_patch, source_gem: not_loaded}
+    YAML
+  end
+
+  def test_check_warns_about_stale_decisions_without_writing
+    seed_stale_decisions
+    before = project_state
+
+    stdout, stderr, status = run_cli("check", "--format", "json")
+
+    assert_equal 0, status.exitstatus, stdout + stderr
+    stale = JSON.parse(stdout).fetch("violations").select { |v| v["status"].to_s.start_with?("stale_") }
+    assert_equal %w[stale_approval stale_todo], stale.map { |v| v["status"] }.sort
+    assert_equal %w[disappeared_patch old_patch], stale.map { |v| v["name"] }.sort
+    assert_equal before, project_state
+    File.write(File.join(@tmpdir, ".monkey_control.yml"), "bootstrap: rails\nstrict_todo: true\n")
+    assert_equal 0, run_cli("check").last.exitstatus
+    File.write(File.join(@tmpdir, ".monkey_control.yml"), "bootstrap: rails\nstrict_stale: true\n")
+    assert_equal 1, run_cli("check").last.exitstatus
+    assert_equal 0, run_cli("check", "--no-strict").last.exitstatus
+  end
+
+  def test_review_prunes_only_eligible_filtered_decisions_and_is_stable
+    seed_stale_decisions
+
+    stdout, stderr, status = run_cli("review", "--prune", "--class", "Array", input: "q\n")
+
+    assert_equal 0, status.exitstatus, stderr
+    assert_includes stdout, "1 unused decision(s) pruned."
+    entries = YAML.safe_load_file(File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")).fetch("entries")
+    assert_equal ["dummy_rails_app_sum_squares"], entries.map { |e| e["name"] }
+    assert_equal 2, YAML.safe_load_file(File.join(@tmpdir, ".monkey_control", "todo.yml")).fetch("entries").length
+    before = project_state
+    assert_equal 0, run_cli("review", "--prune", "--class", "Array").last.exitstatus
+    assert_equal before, project_state
+
+    assert_equal 0, run_cli("init", "--force", "--preset", "none", "--prune").last.exitstatus
+    todo = YAML.safe_load_file(File.join(@tmpdir, ".monkey_control", "todo.yml")).fetch("entries")
+    assert_equal ["unloaded_patch"], todo.map { |e| e["name"] }
+  end
+
+  def test_other_runtime_approvals_and_unscanned_targets_are_not_stale
+    seed_stale_decisions
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    body = YAML.safe_load_file(path)
+    body["ruby"] = "0.0.0"
+    body["entries"] << {"class" => "NotLoaded", "type" => "instance_method", "name" => "old"}
+    File.write(path, body.to_yaml)
+    original = File.read(path)
+
+    refute reported.any? { |v| v["status"] == "stale_approval" }
+    assert_equal 0, run_cli("review", "--prune", input: "q\n").last.exitstatus
+    assert_equal original, File.read(path)
+  end
+
+  def test_failed_boot_does_not_save_pruning
+    seed_stale_decisions
+    File.write(File.join(@tmpdir, "config", "environment.rb"), "raise 'boot failed'\n")
+    before = project_state
+
+    %w[check review init].each do |command|
+      args = case command
+      when "init" then ["--force", "--preset", "none", "--prune"]
+      when "review" then ["--prune"]
+      else []
+      end
+
+      _stdout, stderr, status = run_cli(command, *args)
+      assert_equal 2, status.exitstatus, stderr
+      assert_equal before, project_state
+    end
+  end
+
+  def test_invalid_stored_types_are_user_errors
+    seed_stale_decisions
+    paths = [
+      File.join(@tmpdir, ".monkey_control", "allowed", "application.yml"),
+      File.join(@tmpdir, ".monkey_control", "todo.yml")
+    ]
+    paths.each do |path|
+      original = File.read(path)
+      File.write(path, original.sub("instance_method", "instance_methods").sub("singleton_method", "singleton_methods"))
+      before = project_state
+      _stdout, stderr, status = run_cli("check")
+      assert_equal 2, status.exitstatus, stderr
+      assert_includes stderr, "Invalid patch type"
+      assert_equal before, project_state
+      File.write(path, original)
+    end
+  end
+
   def test_check_rejects_unsupported_or_malformed_allowlist_files
     write_config("bootstrap: rails\n")
     dir = File.join(@tmpdir, ".monkey_control", "allowed")
@@ -495,6 +602,156 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     %w[wrong_source wrong_type wrong_class not_in_baseline].each do |name|
       refute_nil find(violations, "Array", name), "expected #{name} to need review"
     end
+  end
+
+  def test_preset_approvals_are_silent_and_init_cleans_them_automatically
+    seed_baseline([patch_entry, patch_entry("never_loaded")], preset: "core")
+    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal ["dummy_rails_app_sum_squares"], allowed_entries.map { |e| e["name"] }
+    assert_equal "core", allowed_entries.first["origin"]
+    append_boot("Array.send(:remove_method, :dummy_rails_app_sum_squares)\n")
+    write_config("preset: core\nbootstrap: rails\nstrict_stale: true\nwatch:\n  exclude_gems: [ruby-stdlib, unknown, native-extension, json, bundler]\n")
+    before = project_state
+    stdout, stderr, status = run_cli("check", "--format", "json")
+    assert_equal 0, status.exitstatus, stdout + stderr
+    assert_empty JSON.parse(stdout).fetch("violations")
+    assert_equal before, project_state
+
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    data = YAML.safe_load_file(path)
+    data["entries"] << patch_entry("user_approval", origin: "explicit").except("source_gem")
+    File.write(path, data.to_yaml)
+    assert_equal ["user_approval"], reported.select { |v| v["status"] == "stale_approval" }.map { |v| v["name"] }
+
+    _stdout, stderr, status = run_cli("init", "--force", "--preset", "core")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal ["user_approval"], allowed_entries.map { |e| e["name"] }
+  end
+
+  def test_refresh_preserves_preset_origin_and_silent_cleanup
+    seed_baseline([patch_entry], preset: "core")
+    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    assert_equal 0, status.exitstatus, stderr
+    write_config("preset: core\nbootstrap: rails\ntrack_changes: true\nstrict_stale: true\n")
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application",
+      "--batch", "allow", "--refresh-fingerprints")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal "core", allowed_entries.first["origin"]
+    append_boot("class Array; def dummy_rails_app_sum_squares; :changed; end; end\n")
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", "--batch", "allow")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal "core", allowed_entries.first["origin"]
+    append_boot("Array.send(:remove_method, :dummy_rails_app_sum_squares)\n")
+    refute reported.any? { |v| v["status"] == "stale_approval" }
+  end
+
+  def test_automatic_cleanup_does_not_retag_other_runtime_files
+    seed_baseline([patch_entry], preset: "core")
+    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    assert_equal 0, status.exitstatus, stderr
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    data = YAML.safe_load_file(path)
+    data["ruby"] = "0.0.0"
+    data["entries"] << patch_entry("preset_gone", origin: "core").except("source_gem")
+    data["entries"] << patch_entry("user_gone", origin: "explicit").except("source_gem")
+    File.write(path, data.to_yaml)
+    before = File.read(path)
+    _stdout, stderr, status = run_cli("review", "--class", "Array", input: "q\n")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal before, File.read(path)
+    refute reported.any? { |v| v["status"] == "stale_approval" }
+  end
+
+  def test_refresh_preserves_unclassified_legacy_origin
+    seed_baseline([patch_entry], preset: "core")
+    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    assert_equal 0, status.exitstatus, stderr
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    data = YAML.safe_load_file(path)
+    data["entries"].each { |entry| entry.delete("origin") }
+    File.write(path, data.to_yaml)
+    write_config("preset: rails\nbootstrap: rails\ntrack_changes: true\nstrict_stale: true\n")
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application",
+      "--batch", "allow", "--refresh-fingerprints")
+    assert_equal 0, status.exitstatus, stderr
+    refute allowed_entries.first.key?("origin")
+    append_boot("Array.send(:remove_method, :dummy_rails_app_sum_squares)\n")
+    refute reported.any? { |v| v["status"] == "stale_approval" }
+  end
+
+  def test_refresh_preserves_legacy_origin_from_another_runtime
+    seed_baseline([patch_entry], preset: "core")
+    _stdout, stderr, status = run_cli("init", "--preset", "core")
+    assert_equal 0, status.exitstatus, stderr
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    data = YAML.safe_load_file(path)
+    data["ruby"] = "0.0.0"
+    data["entries"].each { |entry| entry.delete("origin") }
+    File.write(path, data.to_yaml)
+    write_config("preset: core\nbootstrap: rails\ntrack_changes: true\n")
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application",
+      "--batch", "allow", "--refresh-fingerprints")
+    assert_equal 0, status.exitstatus, stderr
+    refute allowed_entries.first.key?("origin")
+  end
+
+  def test_explicit_fingerprint_precedes_a_later_preset_duplicate
+    tracking_config
+    approve_tracked_patch
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    data = YAML.safe_load_file(path)
+    explicit = data["entries"].first
+    data["entries"] << explicit.except("implementation").merge("origin" => "core",
+      "source_location" => explicit["source_location"]&.dup)
+    File.write(path, data.to_yaml)
+    change_tracked_patch
+    changed = find(reported, "Array", "dummy_rails_app_sum_squares")
+    refute_nil changed
+    assert_equal "changed", changed["status"]
+    assert_equal explicit["implementation"], changed["previous_implementation"]
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application",
+      "--batch", "allow", "--refresh-fingerprints")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal ["explicit"], allowed_entries.map { |entry| entry["origin"] }
+  end
+
+  def test_legacy_duplicate_migration_preserves_indexed_preset_fingerprint
+    seed_baseline([patch_entry], preset: "core")
+    tracking_config
+    approve_tracked_patch
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    data = YAML.safe_load_file(path)
+    managed = data["entries"].first.merge("origin" => "core")
+    legacy = managed.except("origin", "implementation").merge("source_location" => managed["source_location"]&.dup)
+    data["entries"] = [legacy, managed]
+    File.write(path, data.to_yaml)
+    write_config("preset: core\nbootstrap: rails\ntrack_changes: true\n")
+    _stdout, stderr, status = run_cli("review", "--class", "Array", "--gem", "application", input: "q\n")
+    assert_equal 0, status.exitstatus, stderr
+    entries = allowed_entries
+    assert_equal 2, entries.length
+    assert_equal %w[core core], entries.map { |entry| entry["origin"] }
+    assert_equal managed["implementation"], entries.last["implementation"]
+    change_tracked_patch
+    assert_equal "changed", find(reported, "Array", "dummy_rails_app_sum_squares")["status"]
+  end
+
+  def test_legacy_preset_approvals_are_inferred_and_review_cleans_them
+    seed_baseline([patch_entry])
+    _stdout, stderr, status = run_cli("init", "--preset", "rails")
+    assert_equal 0, status.exitstatus, stderr
+    path = File.join(@tmpdir, ".monkey_control", "allowed", "application.yml")
+    data = YAML.safe_load_file(path)
+    data["entries"].each { |entry| entry.delete("origin") }
+    data["entries"] << patch_entry("user_approval", origin: "explicit").except("source_gem")
+    File.write(path, data.to_yaml)
+    append_boot("Array.send(:remove_method, :dummy_rails_app_sum_squares)\n")
+    assert_equal ["user_approval"], reported.select { |v| v["status"] == "stale_approval" }.map { |v| v["name"] }
+
+    _stdout, stderr, status = run_cli("review", "--class", "Array", input: "q\n")
+    assert_equal 0, status.exitstatus, stderr
+    assert_equal ["user_approval"], allowed_entries.map { |e| e["name"] }
   end
 
   def test_init_core_uses_combined_baseline_too

@@ -92,4 +92,12 @@ class MonkeyControl::ConfigTest < Minitest::Test
       assert MonkeyControl::Config.new(key => true).public_send(key)
     end
   end
+
+  def test_stale_strictness_is_opt_in_and_requires_a_boolean
+    assert_equal false, MonkeyControl::Config.new({}).strict_stale
+    assert MonkeyControl::Config.new("strict_stale" => true).strict_stale
+    [nil, "true", 1].each do |invalid|
+      assert_raises(MonkeyControl::ConfigError) { MonkeyControl::Config.new("strict_stale" => invalid) }
+    end
+  end
 end

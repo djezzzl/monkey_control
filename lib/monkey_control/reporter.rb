@@ -31,6 +31,7 @@ module MonkeyControl
       violations_only = by_severity[:violation] || []
       warnings_only = by_severity[:warning] || []
       changes, warnings_only = warnings_only.partition { |v| v.status == :changed }
+      stale, warnings_only = warnings_only.partition { |v| %i[stale_approval stale_todo].include?(v.status) }
 
       unless violations_only.empty?
         @io.puts "✗ #{violations_only.length} violation(s):"
@@ -46,6 +47,11 @@ module MonkeyControl
         @io.puts
         @io.puts "⚠ #{changes.length} changed approval(s) (review implementation changes):"
         print_grouped(changes)
+      end
+      unless stale.empty?
+        @io.puts
+        @io.puts "⚠ #{stale.length} unused decision(s) (review --prune or init --force --preset <preset> --prune):"
+        print_grouped(stale)
       end
     end
 
@@ -75,7 +81,12 @@ module MonkeyControl
         "#{v.class_name}#{separator}#{v.name} (visibility: #{v.type.to_s.split("_").last})"
       end
       loc = v.source_location ? "  (#{v.source_location[0]}:#{v.source_location[1]})" : ""
-      "#{label}#{loc}"
+      decision = case v.status
+      when :stale_approval then " (unused approval)"
+      when :stale_todo then " (unused todo)"
+      else ""
+      end
+      "#{label}#{loc}#{decision}"
     end
 
     def report_json(violations)

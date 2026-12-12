@@ -4,6 +4,13 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- Warn about unused explicit approvals and todo entries in `check`, with an
+  opt-in `strict_stale` gate and scoped `review --prune` / `init --prune`;
+  preserve read-only checks, version-1 decisions, and unchanged decision files.
+  Track copied preset origins and silently clean up unused library-managed
+  approvals during init/review, never reporting them as stale. Reject invalid
+  stored patch types/origins with exit status 2. Approval files are scoped to
+  the recorded Ruby/Rails major.minor release, so patch upgrades keep warning.
 - Expand core baselines to reviewed, per-Ruby stock standard-library requires,
   including `tmpdir`/`etc`'s `IO#pathconf`. Keep unrelated application patches
   unapproved and copy only observed preset identities during init. Cover

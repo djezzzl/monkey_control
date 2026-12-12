@@ -26,7 +26,9 @@ module MonkeyControl
         )
       end
 
-      new(entries: entries)
+      list = new(entries: entries)
+      list.remember_entries
+      list
     end
 
     def initialize(entries: [])
@@ -71,14 +73,22 @@ module MonkeyControl
     end
 
     def save(path)
+      serialized = entries.map { |e| serialize(e) }
+      return if File.file?(path) && @saved_entries == Marshal.dump(serialized)
+
       FileUtils.mkdir_p(File.dirname(path))
       tmp = "#{path}.tmp"
       body = {
         "version" => 1,
-        "entries" => entries.map { |e| serialize(e) }
+        "entries" => serialized
       }
       File.write(tmp, body.to_yaml)
       File.rename(tmp, path)
+      remember_entries
+    end
+
+    def remember_entries
+      @saved_entries = Marshal.dump(entries.map { |entry| serialize(entry) })
     end
 
     private

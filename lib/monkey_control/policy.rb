@@ -12,6 +12,8 @@ module MonkeyControl
 
     REMOVAL_TYPES = {instance_method: :removed_instance_method, singleton_method: :removed_singleton_method}.freeze
 
+    attr_reader :observed_patches
+
     # excluded_sources: source keys (gem names, "application"...) whose patches
     # are ignored altogether (watch.exclude_gems).
     def initialize(snapshot:, allowlist:, todolist:, provenance:, excluded_sources: [],
@@ -31,6 +33,7 @@ module MonkeyControl
       patches = @snapshot.classes.each_value
         .flat_map { |entry| patches_in(entry) }
         .reject { |patch| @excluded_sources.include?(patch.source.key) }
+      @observed_patches = patches
       identities = patches.group_by { |patch| approval_identity(patch) } if @track_changes
       patches.filter_map do |patch|
         ambiguous = @track_changes && Implementation::METHOD_TYPES.include?(patch.type) &&
