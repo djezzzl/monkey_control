@@ -63,6 +63,7 @@ project.
 - [Unused decisions](docs/stale-decisions.md): reporting and safely pruning unused approvals and todo debt.
 - [Curated baselines](docs/baselines.md): the shipped Ruby and Rails baselines and how they are selected and generated.
 - [Known limits](docs/known-limits.md): what a boot-time runtime scan cannot see.
+- [Ruby API](docs/api.md): running `check`'s evaluation in-process, its findings, and the compatibility promise.
 - [Design rationale](docs/design.md): why patches are judged by class ownership against a pristine Ruby process.
 
 ## MonkeyControl Pro

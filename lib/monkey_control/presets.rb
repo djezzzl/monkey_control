@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module MonkeyControl
+  # @api private, except .register_baselines_dir; see docs/api.md.
   class Presets
     DEFAULT_BASELINES_DIR = File.expand_path("baselines", __dir__)
 

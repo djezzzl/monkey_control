@@ -207,6 +207,30 @@ class MonkeyControl::CLIIntegrationTest < Minitest::Test
     assert_equal 0, run_cli("check", "--no-strict").last.exitstatus
   end
 
+  def test_check_and_the_evaluation_api_report_identical_findings_and_gate
+    seed_stale_decisions
+    append_boot("class Hash; def evaluation_parity; end; end\n")
+    write_config("bootstrap: rails\nstrict_stale: true\n")
+    script = File.join(@tmpdir, "evaluate.rb")
+    File.write(script, <<~RUBY)
+      require "monkey_control"
+      result = MonkeyControl::Evaluation.new(app_root: Dir.pwd).call
+      MonkeyControl::Reporter.new(io: $stdout, format: :json).report(result.findings)
+      exit(result.failed? ? 1 : 0)
+    RUBY
+
+    check_stdout, check_stderr, check_status = run_cli("check", "--format", "json")
+    api_stdout, api_stderr, api_status = Open3.capture3("ruby", "-I", File.expand_path("../../lib", __dir__),
+      script, chdir: @tmpdir)
+
+    assert_equal 1, check_status.exitstatus, check_stderr
+    assert_equal check_status.exitstatus, api_status.exitstatus, api_stderr
+    statuses = JSON.parse(check_stdout).fetch("violations").map { |v| v.fetch("status", "unapproved") }
+    assert_includes statuses, "unapproved"
+    assert_includes statuses, "stale_approval"
+    assert_equal check_stdout, api_stdout
+  end
+
   def test_review_prunes_only_eligible_filtered_decisions_and_is_stable
     seed_stale_decisions
 

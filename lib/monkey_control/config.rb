@@ -3,6 +3,7 @@
 require "yaml"
 
 module MonkeyControl
+  # @api private; see docs/api.md for the public API.
   class Config
     VALID_PRESETS = %w[none current ruby rails].freeze
     VALID_BOOTSTRAPS = %w[rails bundler].freeze

@@ -3,6 +3,7 @@
 require "json"
 
 module MonkeyControl
+  # @api public: see docs/api.md.
   class Reporter
     FORMATS = %i[human json].freeze
 
