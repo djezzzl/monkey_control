@@ -26,7 +26,7 @@ module MonkeyControl
       # Thor treats options before the command name as a bare invocation and prints
       # help with exit 0, so `--verbose check` would skip the check; move them after.
       command_at = argv.index { |arg| all_commands.key?(arg) }
-      argv = argv[command_at..] + argv[0...command_at] if command_at&.positive? && argv[0...command_at].all? { |arg| arg.start_with?("-") }
+      argv = argv[command_at..] + argv[0...command_at] if command_at&.positive? && argv.first.start_with?("-")
       argv = ["version"] if argv.intersect?(VERSION_FLAGS) && (argv - VERSION_FLAGS - ["--verbose"]).empty?
       # Thor only understands `help <command>`; accept the conventional `<command> --help` too.
       argv = ["help", argv.first] if argv.length > 1 && all_commands.key?(argv.first) && argv.intersect?(HELP_FLAGS)
@@ -45,8 +45,9 @@ module MonkeyControl
       EXIT_USER_ERROR
     rescue => e
       warn "Unexpected error: #{e.class}: #{e.message}"
-      warn "Run with --verbose for a backtrace." unless argv.include?("--verbose")
-      warn e.backtrace if argv.include?("--verbose")
+      verbose = argv.intersect?(%w[--verbose --verbose=true])
+      warn "Run with --verbose for a backtrace." unless verbose
+      warn e.backtrace if verbose
       EXIT_UNEXPECTED
     end
 
