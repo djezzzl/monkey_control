@@ -22,7 +22,7 @@ Gem::Specification.new do |spec|
   spec.files = IO.popen(%w[git ls-files -z], chdir: __dir__, err: IO::NULL) do |ls|
     ls.readlines("\x0", chomp: true).reject do |f|
       (f == gemspec) ||
-        f.start_with?(*%w[bin/ Gemfile Rakefile .gitignore test/ .github/ .standard.yml docs/ AGENTS.md README.md])
+        f.start_with?(*%w[bin/ Gemfile Rakefile .gitignore test/ .github/ .standard.yml docs/ AGENTS.md script/ provenance/ README.md])
     end
   end
   spec.bindir = "exe"

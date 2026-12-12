@@ -15,9 +15,12 @@ jobs:
   generate:
     uses: ./.github/workflows/ruby-baselines.yml
 
+  generate-rails:
+    uses: ./.github/workflows/rails-baselines.yml
+
   commit:
     if: inputs.commit_baselines
-    needs: generate
+    needs: [generate, generate-rails]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -31,11 +34,17 @@ jobs:
           pattern: baseline-*
           merge-multiple: true
           path: lib/monkey_control/baselines
+      # Rails artifacts mirror the repository layout (baseline and provenance).
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: rails-baseline-*
+          merge-multiple: true
+          path: .
       - name: Commit refreshed baselines
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/monkey_control/baselines
+          git add lib/monkey_control/baselines provenance
           if ! git diff --cached --quiet; then
             git commit -m "Refresh generated baselines"
             git push

@@ -1,42 +1,48 @@
 # Curated baselines
 
 A curated baseline is a list of patch identities observed in a clean
-environment. `init --preset ruby` (free) or `init --preset rails`
-(MonkeyControl Pro) approves only the identities you observe that also appear
-in the matching baseline.
+environment. `init --preset ruby` or `init --preset rails` approves only the
+identities you observe that also appear in the matching baseline.
 
 ## What ships
 
 The free gem ships **Ruby** baselines for Ruby **3.3**, **3.4**, and **4.0**,
 generated on Ruby **3.3.14**, **3.4.13**, and **4.0.10**. They cover stock Ruby
 and its [reviewed standard-library profiles](#reviewed-stock-library-profiles),
-not arbitrary gems. Curated **Rails baselines belong to MonkeyControl Pro
-(paid)** and are not bundled in the free gem. Free Rails boot, scanning,
-checking, reviewing, and your own explicit approvals remain available.
+not arbitrary gems.
+
+It also ships **Rails** baselines for every combination of Ruby **3.3**, **3.4**
+and **4.0** with Rails **7.2**, **8.0** and **8.1**, generated on the Ruby
+patches above with Rails **7.2.4**, **8.0.5.2** and **8.1.4.1**. Each is
+observed in that Rails version's own default `rails new` application: every
+Rails framework and the version's default Gemfile gems (for example Propshaft,
+Importmap, Turbo, Stimulus, Jbuilder, Solid Cache/Queue/Cable, Bootsnap and,
+from 8.1, image_processing; debug, Capybara and Selenium in `:test`). Gems
+beyond that default stack are not covered and are left for your review. See
+[Rails baselines](#rails-baselines).
 
 ## Selection
 
-Selection prefers the closest compatible earlier-or-equal minor within the
-same major (for both Ruby and Rails). Without a matching baseline, initialization
-fails with exit status 2; there is **no silent fallback**. Explicitly choose
+`ruby` prefers the closest compatible earlier-or-equal Ruby minor within the
+same major. `rails` requires the exact Ruby and Rails series (any patch
+release): a Rails baseline observes one release series, so Rails 7.1 or 8.2,
+or another Ruby series, is unsupported rather than approximated. `rails`
+also includes the matching `ruby` baseline, since a Rails app may load
+reviewed standard libraries its default boot doesn't. Without a matching
+baseline, initialization fails with exit status 2, listing the supported
+combinations; there is **no silent fallback**. Explicitly choose
 `init --preset current` if accepting the existing state is appropriate, or
 `init --preset none` to review everything yourself.
 Different dependency patch versions or application settings may still need review.
 
-Curated baselines intentionally contain no application approvals. For example,
-Rails' application-specific `ApplicationHelper` mixed into
-`ApplicationController::HelperMethods` requires review.
+Curated baselines intentionally contain no application approvals.
 
 Presets seed approvals **only during init**. Existing projects keep working:
 `check` and `review` use stored approvals and todo debt, not preset baselines.
-A previously initialized project with `preset: rails` does not need Pro to keep
-checking or reviewing. Reinitializing with `--force` requires a fresh explicit
+Reinitializing with `--force` requires a fresh explicit
 choice.
 
 ## Generating baselines
-
-The generic generation task is free. It does not install or activate Pro, or
-make a locally generated snapshot a Pro-curated baseline.
 
 Use the target Ruby, not the development bundle's Ruby. The shipped Ruby
 snapshots' `gems` maps record the resolved dependency versions. Baselines are
@@ -58,7 +64,8 @@ bundle exec rake monkey_control:generate_baseline OUTPUT=baseline.yml
 The host bundle must include `rake` (Rails applications already do; add it to
 a plain application's Gemfile). Alternatively, pass the task file directly with `rake -f`. Rails is detected by
 `config/environment.rb`; `BOOTSTRAP=bundler` or `BOOTSTRAP=rails` overrides this.
-Rails boot uses `RAILS_ENV` (default: `test`) and always calls `eager_load!`.
+Rails boot uses `RAILS_ENV` (default: `test`) and always eager loads, as
+`check` does (see [boot and trust](boot-and-trust.md)).
 Boot failures and untraceable patches fail generation, leaving the previous
 output untouched. Application patches are excluded from curated approvals.
 Generate only in a **fresh** environment,
@@ -166,17 +173,60 @@ RubyGems and Bundler are already part of generator boot, not recursively loaded
 as optional libraries. Excluded/optional libraries remain detectable and can
 be explicitly approved by users; the `ruby` preset never invents a fallback approval.
 
+## Rails baselines
+
+[`script/generate_rails_baseline.rb`](../script/generate_rails_baseline.rb)
+produces one Rails baseline on the running Ruby:
+
+1. It installs the exact Rails version and runs its `rails new --skip-bundle
+   --skip-git --no-rc`, then pins that exact Rails version in the Gemfile and
+   adds the tool under test.
+2. Unless `--update` is given, it reuses the recorded
+   `provenance/ruby-X.Y-rails-A.B/Gemfile.lock` and stops if `rails new`
+   produced a different Gemfile, so results are reproducible.
+3. It boots the app through the generic task several times and ships the union.
+   Bundler patches RubyGems while booting, and those patches belong to
+   `bundler` when it runs as an installed gem (as setup-ruby and many CI images
+   provide) but to `ruby-stdlib` when it is Ruby's default gem (a stock
+   `rails new`). The lock's `BUNDLED WITH` selects the Bundler, so it boots
+   with Ruby's default Bundler and with a pinned installed Bundler (4.1.2),
+   each with and without a Bundler config file: a `~/.bundle/config` or
+   `.bundle/config` makes Bundler load its YAML serializer at boot, which can
+   define `Psych` before Ruby's own `psych` does. Four boots, unioned.
+4. It writes the baseline and the app's `Gemfile` and `Gemfile.lock` to
+   `provenance/`, which is not packaged. With `--check` it instead writes to a
+   temporary directory, fails with a diff if the results differ from the
+   shipped files, and then checks `init --preset rails` on the app.
+
+Every step ignores the invoking user's `~/.bundle` and `BUNDLE_*`/Ruby
+environment, so local settings cannot change what is installed or booted.
+
+Rails boots with eager loading forced on, so one boot covers local and CI runs.
+Rails 8.1's default `image_processing` loads `ruby-vips`, whose bindings depend
+on the system libvips version; the workflow pins its runner image (Ubuntu
+24.04), so apps with another libvips may see a few `ruby-vips` identities for
+review. Application code is never approved: `check` reports it for your review.
+
+### Rails helper wiring is not a patch
+
+Rails gives every controller the helpers under its `helpers_path` by mixing
+them into a helper container it generates per controller (for example
+`ApplicationController::HelperMethods`). With the default `helper :all`, the
+application's `ApplicationHelper` also lands in Rails' own controllers'
+containers, such as `Rails::HealthController::HelperMethods`. That is Rails'
+documented helper mechanism, not the application patching those classes, so
+the Rails bootstrap reports exactly these container and helper pairs and they
+are not findings. The same helper mixed in anywhere else (for example
+`ActionView::Base.include ApplicationHelper`), any module from outside the
+helpers path added to a container, and every other application change to a
+Rails class are still reported.
+
 ## Generic snapshots and baseline format
 
 The standalone task can create local diagnostic snapshots outside the shipped
 baseline directory. They are not authoritative Ruby baselines: use the manual
 workflow below for every change to shipped Ruby baselines, not a separate local
 regeneration recipe.
-
-For private Rails baseline generation, use the same standalone task in a fresh
-generated Rails app and save outside this repository's shipped baseline directory.
-Application-specific patches, including `ApplicationHelper` mixed into
-`ApplicationController::HelperMethods`, are excluded and require explicit review.
 
 The combined YAML uses `version`, `ruby`, `rails`, `gems` and `entries`. Each
 entry has `class`, `type`, `name`, `source_gem` (the actual Source key), and
@@ -190,7 +240,8 @@ matrix against an installed gem built from the checkout (materializing its insta
 for Bundler's local path source), uploads each matrix result, and
 optionally commits the consolidated files to the selected branch. Only the
 optional commit job has repository write permission. The matrix covers Ruby
-3.3.14, 3.4.13, and 4.0.10, for the `ruby` preset only. A newly added workflow
+3.3.14, 3.4.13, and 4.0.10 for the `ruby` preset, and each of them with Rails 7.2.4,
+8.0.5.2 and 8.1.4.1 (nine jobs) for Rails. A newly added workflow
 may need to reach the default branch before GitHub offers its Run workflow
 button. It does not release, tag, or merge.
 
@@ -207,22 +258,27 @@ gh workflow run baselines.yml --ref YOUR_BRANCH -f commit_baselines=true
 ```
 
 PR and master CI call that same workflow with freshness checking enabled. Each
-supported Ruby regenerates against the built, installed gem in a fresh bundle
-and compares the result byte-for-byte with its shipped YAML. A mismatch prints
+supported Ruby, and each Ruby and Rails pair, regenerates against the built,
+installed gem in a fresh bundle and compares the result byte-for-byte with its
+shipped YAML (and, for Rails, its recorded Gemfile and lock). Each Rails job
+then runs `init --preset rails` and `check`, with and without `CI`, on that
+fresh app, and checks that newly added application patches are still reported.
+The nine Rails jobs run in parallel, one per shipped file, so a stale or broken
+combination is reported individually. A mismatch prints
 the diff and the command guidance; it does not rewrite baselines or auto-commit
 from PR CI. The optional manual commit job alone has write permission.
 
-## Pro baseline-provider API
+## Baseline-provider API
 
-A provider gem can register its baseline directory when required:
+A provider gem (such as MonkeyControl Pro) can register its baseline directory
+when required:
 
 ```ruby
 require "monkey_control"
 MonkeyControl::Presets.register_baselines_dir(File.expand_path("baselines", __dir__))
 ```
 
-The future private `monkey_control-pro` gem should do this in its entry point;
-ensure that entry point is required during application boot, before init resolves
+A provider should do this in its entry point; ensure that entry point is required during application boot, before init resolves
 the preset (for example via Bundler's `require:` option or an explicit application
 require). Merely installing a gem does not register it. No provider is downloaded,
 auto-installed, or silently substituted by the free gem.

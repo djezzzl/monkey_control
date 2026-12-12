@@ -37,15 +37,21 @@ module MonkeyControl
       candidate
     end
 
+    # The rails preset also includes the Ruby baseline: a Rails app may load
+    # reviewed standard libraries its default boot doesn't.
     def allowlist(preset:, ruby:, rails:, required: true)
       path = find(preset: preset, ruby: ruby, rails: rails, required: required)
       return required ? Allowlist.new : nil unless path
 
+      paths = [path]
+      paths << find(preset: "ruby", ruby: ruby, rails: nil, required: false) if preset == "rails"
       list = Allowlist.new
-      Schema.load_entries(path, kind: "baseline", required: %w[class type name source_gem]).each do |raw|
-        type = raw.fetch("type").to_sym
-        list.add(gem: raw.fetch("source_gem"), class_name: raw.fetch("class"), type: type,
-          name: Allowlist.coerce_name(raw.fetch("name"), type), source_location: raw["source_location"])
+      paths.compact.each do |baseline|
+        Schema.load_entries(baseline, kind: "baseline", required: %w[class type name source_gem]).each do |raw|
+          type = raw.fetch("type").to_sym
+          list.add(gem: raw.fetch("source_gem"), class_name: raw.fetch("class"), type: type,
+            name: Allowlist.coerce_name(raw.fetch("name"), type), source_location: raw["source_location"])
+        end
       end
       list
     end
@@ -92,11 +98,11 @@ module MonkeyControl
     end
 
     def score_match(path_ruby_minor, path_rails_minor, target_ruby, target_rails)
-      ruby_score = version_proximity(path_ruby_minor, target_ruby)
+      ruby_score = version_proximity(path_ruby_minor, target_ruby, exact: !target_rails.nil?)
       return -1 if ruby_score < 0
 
       if target_rails
-        rails_score = path_rails_minor && version_proximity(path_rails_minor, target_rails)
+        rails_score = path_rails_minor && version_proximity(path_rails_minor, target_rails, exact: true)
         return -1 if rails_score.nil? || rails_score < 0
         ruby_score * 1000 + rails_score
       else
@@ -105,7 +111,11 @@ module MonkeyControl
       end
     end
 
-    def version_proximity(path_v, target_v)
+    # Rails baselines are observations of one exact Ruby and Rails series, so
+    # only those series match; ruby falls back to an earlier Ruby minor.
+    def version_proximity(path_v, target_v, exact: false)
+      return (path_v == target_v) ? 100 : -1 if exact
+
       pa, pb = path_v.split(".").map(&:to_i)
       ta, tb = target_v.split(".").map(&:to_i)
       # Major must match. Path minor must be ≤ target minor.
@@ -117,10 +127,12 @@ module MonkeyControl
 
     def baseline_not_found_message(preset, ruby, rails)
       if preset == "rails"
-        return "No compatible Rails baseline for ruby=#{ruby}, rails=#{rails.inspect}. " \
-          "Curated Rails baselines are available in MonkeyControl Pro (paid). " \
-          "Load Pro with a compatible baseline, or use `monkey_control init --preset none`, " \
-          "`--preset current`, or `--preset ruby` as free alternatives."
+        supported = available.filter_map { |p| parse_versions(p) }.select(&:last)
+          .map { |r, a| "Ruby #{r} with Rails #{a}" }.uniq
+        return "No Rails baseline for Ruby #{ruby} with Rails #{rails || "(Rails not loaded)"}. " \
+          "Supported: #{supported.empty? ? "(none)" : supported.join(", ")}. " \
+          "Use `monkey_control init --preset current` to trust the observed state, " \
+          "or `--preset none` to review everything."
       end
 
       available_list = available.map { |p| File.basename(p) }

@@ -69,7 +69,7 @@ module MonkeyControl
               none: approve nothing; review every finding.
               current: trust everything observed now, not a curated judgment.
               ruby: free curated Ruby-library baseline shipped with this gem.
-              rails: curated Rails baseline from MonkeyControl Pro (paid).
+              rails: curated Ruby and Rails baseline shipped with this gem.
           MESSAGE
         end
         existing = File.exist?(Scan::CONFIG_FILE)

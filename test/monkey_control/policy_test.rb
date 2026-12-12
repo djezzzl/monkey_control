@@ -334,6 +334,23 @@ class MonkeyControl::PolicyTest < Minitest::Test
     assert_equal [["Object", :ancestor, "ActiveSupport::Tryable", "activesupport"]], labels(result)
   end
 
+  def test_only_the_exact_framework_wired_mixins_are_exempt
+    @constant_files["ApplicationHelper"] = "/app/app/helpers/application_helper.rb"
+    @constant_files["Other::HelperMethods"] = "#{AR}/helpers.rb"
+    wired = [["ActiveRecord::Base", "ApplicationHelper"]]
+    result = violations(
+      entry("ActiveRecord::Base", ancestors: ["ApplicationHelper"], singleton_ancestors: ["ApplicationHelper"]),
+      entry("Other::HelperMethods", ancestors: ["ApplicationHelper", "Devise::Models"]),
+      wired_mixins: wired
+    )
+
+    assert_equal [
+      ["ActiveRecord::Base", :singleton_ancestor, "ApplicationHelper", "application"],
+      ["Other::HelperMethods", :ancestor, "ApplicationHelper", "application"],
+      ["Other::HelperMethods", :ancestor, "Devise::Models", "devise"]
+    ], labels(result).sort
+  end
+
   def test_core_mixins_are_not_patches
     assert_empty violations(entry("ActiveRecord::Base", ancestors: ["Comparable"]))
   end

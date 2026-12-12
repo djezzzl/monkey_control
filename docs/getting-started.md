@@ -17,16 +17,26 @@ bundle exec monkey_control init --preset current
 | `none` | Nothing; every finding needs review | Review the entire existing state yourself | Free |
 | `current` | All currently observed patch identities, except existing todo debt | Explicitly trust your existing state and gate future additions | Free |
 | `ruby` | Observed identities matching the bundled Ruby-library baseline | Start with free curated Ruby-library approvals and review the rest | Free; matching runtime baseline required |
-| `rails` | Observed identities matching a curated Rails baseline | Start with curated Rails approvals and review application-specific differences | **MonkeyControl Pro (paid)**; matching baseline required |
+| `rails` | Observed identities matching the curated Ruby and Rails baselines | Start with curated Rails approvals and review application-specific differences | Free; supported Ruby and Rails series required |
 
 `current` is an explicit acceptance of what is loaded now, **not a curated safety
 judgment**. Curated presets approve only the observed intersection with a
-baseline; unused entries are never copied. MonkeyControl Pro provides paid
-curated Rails baselines; the MIT-licensed free gem ships only Ruby baselines.
-Without a compatible Pro baseline loaded, `--preset rails` exits with status 2
-and free alternatives, never a fallback. See [curated baselines](baselines.md).
+baseline; unused entries are never copied. On an unsupported Ruby or Rails
+series, `--preset rails` exits with status 2, lists the supported combinations
+and the alternatives, and never falls back. See [curated baselines](baselines.md).
 
-## Recommended free first run, including Rails
+## First run on Rails
+
+On a supported Ruby and Rails series, start from the curated baseline and
+review what remains, typically your own patches and gems beyond the default
+`rails new` stack:
+
+```sh
+bundle exec monkey_control init --preset rails
+bundle exec monkey_control review
+```
+
+## Reviewing from zero
 
 Choose `current` if trusting your existing state is appropriate. For a
 deliberate review from zero, use:
@@ -43,8 +53,7 @@ When findings remain, `init` also lists how many need review per source (the
 five largest, then a count of the rest) and suggests the next `check` and
 `review --gem SOURCE` commands; it approves nothing beyond the chosen preset.
 
-Batch approvals are your decision, not a substitute for Pro curation. `ruby` is
-also free for Rails users, but curates only Ruby's own libraries, not Rails.
+Batch approvals are your decision, not a substitute for curation.
 
 `init` auto-detects the bootstrap: Rails projects (`config/environment.rb`) use
 `rails`; others use `bundler`. Override it with `init --bootstrap rails|bundler`;

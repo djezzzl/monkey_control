@@ -16,9 +16,12 @@ module MonkeyControl
 
     # excluded_sources: source keys (gem names, "application"...) whose patches
     # are ignored altogether (watch.exclude_gems).
-    def initialize(snapshot:, allowlist:, todolist:, provenance:, excluded_sources: [],
+    # wired_mixins: [class name, module name] ancestors the booted framework
+    # wired itself (see Bootstrap::Rails#wired_mixins).
+    def initialize(snapshot:, allowlist:, todolist:, provenance:, excluded_sources: [], wired_mixins: [],
       track_changes: false, refresh_fingerprints: false, implementation: Implementation.new, on_unavailable: nil)
       @snapshot = snapshot
+      @wired_mixins = wired_mixins.to_h { |pair| [pair, true] }
       @excluded_sources = excluded_sources
       @allowlist = allowlist
       @todolist = todolist
@@ -94,6 +97,7 @@ module MonkeyControl
       {ancestor: entry.ancestors, singleton_ancestor: entry.singleton_ancestors}.flat_map do |type, module_names|
         module_names.filter_map do |module_name|
           next if @provenance.natural_mixin?(entry.name, type, module_name)
+          next if type == :ancestor && @wired_mixins.key?([entry.name, module_name])
 
           source = @provenance.owner_of(module_name)
           next if source.core? || owner.same_party?(source)

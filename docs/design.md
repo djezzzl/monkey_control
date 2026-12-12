@@ -69,7 +69,8 @@ trusted.
 
 ## Free core and Pro
 
-The open-source core detects, attributes, and gates patches. Curation and team
-workflow, such as curated Rails baselines, belong to the separate MonkeyControl
-Pro. The core never silently depends on Pro: a preset without its baseline
-fails with guidance rather than falling back.
+The open-source core detects, attributes, and gates patches, and ships curated
+Ruby and Rails baselines so it works on Rails out of the box. Further curation
+and team workflow belong to the separate MonkeyControl Pro. The core never
+silently depends on Pro: a preset without its baseline fails with guidance
+rather than falling back.

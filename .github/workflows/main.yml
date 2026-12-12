@@ -16,6 +16,11 @@ jobs:
     with:
       check_baselines: true
 
+  rails-baselines:
+    uses: ./.github/workflows/rails-baselines.yml
+    with:
+      check_baselines: true
+
   build:
     runs-on: ubuntu-latest
     name: Ruby ${{ matrix.ruby }}
