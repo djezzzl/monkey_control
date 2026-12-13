@@ -66,6 +66,11 @@ jobs:
             Review the version, dated changelog and installation instructions.
             Ruby CI is explicitly dispatched on this branch because PRs made
             with GITHUB_TOKEN do not trigger pull_request workflows.
+            When the source version changes, run **Generate baselines** on
+            this release branch with **commit_baselines: true**: baselines
+            and Rails provenance record MonkeyControl's version. Review its
+            commit, then run **Ruby** on the updated branch again; the bot's
+            baseline commit cannot trigger pull_request CI either.
             After review and green final-head CI, merge this PR, then manually
             run **Release** from master with this exact version.
             See [the release guide](../blob/master/docs/releasing.md).
@@ -79,3 +84,4 @@ jobs:
           gh workflow run main.yml --ref "$BRANCH"
           echo "Release PR: $PR_URL" >> "$GITHUB_STEP_SUMMARY"
           echo "CI dispatched on $BRANCH; verify its final head before merging." >> "$GITHUB_STEP_SUMMARY"
+          echo "For version bumps: run Generate baselines on $BRANCH with commit_baselines=true, review its commit, then dispatch Ruby on $BRANCH again." >> "$GITHUB_STEP_SUMMARY"

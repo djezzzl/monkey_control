@@ -68,7 +68,18 @@ this automation does not cut it until you request it.
    UTC changelog section, and the first release switches README to RubyGems.
    No tag or gem is published.
 2. Open the PR linked in the run summary. Review notes, version, date, and
-   installation instructions; follow the repository's review cycle. Wait for
+   installation instructions; follow the repository's review cycle.
+   **Whenever the source version changes**, open **Actions → Generate
+   baselines → Run workflow**, select that **`release/x.y.z` branch** (not
+   `master`), and set **commit_baselines: true**. Baselines and Rails provenance
+   lockfiles record MonkeyControl's version, so even a version-only bump makes
+   freshness checks stale. Wait for generation to commit, review its diff,
+   then run **Actions → Ruby → Run workflow** on the updated release branch.
+   The initial auto-dispatched CI may fail freshness until this refresh; the
+   bot's baseline commit does not trigger PR CI automatically. The first
+   `0.1.0` cut keeps the source version and needs no version-only refresh.
+   See [baseline maintenance](baselines.md) for generation details.
+   Wait for
    **Ruby CI on the PR's final head**, including all three supported Rubies and
    Ruby/Rails baseline checks, then merge manually. Do not merge on a green
    preparation run alone. PRs made with `GITHUB_TOKEN` do **not** trigger
