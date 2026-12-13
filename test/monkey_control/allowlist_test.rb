@@ -54,6 +54,28 @@ class MonkeyControl::AllowlistTest < Minitest::Test
     refute list.allowed?("String", :instance_method, :blank?, "other_gem")
   end
 
+  def test_load_parses_each_file_once_and_keeps_its_runtime_metadata
+    write_yaml("activesupport.yml", <<~YAML)
+      version: 1
+      ruby: "3.4.0"
+      rails: "8.0.0"
+      entries:
+        - {class: "String", type: instance_method, name: blank?, source_location: ["a", 1]}
+    YAML
+    parses = 0
+    original = YAML.method(:safe_load_file)
+    counting = lambda do |*args, **kwargs|
+      parses += 1
+      original.call(*args, **kwargs)
+    end
+
+    list = YAML.stub(:safe_load_file, counting) { MonkeyControl::Allowlist.load(@dir) }
+
+    assert_equal 1, parses
+    assert list.runtime_compatible?("activesupport", ruby_version: "3.4.9", rails_version: "8.0.1")
+    refute list.runtime_compatible?("activesupport", ruby_version: "3.4.9", rails_version: "8.1.0")
+  end
+
   def test_loads_multiple_gem_files
     write_yaml("activesupport.yml", <<~YAML)
       version: 1

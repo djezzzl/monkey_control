@@ -4,6 +4,9 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- Parse each approval file once when loading `.monkey_control/allowed/`
+  rather than twice, roughly halving approval loading time and allocations
+  for `check`, `review` and `init` on large approval sets.
 - Add a documented Ruby API, `MonkeyControl::Evaluation`, that runs `check`'s
   evaluation in-process: on the booted application, on a snapshot captured
   earlier with `Evaluation.capture_snapshot`, or only for findings added

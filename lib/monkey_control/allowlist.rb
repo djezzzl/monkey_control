@@ -50,8 +50,8 @@ module MonkeyControl
       names.select { |name| !name.start_with?(".") && name.end_with?(".yml") }.sort.each do |name|
         path = File.join(dir, name)
         gem = File.basename(path, ".yml")
-        entries = Schema.load_entries(path, kind: "allowlist", required: %w[class type name])
-        entries.each do |raw|
+        document = Schema.load_document(path, kind: "allowlist", required: %w[class type name])
+        document["entries"].each do |raw|
           Implementation.validate!(raw["implementation"], path) if raw.key?("implementation")
           list.add(
             gem: gem,
@@ -63,7 +63,7 @@ module MonkeyControl
             origin: raw["origin"]
           )
         end
-        list.remember_file(gem, Schema.load_file(path, kind: "allowlist", permitted_classes: [Symbol]))
+        list.remember_file(gem, document.except("entries"))
       end
 
       list
