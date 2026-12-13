@@ -73,6 +73,7 @@ jobs:
     timeout-minutes: 15
     environment: release
     permissions:
+      actions: read # Inspect the environment's required-reviewer protection.
       contents: write
       id-token: write
     steps:
