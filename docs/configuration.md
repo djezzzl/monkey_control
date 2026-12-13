@@ -68,6 +68,13 @@ a missing or non-array `entries`, or malformed entries (including a
 **2** rather than honoring decisions it cannot interpret. Repeated saves
 preserve entry order and leave unchanged approval files untouched.
 
+Config, approval, and todo inputs must be readable regular YAML files, not
+directories or other file types. Filesystem input errors (including permission
+denied and non-directory path components) exit with status **2** and identify
+the path to repair. Check file types and read/search permissions before retrying;
+these errors are not silently ignored, and `check` does not write any files.
+Missing approval directories and todo files still mean no stored decisions.
+
 ## Reinitializing
 
 `init --force --preset <choice>` merges explicit approvals while preserving

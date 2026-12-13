@@ -10,7 +10,7 @@ module MonkeyControl
     Entry = Data.define(:class_name, :type, :name, :source_gem, :source_location, :added_at)
 
     def self.load(path)
-      return new(entries: []) unless File.exist?(path)
+      return new(entries: []) unless Schema.path_exists?(path, kind: "todo")
 
       raw_entries = Schema.load_entries(path, kind: "todo", required: %w[class type name source_gem],
         permitted_classes: [Symbol, Time])

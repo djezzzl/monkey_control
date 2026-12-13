@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "yaml"
+require_relative "schema"
 
 module MonkeyControl
   class Config
@@ -11,13 +12,13 @@ module MonkeyControl
       :track_changes, :strict_changes, :strict_stale
 
     def self.load(path)
-      unless File.exist?(path)
+      unless Schema.path_exists?(path, kind: "config")
         raise ConfigError, "No #{File.basename(path)} found at #{path} — run `monkey_control init --preset PRESET` " \
           "(PRESET is one of: #{VALID_PRESETS.join(", ")}) to create one."
       end
 
       data = begin
-        YAML.safe_load_file(path)
+        Schema.load_file(path, kind: "config")
       rescue Psych::Exception => e
         raise ConfigError, "Malformed #{File.basename(path)}: #{e.message}"
       end

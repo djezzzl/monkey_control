@@ -15,14 +15,16 @@ module MonkeyControl
     end
 
     def self.validate_files!(dir)
-      if File.symlink?(dir) || (File.exist?(dir) && !File.directory?(dir))
+      exists = Schema.path_exists?(dir, kind: "allowlist directory")
+      if File.symlink?(dir) || (exists && !File.directory?(dir))
         raise ConfigError, "Unrecognized allowlist directory #{dir}. Move it aside before writing approvals."
       end
-      return unless Dir.exist?(dir)
+      return unless exists
 
-      unexpected = Dir.children(dir).reject do |name|
+      unexpected = Schema.with_file_errors(dir, kind: "allowlist directory") { Dir.children(dir) }.reject do |name|
         path = File.join(dir, name)
-        name.end_with?(".yml") && File.file?(path) && !File.symlink?(path) && allowlist_file?(path)
+        stat = Schema.with_file_errors(path, kind: "allowlist") { File.lstat(path) }
+        name.end_with?(".yml") && stat.file? && allowlist_file?(path)
       end
       return if unexpected.empty?
 
@@ -30,7 +32,7 @@ module MonkeyControl
     end
 
     def self.allowlist_file?(path)
-      Schema.supported?(YAML.safe_load_file(path, permitted_classes: [Symbol]))
+      Schema.supported?(Schema.load_file(path, kind: "allowlist", permitted_classes: [Symbol]))
     rescue Psych::Exception
       false
     end
@@ -38,9 +40,14 @@ module MonkeyControl
 
     def self.load(dir)
       list = new
-      return list unless Dir.exist?(dir)
+      return list unless Schema.path_exists?(dir, kind: "allowlist directory")
+      unless File.directory?(dir)
+        raise ConfigError, "Invalid allowlist directory #{dir}: expected a directory. Move it aside or replace it with a readable directory."
+      end
 
-      Dir.glob(File.join(dir, "*.yml")).sort.each do |path|
+      names = Schema.with_file_errors(dir, kind: "allowlist directory") { Dir.children(dir) }
+      names.select { |name| !name.start_with?(".") && name.end_with?(".yml") }.sort.each do |name|
+        path = File.join(dir, name)
         gem = File.basename(path, ".yml")
         entries = Schema.load_entries(path, kind: "allowlist", required: %w[class type name])
         entries.each do |raw|
@@ -55,7 +62,7 @@ module MonkeyControl
             origin: raw["origin"]
           )
         end
-        list.remember_file(gem, YAML.safe_load_file(path, permitted_classes: [Symbol]))
+        list.remember_file(gem, Schema.load_file(path, kind: "allowlist", permitted_classes: [Symbol]))
       end
 
       list
