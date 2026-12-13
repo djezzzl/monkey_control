@@ -109,6 +109,18 @@ class MonkeyControl::ReleaseTest < Minitest::Test
     assert_raises(Release::Error) { @release.verify("0.1.0") }
   end
 
+  def test_verify_rejects_unreleased_installation_instructions
+    @release.prepare("0.1.0")
+    write("README.md", "# MonkeyControl\n\n## Installation\n\nMonkeyControl **0.1.0** is unreleased; use GitHub.\n")
+    assert_raises(Release::Error) { @release.verify("0.1.0") }
+  end
+
+  def test_verify_rejects_ambiguous_source_version_assignments
+    @release.prepare("0.1.0")
+    write("lib/monkey_control/version.rb", read("lib/monkey_control/version.rb") + "VERSION = \"0.2.0\"\n")
+    assert_raises(Release::Error) { @release.verify("0.1.0") }
+  end
+
   def test_verify_rejects_new_unreleased_work_invalid_dates_and_duplicate_sections
     @release.prepare("0.1.0")
     original = read("CHANGELOG.md")

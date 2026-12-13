@@ -14,8 +14,9 @@ this automation does not cut it until you request it.
 
 1. Create/sign in to your [RubyGems account](https://rubygems.org/sign_up),
    verify its email, and enable MFA for UI and API access in account settings.
-   Keep recovery codes safely. On your profile, note the **numeric account ID**
-   (not your username).
+   Keep recovery codes safely. Find your **numeric account ID** (not your
+   username) by opening `https://rubygems.org/api/v1/profiles/YOUR_HANDLE.json`
+   and reading its `id` field.
 2. Before the first push, create a
    [pending trusted publisher](https://rubygems.org/profile/oidc/pending_trusted_publishers)
    under that account with these exact values:
@@ -77,7 +78,8 @@ this automation does not cut it until you request it.
    changes, use **Actions → Ruby → Run workflow** on that branch again.
 3. Open **Actions → Release → Run workflow** on `master`, enter the exact
    prepared version, and leave **dry_run checked** for a rehearsal. It
-   verifies source/lock/changelog agreement, nonempty release notes, empty
+   verifies source/lock/changelog agreement and released README instructions,
+   nonempty release notes, empty
    Unreleased, valid dates, unused tag and RubyGems version, full test/lint
    matrix, baseline freshness, gem manifest and isolated installed-gem smoke
    checks. It cannot tag, publish, or create a GitHub Release. It does not
@@ -128,7 +130,8 @@ ruby script/smoke_gem.rb pkg/monkey_control-0.1.0.gem
 ruby script/release.rb verify 0.1.0  # fails until a release is prepared
 ```
 
-The smoke script checks the packaged executable, license, runtime/task code,
+The smoke script checks package identity/version, Ruby/MFA metadata, and the
+packaged executable, license, runtime/task code,
 signatures, changelog and all shipped baselines; development files must be
 absent. It installs into temporary `GEM_HOME`/`GEM_PATH`, supplies the minimal
 app's boot prerequisite (`rake`), and runs version/help, `init --preset current`

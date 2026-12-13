@@ -92,6 +92,9 @@ class Release
       raise Error, "Latest dated changelog section must be #{target} with release notes"
     end
     raise Error, "Release date is in the future" if Date.iso8601(release.fetch(:date)) > @today
+    if read("README.md").match?(/MonkeyControl \*\*#{VERSION_PATTERN}\*\* is unreleased/o)
+      raise Error, "README installation instructions still describe an unreleased gem"
+    end
     "#{release.fetch(:notes)}\n"
   rescue Date::Error
     raise Error, "Invalid release date"
@@ -122,9 +125,11 @@ class Release
   end
 
   def version
-    match = read("lib/monkey_control/version.rb").match(/^\s*VERSION = "(#{VERSION_PATTERN})"$/o)
-    raise Error, "Source version must be a stable x.y.z version" unless match
-    match[1]
+    versions = read("lib/monkey_control/version.rb").scan(/^\s*VERSION = "([^"]+)"$/).flatten
+    unless versions.size == 1 && /\A#{VERSION_PATTERN}\z/o.match?(versions.first)
+      raise Error, "Source must have exactly one stable x.y.z VERSION assignment"
+    end
+    versions.first
   end
 
   def validate_version!(target)

@@ -4,9 +4,15 @@ require "tmpdir"
 require "open3"
 require "rubygems/package"
 require "fileutils"
+require_relative "../lib/monkey_control/version"
 
 package = File.expand_path(ARGV.fetch(0))
 spec = Gem::Package.new(package).spec
+unless spec.name == "monkey_control" && spec.version.to_s == MonkeyControl::VERSION &&
+    spec.license == "MIT" && spec.required_ruby_version.to_s == ">= 3.3.0" &&
+    spec.metadata["rubygems_mfa_required"] == "true"
+  abort "Packaged gem identity, source version, license, Ruby requirement or MFA metadata mismatch"
+end
 required = %w[LICENSE.txt CHANGELOG.md exe/monkey_control lib/tasks/monkey_control.rake sig/monkey_control.rbs] +
   Dir["lib/**/*.{rb,yml}"]
 missing = required - spec.files
