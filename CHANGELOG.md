@@ -4,6 +4,9 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- Add browser-only release preparation and explicitly approved RubyGems Trusted
+  Publishing workflows, with isolated package checks and MFA-required metadata.
+  No release is cut or published until the human requests it.
 - List findings in a stable order: `check` (human and JSON), `review`, and
   `Evaluation::Result` sort them by class, type, name, source key and
   location instead of following Ruby's object iteration order, which varied

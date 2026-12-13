@@ -1,6 +1,9 @@
 name: Ruby
 
 on:
+  # Preparation uses GITHUB_TOKEN, so it explicitly dispatches CI on the PR head.
+  workflow_dispatch:
+
   push:
     branches:
       - master
