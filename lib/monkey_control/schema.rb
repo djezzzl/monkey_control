@@ -47,6 +47,11 @@ module MonkeyControl
     end
 
     def self.load_entries(path, kind:, required:, permitted_classes: [Symbol])
+      load_document(path, kind: kind, required: required, permitted_classes: permitted_classes).fetch("entries")
+    end
+
+    # The whole validated file, for callers that also need its metadata.
+    def self.load_document(path, kind:, required:, permitted_classes: [Symbol])
       data = begin
         load_file(path, kind: kind, permitted_classes: permitted_classes)
       rescue Psych::Exception => e
@@ -74,7 +79,7 @@ module MonkeyControl
           raise ConfigError, "Invalid approval origin #{raw["origin"].inspect} in #{path}: entry #{index + 1}."
         end
       end
-      entries
+      data
     end
   end
 end
