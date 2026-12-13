@@ -25,7 +25,6 @@ module MonkeyControl
           (!filter?(:gem) || patch.source_gem == @options[:gem]) &&
             (!filter?(:class) || patch.class_name == @options[:class])
         end
-        patches.sort_by! { |patch| [patch.class_name, patch.type.to_s, patch.name.to_s, patch.source_gem] }
         pruned = result.stale_decisions.prune(gem: @options[:gem], class_name: @options[:class]) if @options[:prune]
         result.stale_decisions.cleanup_presets(gem: @options[:gem], class_name: @options[:class])
         patches.each do |patch|

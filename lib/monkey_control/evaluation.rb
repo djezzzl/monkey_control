@@ -19,6 +19,15 @@ module MonkeyControl
     # What an evaluation found. Public API: #findings, #violations,
     # #unused_decisions, #gating_findings and #failed?.
     class Result
+      # Findings come from ObjectSpace iteration, whose order varies between
+      # identical runs; sort them so reports and saved approvals are stable.
+      ORDER = lambda do |finding|
+        path, line = finding.source_location
+        [finding.class_name.to_s, finding.type.to_s, finding.name.to_s, finding.source_gem.to_s,
+          path.to_s, line.to_i, finding.status.to_s, finding.severity.to_s]
+      end
+      private_constant :ORDER
+
       # Patches graded by policy: unapproved patches, todo debt and changed
       # approvals, as MonkeyControl::Violation objects.
       attr_reader :violations
@@ -28,15 +37,16 @@ module MonkeyControl
       attr_reader :config, :stale_decisions, :rails_version
 
       def initialize(violations:, unused_decisions:, config:, stale_decisions:, rails_version:)
-        @violations = violations.freeze
-        @unused_decisions = unused_decisions.freeze
+        @violations = violations.sort_by(&ORDER).freeze
+        @unused_decisions = unused_decisions.sort_by(&ORDER).freeze
         @config = config
         @stale_decisions = stale_decisions
         @rails_version = rails_version
         freeze
       end
 
-      # Everything `check` reports, in its order.
+      # Everything `check` reports, in its order: violations, then unused
+      # decisions, each sorted by class, type, name, source and location.
       def findings
         violations + unused_decisions
       end

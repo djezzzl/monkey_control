@@ -119,4 +119,31 @@ class MonkeyControl::EvaluationTest < Minitest::Test
     refute result([finding(:warning, :changed)], strict_todo: true).failed?
     assert result([finding(:warning, :changed)], strict_changes: true).failed?
   end
+
+  def test_findings_are_sorted_regardless_of_discovery_order
+    found = ->(class_name, name, gem, location = nil, type: :instance_method, status: :unapproved) do
+      MonkeyControl::Violation.new(class_name: class_name, type: type, name: name, source_gem: gem,
+        source_location: location, severity: :violation, status: status)
+    end
+    violations = [
+      found.("String", "b", "app"), found.("Array", "z", "app", ["/b.rb", 2]),
+      found.("Array", "z", "app", ["/b.rb", 10]), found.("Array", "z", "app", ["/a.rb", 5]),
+      found.("Array", "a", "gem"), found.("Array", "a", "app", type: :singleton_method), found.("Array", "a", "app")
+    ]
+    unused = [found.("Hash", "x", "app", status: :stale_todo), found.("Hash", "x", "app", status: :stale_approval)]
+    expected = [
+      ["Array", :instance_method, "a", "app", nil], ["Array", :instance_method, "a", "gem", nil],
+      ["Array", :instance_method, "z", "app", ["/a.rb", 5]], ["Array", :instance_method, "z", "app", ["/b.rb", 2]],
+      ["Array", :instance_method, "z", "app", ["/b.rb", 10]], ["Array", :singleton_method, "a", "app", nil],
+      ["String", :instance_method, "b", "app", nil], ["Hash", :instance_method, "x", "app", nil],
+      ["Hash", :instance_method, "x", "app", nil]
+    ]
+
+    [violations, violations.reverse, violations.shuffle(random: Random.new(1))].each do |order|
+      findings = MonkeyControl::Evaluation::Result.new(violations: order, unused_decisions: unused.reverse,
+        config: MonkeyControl::Config.new({}), stale_decisions: nil, rails_version: nil).findings
+      assert_equal expected, findings.map { |f| [f.class_name, f.type, f.name, f.source_gem, f.source_location] }
+      assert_equal %i[stale_approval stale_todo], findings.last(2).map(&:status)
+    end
+  end
 end
