@@ -1,0 +1,151 @@
+name: Release
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - lib/monkey_control/version.rb
+      - CHANGELOG.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      eligible: ${{ steps.release.outputs.eligible }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: Require master
+        run: test "$GITHUB_REF" = refs/heads/master
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          ruby-version: '3.3.14'
+      - name: Identify a newly prepared release or explicit retry
+        id: release
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then
+            ruby script/release_tools.rb verify >> "$GITHUB_OUTPUT"
+            echo 'eligible=true' >> "$GITHUB_OUTPUT"
+          else
+            ruby script/release_tools.rb candidate >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    needs: discover
+    if: needs.discover.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.3.14', '3.4.13', '4.0.10']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+      - run: bundle exec rake
+
+  baselines:
+    needs: discover
+    if: needs.discover.outputs.eligible == 'true'
+    uses: ./.github/workflows/ruby-baselines.yml
+    with:
+      check_baselines: true
+
+  rails-baselines:
+    needs: discover
+    if: needs.discover.outputs.eligible == 'true'
+    uses: ./.github/workflows/rails-baselines.yml
+    with:
+      check_baselines: true
+
+  publish:
+    needs: [discover, test, baselines, rails-baselines]
+    if: needs.discover.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          ruby-version: '3.3.14'
+          bundler-cache: true
+      - name: Validate release and build package
+        run: |
+          ruby script/release_tools.rb verify
+          bundle exec rake build
+          ruby script/release_tools.rb package
+          ruby script/release_tools.rb notes > "$RUNNER_TEMP/release-notes.md"
+      - name: Clean-install packaged gem and smoke test
+        env:
+          VERSION: ${{ needs.discover.outputs.version }}
+        run: |
+          bundler_version="$(bundle --version | awk '{print $NF}')"
+          gem install "pkg/monkey_control-$VERSION.gem" --no-document --install-dir "$RUNNER_TEMP/release-gems"
+          gem install bundler --version "$bundler_version" --no-document --install-dir "$RUNNER_TEMP/release-gems"
+          export GEM_HOME="$RUNNER_TEMP/release-gems" GEM_PATH="$RUNNER_TEMP/release-gems"
+          unset BUNDLE_GEMFILE BUNDLE_PATH RUBYOPT
+          mkdir "$RUNNER_TEMP/release-app"
+          cd "$RUNNER_TEMP/release-app"
+          printf 'source "https://rubygems.org"\ngem "monkey_control", "= %s"\n' "$VERSION" > Gemfile
+          ruby "$GEM_HOME/bin/bundle" lock --local
+          test "$(ruby "$GEM_HOME/bin/bundle" exec monkey_control --version)" = "$VERSION"
+          ruby "$GEM_HOME/bin/bundle" exec monkey_control help
+          ruby "$GEM_HOME/bin/bundle" exec monkey_control init --preset current
+          ruby "$GEM_HOME/bin/bundle" exec monkey_control check
+      - name: Refuse tag mismatch or duplicate publication
+        id: state
+        run: ruby script/release_tools.rb state >> "$GITHUB_OUTPUT"
+      - name: Create source tag only if absent
+        if: steps.state.outputs.mode == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.discover.outputs.version }}
+          OWNER_ID: ${{ vars.RUBYGEMS_OWNER_ID }}
+        run: |
+          if [[ ! "$OWNER_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::Set the numeric RUBYGEMS_OWNER_ID repository variable before publishing."
+            exit 1
+          fi
+          if ! git show-ref --verify --quiet "refs/tags/v$VERSION"; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$GITHUB_SHA"
+            git fetch origin "refs/tags/v$VERSION:refs/tags/v$VERSION"
+          fi
+      - name: Publish through RubyGems Trusted Publishing
+        if: steps.state.outputs.mode == 'publish'
+        uses: rubygems/release-gem@2654a0fe0dc39725c07fe84d7fe863a084f2424e # v1
+        with:
+          owner: ${{ vars.RUBYGEMS_OWNER_ID }}
+      - name: Create GitHub release or preserve an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.discover.outputs.version }}
+        run: |
+          releases="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate)"
+          if ! jq -se --arg tag "v$VERSION" 'add | any(.tag_name == $tag)' <<< "$releases" > /dev/null; then
+            gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+          echo "Released v$VERSION; an existing RubyGems version is never republished." >> "$GITHUB_STEP_SUMMARY"

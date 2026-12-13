@@ -35,4 +35,9 @@ class MonkeyControl::GemspecTest < Minitest::Test
     uris = spec.metadata.select { |key, _| key.end_with?("_uri") }.values
     assert_equal uris.uniq, uris
   end
+
+  def test_publishing_requires_mfa
+    spec = Gem::Specification.load(File.expand_path("../../monkey_control.gemspec", __dir__))
+    assert_equal "true", spec.metadata["rubygems_mfa_required"]
+  end
 end

@@ -1,0 +1,75 @@
+name: Prepare release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Stable X.Y.Z version, or current for the first 0.1.0 release'
+        required: true
+        default: current
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Require master
+        run: test "$GITHUB_REF" = refs/heads/master
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          ruby-version: '3.3.14'
+      - name: Prepare version, changelog and installation instructions
+        id: prepare
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: ruby script/release_tools.rb prepare "$REQUESTED_VERSION" >> "$GITHUB_OUTPUT"
+      - name: Open draft release PR without bypassing branch protection
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.prepare.outputs.version }}
+        run: |
+          branch="release/v$VERSION"
+          existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --base master --state open --json url --jq '.[0].url // empty')"
+          if [ -n "$existing" ]; then
+            echo "Existing release PR: $existing" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -n "$(git ls-remote --heads origin "refs/heads/$branch")" ]; then
+            echo "::error::Release branch already exists without an open PR; inspect it before retrying."
+            exit 1
+          fi
+          git switch -c "$branch"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add lib/monkey_control/version.rb CHANGELOG.md README.md
+          git commit -m "Prepare release $VERSION"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branch"
+          cat > "$RUNNER_TEMP/release-pr.md" <<'NOTES'
+          Prepare the version, dated changelog and RubyGems installation instructions.
+
+          **Human authorization:** mark this draft ready for review to start CI (the
+          Actions token cannot trigger CI when creating a PR). Review the release
+          notes and known limits, obtain the required reviews and wait for green CI.
+          Merging to master authorizes the Release workflow to tag and publish through
+          the release environment. Configure Trusted Publishing before merging.
+
+          See [the release guide](https://github.com/djezzzl/monkey_control/blob/master/docs/releasing.md).
+          NOTES
+          url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base master --head "$branch" --draft --title "Release $VERSION" --body-file "$RUNNER_TEMP/release-pr.md")"
+          echo "Release PR: $url — mark ready for review to start CI." >> "$GITHUB_STEP_SUMMARY"

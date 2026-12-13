@@ -4,6 +4,11 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- Add browser-only release preparation through a draft pull request and
+  protected GitHub Actions publication using RubyGems Trusted Publishing.
+  Repeat tests, baseline freshness, package checks and a clean-install smoke
+  test before publishing; refuse mismatched tags and never republish an
+  existing version. Require MFA in the gem's RubyGems metadata.
 - List findings in a stable order: `check` (human and JSON), `review`, and
   `Evaluation::Result` sort them by class, type, name, source key and
   location instead of following Ruby's object iteration order, which varied
