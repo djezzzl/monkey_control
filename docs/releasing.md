@@ -111,7 +111,10 @@ this automation does not cut it until you request it.
 Nothing publishes automatically on merge, push or tag. Preparation and release
 each have a non-cancelling concurrency group; releases of different versions
 cannot publish simultaneously. All direct actions in these two workflows are
-pinned to immutable SHAs; review pin updates deliberately.
+pinned to immutable SHAs; review pin updates deliberately. Dependabot
+([`.github/dependabot.yml`](../.github/dependabot.yml)) checks GitHub Actions
+weekly and opens one grouped PR that updates the SHA pins and their `# vN`
+comments; review the upstream changes before merging it.
 
 ## Failures and partial releases
 
