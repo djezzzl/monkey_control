@@ -54,7 +54,7 @@ jobs:
           bundle exec rake
           bundle exec rake build
           ruby script/smoke_gem.rb "pkg/monkey_control-$VERSION.gem"
-          git diff --exit-code
+          test -z "$(git status --porcelain)"
 
   baselines:
     uses: ./.github/workflows/ruby-baselines.yml

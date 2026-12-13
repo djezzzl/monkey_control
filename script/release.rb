@@ -71,7 +71,7 @@ class Release
       readme = readme.sub(/^## Installation\n.*?(?=^## )/m, INSTALLATION)
     end
     replacement = "## [Unreleased]\n\n## [#{target}] - #{@today.iso8601}\n\n#{notes}\n\n"
-    changelog = changelog.sub(/^## \[Unreleased\]\n.*?(?=^## |\z)/m, replacement).rstrip + "\n"
+    changelog = changelog.sub(/^## \[Unreleased\]\n.*?(?=^## |\z)/m) { replacement }.rstrip + "\n"
     {
       "lib/monkey_control/version.rb" => read("lib/monkey_control/version.rb").sub("VERSION = \"#{current}\"", "VERSION = \"#{target}\""),
       "Gemfile.lock" => lock,
@@ -133,14 +133,18 @@ class Release
 
   def updated_lock(current, target)
     lock = read("Gemfile.lock")
-    unless lock.scan(/^    monkey_control \(([^)]+)\)$/).flatten == [current]
-      raise Error, "Gemfile.lock must record monkey_control (#{current}) exactly once"
+    specs = lock.scan(/^    monkey_control \(([^)]+)\)$/).flatten
+    checksums = lock.scan(/^  monkey_control \(([^)]+)\)$/).flatten
+    has_checksums = lock.match?(/^CHECKSUMS$/)
+    if specs != [current] || (has_checksums && checksums != [current])
+      raise Error, "Gemfile.lock must record monkey_control (#{current}) in PATH and, when present, CHECKSUMS"
     end
-    lock.sub("    monkey_control (#{current})", "    monkey_control (#{target})")
+    lock = lock.sub("    monkey_control (#{current})", "    monkey_control (#{target})")
+    has_checksums ? lock.sub(/^  monkey_control \([^)]+\)$/) { "  monkey_control (#{target})" } : lock
   end
 
   def sections(changelog)
-    entries = changelog.scan(/^## ([^\n]+)\n(.*?)(?=^## |\z)/m).map do |heading, body|
+    entries = changelog.scan(/^## ([^\n]+)(?:\n|\z)(.*?)(?=^## |\z)/m).map do |heading, body|
       if heading == "[Unreleased]"
         {version: "Unreleased", notes: body.strip}
       elsif (match = /\A\[(#{VERSION_PATTERN})\] - (\d{4}-\d{2}-\d{2})\z/o.match(heading))
