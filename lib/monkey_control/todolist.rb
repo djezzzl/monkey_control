@@ -6,6 +6,7 @@ require "time"
 require_relative "schema"
 
 module MonkeyControl
+  # @api private; see docs/api.md for the public API.
   class Todolist
     Entry = Data.define(:class_name, :type, :name, :source_gem, :source_location, :added_at)
 

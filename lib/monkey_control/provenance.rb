@@ -9,6 +9,7 @@ module MonkeyControl
   # plain-Ruby methods (Ruby itself, or e.g. RubyGems); any other class by
   # whoever first defined its constant. A method or mixin is attributed by its
   # own location, with code identical to plain Ruby attributed to the owner.
+  # @api private; see docs/api.md for the public API.
   class Provenance
     CONSTANT_LOCATOR = lambda do |name|
       Object.const_source_location(name)&.first

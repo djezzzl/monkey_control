@@ -2,6 +2,7 @@
 
 module MonkeyControl
   # Only explicit decisions within this scan's observable scope can be stale.
+  # @api private; see docs/api.md for the public API.
   class StaleDecisions
     CURATED_PRESETS = %w[ruby rails].freeze
 

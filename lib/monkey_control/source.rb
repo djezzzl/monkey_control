@@ -4,6 +4,7 @@ module MonkeyControl
   # The party that wrote a piece of code: Ruby itself, a gem, the application...
   # Code living in a class is that class's own code when both share a Source;
   # anything else is a patch.
+  # @api private; see docs/api.md for the public API.
   class Source
     KINDS = %i[core stdlib gem application native_extension unknown].freeze
 

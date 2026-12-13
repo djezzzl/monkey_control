@@ -4,6 +4,15 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- Add a documented Ruby API, `MonkeyControl::Evaluation`, that runs `check`'s
+  evaluation in-process: on the booted application, on a snapshot captured
+  earlier with `Evaluation.capture_snapshot`, or only for findings added
+  since an earlier snapshot, returning findings and `check`'s exit gate.
+  `check`, `review` and `init` use it. Document the public API (also
+  `Violation`, `Reporter`, the error classes and
+  `Presets.register_baselines_dir`) and the pre-1.0 compatibility promise;
+  everything else, including `Source`, `SourceAttribution` and `Provenance`,
+  is internal.
 - Classify directories and unreadable approval, todo, and config inputs as
   user errors (exit 2), with file-type and permission repair guidance, rather
   than unexpected failures. `check` remains read-only.

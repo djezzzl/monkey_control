@@ -7,6 +7,7 @@ module MonkeyControl
   # Finds every method or mixin a class carries that its owner didn't write,
   # and every plain-Ruby method it lost, and grades each one against the
   # allowlist and todo list.
+  # @api private; see docs/api.md for the public API.
   class Policy
     Patch = Data.define(:class_name, :type, :name, :source, :location)
 

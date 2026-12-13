@@ -4,6 +4,7 @@ require_relative "bootstrap/bundler"
 require_relative "bootstrap/rails"
 
 module MonkeyControl
+  # @api private; see docs/api.md for the public API.
   module Bootstrap
     def self.create_for(config, app_root:)
       case config.bootstrap

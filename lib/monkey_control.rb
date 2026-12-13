@@ -25,6 +25,12 @@ require_relative "monkey_control/config"
 require_relative "monkey_control/bootstrap"
 require_relative "monkey_control/reporter"
 require_relative "monkey_control/presets"
+require_relative "monkey_control/evaluation"
 
+# Public API: Evaluation, Evaluation::Result, Violation, Reporter, the Error
+# classes, Presets.register_baselines_dir and VERSION; see docs/api.md.
+# Everything else is internal. Methods are deliberately not defined on
+# MonkeyControl itself: the pristine Ruby process loads this namespace (see
+# PristineRuby), so they would read as patches of a Ruby-owned module.
 module MonkeyControl
 end

@@ -5,6 +5,7 @@ require_relative "source"
 
 module MonkeyControl
   # Maps a source file path to the Source that owns it.
+  # @api private; see docs/api.md for the public API.
   class SourceAttribution
     OWN_ROOT = File.expand_path("../..", __dir__)
 

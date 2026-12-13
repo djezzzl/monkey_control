@@ -44,8 +44,8 @@ for example by searching dependencies for `remove_method`/`undef_method`.
 
 ## Source attribution
 
-The public source model is `MonkeyControl::Source`, `SourceAttribution`, and
-`Provenance`. Sources are identified as:
+Every finding names the source key it is attributed to. These keys are public
+data (the classes computing them are internal; see the [Ruby API](api.md)):
 
 | Source key | Meaning |
 | --- | --- |

@@ -7,6 +7,7 @@ require "json"
 module MonkeyControl
   # Fingerprints only the definition at a runtime source location, never its
   # enclosing class/file. Ambiguity is a coverage limitation, not an approval.
+  # @api private; see docs/api.md for the public API.
   class Implementation
     # prism-ast-v1 fixes the grammar independently of Prism/Ruby defaults.
     GRAMMAR_VERSION = "3.3.0"

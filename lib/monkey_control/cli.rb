@@ -3,6 +3,7 @@
 require "thor"
 
 module MonkeyControl
+  # @api private; see docs/api.md for the public API.
   class CLI < Thor
     EXIT_SUCCESS = 0
     EXIT_VIOLATIONS = 1

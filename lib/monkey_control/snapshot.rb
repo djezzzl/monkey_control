@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module MonkeyControl
+  # @api private; see docs/api.md for the public API.
   class Snapshot
     # ancestors / singleton_ancestors: named modules included or prepended /
     # extended into this very module.

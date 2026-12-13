@@ -7,6 +7,7 @@ require_relative "violation"
 module MonkeyControl
   # Shared schema for approval, baseline, and todo files. Decisions from a
   # schema this version does not understand must never be honored.
+  # @api private; see docs/api.md for the public API.
   module Schema
     VERSIONS = [nil, 1].freeze
 
