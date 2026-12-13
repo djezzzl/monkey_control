@@ -34,6 +34,11 @@ and `previous_implementation`; unused decisions use `status: stale_approval` or
 `stale_todo`; with `track_changes`, other entries may include
 `implementation`.
 
+Findings are listed in a stable order, so identical runs produce identical
+reports: graded patches first, then unused decisions, each sorted by class,
+type, name, source key and source location. Human output additionally groups
+each section by source; `review` walks patches in the same order.
+
 | Exit status | Meaning |
 | --- | --- |
 | `0` | Clean, non-strict findings, or warnings whose corresponding strict flag is false |

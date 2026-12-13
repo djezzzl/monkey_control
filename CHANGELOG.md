@@ -4,6 +4,11 @@
 
 Initial v1 scope, with source version 0.1.0. No release has been published.
 
+- List findings in a stable order: `check` (human and JSON), `review`, and
+  `Evaluation::Result` sort them by class, type, name, source key and
+  location instead of following Ruby's object iteration order, which varied
+  between identical runs. Approvals that `init` adds are written in the same
+  order.
 - Parse each approval file once when loading `.monkey_control/allowed/`
   rather than twice, roughly halving approval loading time and allocations
   for `check`, `review` and `init` on large approval sets.

@@ -65,13 +65,15 @@ result = evaluation.call(snapshot: MonkeyControl::Evaluation.capture_snapshot, s
 
 ## Results
 
-`Evaluation::Result` exposes:
+`Evaluation::Result` exposes the following. `violations` and
+`unused_decisions` are each sorted by class, type, name, source key, source
+location and status, so identical runs list findings in the same order.
 
 | Method | Returns |
 | --- | --- |
 | `violations` | Graded patches: unapproved, todo debt (`severity: :warning`), and changed approvals (`status: :changed`) |
 | `unused_decisions` | Approvals and todo entries that matched no patch (`status: :stale_approval` or `:stale_todo`) |
-| `findings` | `violations + unused_decisions`, what `check` reports |
+| `findings` | `violations + unused_decisions`, what `check` reports, in its order |
 | `gating_findings` | Findings that fail under the `strict_todo`, `strict_changes` and `strict_stale` settings |
 | `failed?(strict: nil)` | Whether `check` would exit 1; `strict:` overrides the configured `strict` |
 
