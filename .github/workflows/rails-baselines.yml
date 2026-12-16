@@ -23,7 +23,7 @@ jobs:
         rails: ['7.2.4', '8.0.5.2', '8.1.4.1']
     name: Ruby ${{ matrix.ruby }} Rails ${{ matrix.rails }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Install libvips

@@ -36,7 +36,7 @@ jobs:
           - '4.0.10'
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Set up Ruby
