@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-Initial v1 scope, with source version 0.1.0. No release has been published.
+## [0.1.0] - 2026-12-16
 
 - Add browser-only release preparation and explicitly approved RubyGems Trusted
   Publishing workflows, with isolated package checks and MFA-required metadata.

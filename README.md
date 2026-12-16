@@ -15,20 +15,17 @@ dependency upgrade or new code introduces one you have not reviewed.
 
 ## Installation
 
-MonkeyControl **0.1.0** is unreleased; it is not yet published to RubyGems. Use
-the GitHub source in your application's Gemfile:
+Add to your application's Gemfile:
 
 ```ruby
-gem "monkey_control", git: "https://github.com/djezzzl/monkey_control", branch: "master"
-```
-
-Or use a local checkout:
-
-```ruby
-gem "monkey_control", path: "../monkey_control"
+gem "monkey_control"
 ```
 
 Then run `bundle install`.
+
+For unreleased development code, use
+`gem "monkey_control", git: "https://github.com/djezzzl/monkey_control", branch: "master"`
+or a local `path:` dependency instead.
 
 ## Quick start
 
