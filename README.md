@@ -65,7 +65,7 @@ project.
 - [Known limits](docs/known-limits.md): what a boot-time runtime scan cannot see.
 - [Ruby API](docs/api.md): running `check`'s evaluation in-process, its findings, and the compatibility promise.
 - [Design rationale](docs/design.md): why patches are judged by class ownership against a pristine Ruby process.
-- [Releasing](docs/releasing.md): the maintainer checklist for preparing, publishing, and verifying a gem release.
+- [Releasing](docs/releasing.md): browser-only release preparation, approved Trusted Publishing, and verification.
 
 ## MonkeyControl Pro
 

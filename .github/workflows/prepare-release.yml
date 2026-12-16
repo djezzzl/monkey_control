@@ -1,0 +1,87 @@
+name: Prepare release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'patch, minor, major or x.y.z (use 0.1.0 for the first release)'
+        type: string
+        required: true
+        default: patch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write # Explicit workflow_dispatch is not suppressed by GITHUB_TOKEN.
+    steps:
+      - name: Require master
+        env:
+          REF: ${{ github.ref }}
+        run: test "$REF" = refs/heads/master
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          ruby-version: '3.3.14'
+          bundler: none
+      - name: Prepare release files
+        id: version
+        env:
+          REQUEST: ${{ inputs.version }}
+        run: |
+          version=$(ruby script/release.rb prepare "$REQUEST")
+          ruby script/release.rb available "$version"
+          ruby script/release.rb verify "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Open release PR
+        id: pr
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
+        with:
+          branch: release/${{ steps.version.outputs.version }}
+          base: master
+          add-paths: |
+            lib/monkey_control/version.rb
+            Gemfile.lock
+            CHANGELOG.md
+            README.md
+          commit-message: Prepare release ${{ steps.version.outputs.version }}
+          title: Release ${{ steps.version.outputs.version }}
+          body: |
+            Human-requested release preparation; nothing has been published.
+
+            Review the version, dated changelog and installation instructions.
+            Ruby CI is explicitly dispatched on this branch because PRs made
+            with GITHUB_TOKEN do not trigger pull_request workflows.
+            When the source version changes, run **Generate baselines** on
+            this release branch with **commit_baselines: true**: baselines
+            and Rails provenance record MonkeyControl's version. Review its
+            commit, then run **Ruby** on the updated branch again; the bot's
+            baseline commit cannot trigger pull_request CI either.
+            After review and green final-head CI, merge this PR, then manually
+            run **Release** from master with this exact version.
+            See [the release guide](../blob/master/docs/releasing.md).
+      - name: Dispatch CI on the PR head
+        if: steps.pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.pr.outputs.pull-request-branch }}
+          PR_URL: ${{ steps.pr.outputs.pull-request-url }}
+        run: |
+          gh workflow run main.yml --ref "$BRANCH"
+          echo "Release PR: $PR_URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "CI dispatched on $BRANCH; verify its final head before merging." >> "$GITHUB_STEP_SUMMARY"
+          echo "For version bumps: run Generate baselines on $BRANCH with commit_baselines=true, review its commit, then dispatch Ruby on $BRANCH again." >> "$GITHUB_STEP_SUMMARY"

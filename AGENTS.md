@@ -110,6 +110,11 @@ The code lives in `lib/monkey_control/`:
   [CHANGELOG.md](CHANGELOG.md) for every behavior change.
 - Update the matching `docs/<name>.md` in the same pull request.
 - Do not bump the version, tag, or publish releases unless the human asks.
+- Release tooling is not release authorization: agents must not dispatch
+  **Prepare release** or **Release** (even dry runs), bump the source version,
+  date a release, create tags, or publish without a separate explicit human
+  request for that release. Follow [docs/releasing.md](docs/releasing.md);
+  never approve deployments or merge release PRs on the human's behalf.
 
 ## Documentation rules
 
