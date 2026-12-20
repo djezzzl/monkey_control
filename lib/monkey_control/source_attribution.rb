@@ -55,8 +55,14 @@ module MonkeyControl
       @root_sources = @roots.each_with_object({}) { |root, index| index[root.path] ||= root.source }.freeze
       # Compatibility of two non-ASCII strings depends only on their encodings.
       @non_ascii_prefixes = @roots.map(&:prefix).reject(&:ascii_only?).uniq(&:encoding).freeze
+      @dependencies = specs.to_h { |spec| [spec.name, runtime_dependency_names(spec)] }.freeze
       @sources = {}
       freeze
+    end
+
+    # Whether the gem source declares the other gem as a runtime dependency.
+    def depends_on?(source, dependency)
+      source.gem? && dependency.gem? && @dependencies.fetch(source.name, []).include?(dependency.name)
     end
 
     def source_for(path)
@@ -80,6 +86,10 @@ module MonkeyControl
     end
 
     # Compiled extensions install outside full_gem_path (…/extensions/<platform>/…).
+    def runtime_dependency_names(spec)
+      spec.respond_to?(:runtime_dependencies) ? spec.runtime_dependencies.map(&:name) : []
+    end
+
     def gem_roots(spec)
       dirs = [spec.full_gem_path]
       dirs << spec.extension_dir if spec.respond_to?(:extension_dir)

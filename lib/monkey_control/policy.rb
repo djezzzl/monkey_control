@@ -85,7 +85,7 @@ module MonkeyControl
     def method_patches(entry, type, methods, owner)
       methods.filter_map do |name, location|
         source = @provenance.method_source(entry.name, type, name, location)
-        next if owner.same_party?(source)
+        next if @provenance.sanctioned?(owner, source)
 
         Patch.new(class_name: entry.name, type: type, name: name, source: source, location: location)
       end
@@ -101,7 +101,7 @@ module MonkeyControl
           next if type == :ancestor && @wired_mixins.key?([entry.name, module_name])
 
           source = @provenance.owner_of(module_name)
-          next if source.core? || owner.same_party?(source)
+          next if source.core? || @provenance.sanctioned?(owner, source)
 
           Patch.new(class_name: entry.name, type: type, name: module_name, source: source, location: nil)
         end

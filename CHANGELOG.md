@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Stop reporting a gem's use of its own declared runtime dependencies on classes
+  that gem owns: mixins and methods from a gem listed in the owner gem's
+  runtime dependencies (for example `extend T::Sig` and Sorbet `sig` wrappers
+  from `sorbet-runtime`) are no longer patches. Patches to core, standard
+  library, or other gems' classes, and from undeclared gems, are unchanged.
+
 ## [0.1.0] - 2026-12-16
 
 - Add browser-only release preparation and explicitly approved RubyGems Trusted

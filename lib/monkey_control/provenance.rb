@@ -36,6 +36,12 @@ module MonkeyControl
       native_method_source(class_name)
     end
 
+    # A gem using a library it declares as a runtime dependency (mixing in its
+    # modules, having it define methods) is that gem's own design, not a patch.
+    def sanctioned?(owner, source)
+      owner.same_party?(source) || @attribution.depends_on?(owner, source)
+    end
+
     def removed_methods(entry, type)
       @pristine.removed_methods(entry, type)
     end

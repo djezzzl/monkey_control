@@ -5,6 +5,8 @@ require "tmpdir"
 
 class MonkeyControl::PolicyTest < Minitest::Test
   FakeSpec = Struct.new(:name, :full_gem_path)
+  Dependency = Struct.new(:name)
+  DependentSpec = Struct.new(:name, :full_gem_path, :runtime_dependencies)
 
   AS = "/gems/activesupport-7.1/lib"
   AR = "/gems/activerecord-7.1/lib"
@@ -332,6 +334,48 @@ class MonkeyControl::PolicyTest < Minitest::Test
     result = violations(entry("Object", ancestors: ["ActiveSupport::Tryable", "Kernel"]))
 
     assert_equal [["Object", :ancestor, "ActiveSupport::Tryable", "activesupport"]], labels(result)
+  end
+
+  def depending_on(*names)
+    @attribution = MonkeyControl::SourceAttribution.new(
+      specs: [
+        FakeSpec.new("activesupport", "/gems/activesupport-7.1"),
+        DependentSpec.new("activerecord", "/gems/activerecord-7.1", names.map { |name| Dependency.new(name) }),
+        FakeSpec.new("devise", "/gems/devise-4.9")
+      ],
+      app_root: "/app",
+      stdlib_dirs: ["/ruby/lib"]
+    )
+  end
+
+  def test_gem_using_its_declared_dependency_on_its_own_class_is_not_a_patch
+    depending_on("devise")
+    result = violations(
+      entry("ActiveRecord::Base", ancestors: ["Devise::Models"], singleton_ancestors: ["Devise::Models"],
+        instance_methods: {wrapped: ["/gems/devise-4.9/lib/wrap.rb", 3]}),
+      entry("Devise::Models")
+    )
+
+    assert_empty result
+  end
+
+  def test_gem_using_an_undeclared_gem_on_its_own_class_is_still_a_patch
+    depending_on("activesupport")
+    result = violations(
+      entry("ActiveRecord::Base", ancestors: ["Devise::Models"],
+        instance_methods: {wrapped: ["/gems/devise-4.9/lib/wrap.rb", 3]}),
+      entry("Devise::Models")
+    )
+
+    assert_equal [["ActiveRecord::Base", :instance_method, :wrapped, "devise"],
+      ["ActiveRecord::Base", :ancestor, "Devise::Models", "devise"]], labels(result)
+  end
+
+  def test_declared_dependency_does_not_excuse_patching_a_core_class
+    depending_on("activesupport")
+    result = violations(entry("String", instance_methods: {length: nil, upcase: nil, shout: ["#{AS}/shout.rb", 1]}))
+
+    assert_equal [["String", :instance_method, :shout, "activesupport"]], labels(result)
   end
 
   def test_only_the_exact_framework_wired_mixins_are_exempt
