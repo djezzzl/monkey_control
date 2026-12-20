@@ -7,6 +7,7 @@
   runtime dependencies (for example `extend T::Sig` and Sorbet `sig` wrappers
   from `sorbet-runtime`) are no longer patches. Patches to core, standard
   library, or other gems' classes, and from undeclared gems, are unchanged.
+  Existing approvals for these now-ignored pairs are reported as stale.
 
 ## [0.1.0] - 2026-12-16
 
