@@ -11,6 +11,19 @@ the one Rails-specific rule is that Rails' own wiring of your helpers into
 controllers' generated helper modules is not a patch (see
 [Rails helper wiring](baselines.md#rails-helper-wiring-is-not-a-patch)).
 
+For mixins applied during boot, MonkeyControl also records the source that
+called `include`, `prepend` or `extend`. A gem's own integration code can use a
+dependency's module on a class that gem owns without creating a finding. If a
+different source mixes that module into the class, it remains a finding.
+Dynamic method definitions and aliases record their defining source too; this
+lets the scanner recognize runtime signature wrappers triggered by the class
+owner's own method declaration. The recorder starts before application boot by
+prepending one internal hook to `Module`; the scanner excludes only that exact
+hook object. For the CLI boot scan, recording starts before application boot.
+`Evaluation.capture_snapshot` starts recording only when called; it cannot
+recover earlier mixins. Changes made before recording starts or directly by
+native code have unknown actors and remain reportable.
+
 See [known limits](known-limits.md) for what runtime reflection cannot see.
 
 ## Global objects

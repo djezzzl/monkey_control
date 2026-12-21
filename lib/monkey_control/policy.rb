@@ -2,6 +2,7 @@
 
 require_relative "violation"
 require_relative "implementation"
+require_relative "mixin_recorder"
 
 module MonkeyControl
   # Finds every method or mixin a class carries that its owner didn't write,
@@ -84,6 +85,8 @@ module MonkeyControl
 
     def method_patches(entry, type, methods, owner)
       methods.filter_map do |name, location|
+        next if @provenance.method_made_by_owner?(entry.name, type, name, location, owner)
+
         source = @provenance.method_source(entry.name, type, name, location)
         next if owner.same_party?(source)
 
@@ -102,6 +105,7 @@ module MonkeyControl
 
           source = @provenance.owner_of(module_name)
           next if source.core? || owner.same_party?(source)
+          next if @provenance.mixed_in_by_owner?(entry.name, type, module_name, owner)
 
           Patch.new(class_name: entry.name, type: type, name: module_name, source: source, location: nil)
         end

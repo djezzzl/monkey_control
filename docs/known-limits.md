@@ -3,6 +3,15 @@
 MonkeyControl reports what runtime reflection can prove and says `unknown` or
 "unavailable" rather than guessing. These are its current blind spots.
 
+## Changes made before application boot
+
+The scanner records Ruby-level `include`, `prepend`, `extend`, `define_method`
+and `alias_method` operations made after boot recording starts. Mixins already
+present before then, and changes made directly by native code, have no recorded
+actor and remain reportable. Signature libraries that rewrite a method from
+`method_added` are attributed using the surrounding method-definition call
+stack; if that stack has no usable source, the change remains a finding.
+
 ## Boot-time scan only
 
 The free gem scans once, right after the application boots. Patches applied

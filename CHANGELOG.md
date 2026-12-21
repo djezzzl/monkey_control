@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Record the code source that applies runtime mixins and dynamically defines or
+  aliases methods during boot. A gem's integration code mixing a dependency's
+  module into a class the gem owns is intentional and is not reported; a
+  different source applying that module is still reported. `method_added`
+  callers also identify signature wrappers, such as Sorbet's, when the class
+  owner declared the method. Mixins applied before recording starts or directly
+  by native code remain reported because their actor is unknown.
+
 ## [0.1.0] - 2026-12-16
 
 - Add browser-only release preparation and explicitly approved RubyGems Trusted
