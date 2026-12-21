@@ -16,6 +16,15 @@ Pro feature.
 Only the final state is compared: temporary changes restored before the scan
 are invisible.
 
+## Sorbet and RBS
+
+Static type files (RBI, RBS and Tapioca output such as `sorbet/rbi/gems`,
+`dsl` and `shims`) are never loaded at runtime, so they are never reported.
+`sorbet-runtime` is different: on a class owned by a gem, `extend T::Sig` is
+reported as a mixin patch by `sorbet-runtime`, and a `sig`'d method is reported
+with the `sorbet-runtime` wrapper as its source. On a core class, such a method
+is reported under `sorbet-runtime` rather than the gem that wrote it.
+
 ## Refinements
 
 Refinements (`refine String do … end`) are not reported. They change behavior

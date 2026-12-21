@@ -11,6 +11,9 @@ the one Rails-specific rule is that Rails' own wiring of your helpers into
 controllers' generated helper modules is not a patch (see
 [Rails helper wiring](baselines.md#rails-helper-wiring-is-not-a-patch)).
 
+Only the loaded runtime counts: static type files such as RBI, RBS and Tapioca
+output are never reported (see [Sorbet and RBS](known-limits.md#sorbet-and-rbs)).
+
 See [known limits](known-limits.md) for what runtime reflection cannot see.
 
 ## Global objects
