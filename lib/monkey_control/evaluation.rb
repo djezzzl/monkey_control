@@ -74,6 +74,7 @@ module MonkeyControl
     # #call(since:). Treat the result as opaque and use it only in this process
     # with this MonkeyControl version.
     def self.capture_snapshot
+      MixinRecorder.install
       Scanner.new.call
     end
 
@@ -139,6 +140,7 @@ module MonkeyControl
       end
 
       BootOutput.redirect_to(@diagnostics) do
+        MixinRecorder.install
         bootstrap.load!
         Scanner.new.call
       end

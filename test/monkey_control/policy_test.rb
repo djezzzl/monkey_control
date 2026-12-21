@@ -14,7 +14,8 @@ class MonkeyControl::PolicyTest < Minitest::Test
       specs: [
         FakeSpec.new("activesupport", "/gems/activesupport-7.1"),
         FakeSpec.new("activerecord", "/gems/activerecord-7.1"),
-        FakeSpec.new("devise", "/gems/devise-4.9")
+        FakeSpec.new("devise", "/gems/devise-4.9"),
+        FakeSpec.new("sorbet-runtime", "/gems/sorbet-runtime-0.6")
       ],
       app_root: "/app",
       stdlib_dirs: ["/ruby/lib"]
@@ -54,12 +55,16 @@ class MonkeyControl::PolicyTest < Minitest::Test
     )
   end
 
-  def snapshot(*entries)
-    MonkeyControl::Snapshot.new(classes: entries.to_h { |e| [e.name, e] })
+  def snapshot(*entries, mixin_actors: {}, method_actors: {}, method_definition_actors: {})
+    MonkeyControl::Snapshot.new(classes: entries.to_h { |e| [e.name, e] },
+      mixin_actors: mixin_actors, method_actors: method_actors,
+      method_definition_actors: method_definition_actors)
   end
 
-  def violations(*entries, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new, excluded_sources: [], **options)
-    snap = snapshot(*entries)
+  def violations(*entries, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new,
+    excluded_sources: [], mixin_actors: {}, method_actors: {}, method_definition_actors: {}, **options)
+    snap = snapshot(*entries, mixin_actors: mixin_actors, method_actors: method_actors,
+      method_definition_actors: method_definition_actors)
     provenance = MonkeyControl::Provenance.new(
       snapshot: snap,
       pristine: MonkeyControl::PristineRuby.new(@pristine),
@@ -326,6 +331,71 @@ class MonkeyControl::PolicyTest < Minitest::Test
     )
 
     assert_equal [["ActiveRecord::Base", :ancestor, "Devise::Models", "devise"]], labels(result)
+  end
+
+  def test_mixin_made_by_the_class_owner_is_not_a_patch
+    result = violations(
+      entry("ActiveRecord::Base", ancestors: ["ActiveSupport::Tryable"]),
+      entry("ActiveSupport::Tryable"),
+      mixin_actors: {["ActiveRecord::Base", :ancestor, "ActiveSupport::Tryable"] => ["#{AR}/integration.rb"]}
+    )
+
+    assert_empty result
+  end
+
+  def test_mixin_made_by_another_source_remains_a_patch
+    result = violations(
+      entry("ActiveRecord::Base", ancestors: ["ActiveSupport::Tryable"]),
+      entry("ActiveSupport::Tryable"),
+      mixin_actors: {["ActiveRecord::Base", :ancestor, "ActiveSupport::Tryable"] => ["#{AS}/integration.rb"]}
+    )
+
+    assert_equal [["ActiveRecord::Base", :ancestor, "ActiveSupport::Tryable", "activesupport"]], labels(result)
+  end
+
+  def test_foreign_mixin_actor_is_not_hidden_by_an_owner_mixin_call
+    result = violations(
+      entry("ActiveRecord::Base", ancestors: ["ActiveSupport::Tryable"]),
+      entry("ActiveSupport::Tryable"),
+      mixin_actors: {
+        ["ActiveRecord::Base", :ancestor, "ActiveSupport::Tryable"] => [
+          "#{AR}/integration.rb", "#{AS}/later.rb"
+        ]
+      }
+    )
+
+    assert_equal [["ActiveRecord::Base", :ancestor, "ActiveSupport::Tryable", "activesupport"]], labels(result)
+  end
+
+  def test_sig_wrapper_made_by_class_owner_is_not_a_patch
+    result = violations(
+      entry("ActiveRecord::Base", instance_methods: {typed_method: ["/gems/sorbet-runtime-0.6/runtime.rb", 42]}),
+      method_actors: {["ActiveRecord::Base", :instance_method, :typed_method] => ["/gems/sorbet-runtime-0.6/wrapper.rb"]},
+      method_definition_actors: {["ActiveRecord::Base", :instance_method, :typed_method] => ["#{AR}/typed.rb"]}
+    )
+
+    assert_empty result
+  end
+
+  def test_sig_wrapper_on_core_class_remains_a_patch
+    result = violations(
+      entry("String", instance_methods: {
+        length: nil, upcase: nil, typed_method: ["/gems/sorbet-runtime-0.6/runtime.rb", 42]
+      }),
+      method_actors: {["String", :instance_method, :typed_method] => ["/gems/sorbet-runtime-0.6/wrapper.rb"]},
+      method_definition_actors: {["String", :instance_method, :typed_method] => ["#{AS}/typed.rb"]}
+    )
+
+    assert_equal [["String", :instance_method, :typed_method, "sorbet-runtime"]], labels(result)
+  end
+
+  def test_external_alias_of_an_owner_method_is_attributed_to_aliasing_source
+    result = violations(
+      entry("ActiveRecord::Base", instance_methods: {original: ["#{AR}/base.rb", 3], alias_name: ["#{AR}/base.rb", 3]}),
+      method_actors: {["ActiveRecord::Base", :instance_method, :alias_name] => ["#{AS}/alias.rb"]}
+    )
+
+    assert_equal [["ActiveRecord::Base", :instance_method, :alias_name, "activesupport"]], labels(result)
   end
 
   def test_gem_mixin_into_core_class_is_a_patch

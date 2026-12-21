@@ -31,9 +31,40 @@ module MonkeyControl
 
     def method_source(class_name, type, name, location)
       return owner_of(class_name) if @pristine.method?(class_name, type, name, location)
-      return @attribution.source_for(location.first) if location
 
-      native_method_source(class_name)
+      owner = owner_of(class_name)
+      actor = method_actor_source(class_name, type, name, owner)
+      if location
+        source = @attribution.source_for(location.first)
+        return actor if owner.same_party?(source) && actor && !owner.same_party?(actor)
+
+        return source
+      end
+
+      actor || native_method_source(class_name)
+    end
+
+    def method_made_by_owner?(class_name, type, name, location, owner)
+      return false unless location
+
+      source = @attribution.source_for(location.first)
+      return false if owner.same_party?(source)
+
+      direct_paths = @snapshot.method_actors.fetch([class_name, type, name], [])
+      return false if direct_paths.include?(location.first)
+
+      # A wrapper library can redefine a just-declared method from method_added.
+      # Treat the declaration source as its actor only when it also owns the
+      # define_method call and the resulting wrapper comes from a different file.
+      source.same_party?(method_actor_source(class_name, type, name, owner)) &&
+        @snapshot.method_definition_actors.fetch([class_name, type, name], []).any? do |path|
+          owner.same_party?(@attribution.source_for(path))
+        end
+    end
+
+    def mixed_in_by_owner?(class_name, type, module_name, owner)
+      paths = @snapshot.mixin_actors[[class_name, type, module_name]]
+      paths && !paths.empty? && paths.all? { |path| owner.same_party?(@attribution.source_for(path)) }
     end
 
     def removed_methods(entry, type)
@@ -69,6 +100,16 @@ module MonkeyControl
 
     def current_visibility(class_name, type, name)
       @snapshot.classes[class_name]&.method_visibilities&.fetch(type, {})&.[](name)
+    end
+
+    def method_actor_source(class_name, type, name, owner)
+      method_actor_sources(class_name, type, name).find { |source| !owner.same_party?(source) }
+    end
+
+    def method_actor_sources(class_name, type, name)
+      @snapshot.method_actors.fetch([class_name, type, name], []).map do |path|
+        @attribution.source_for(path)
+      end
     end
 
     def compute_owner(class_name)

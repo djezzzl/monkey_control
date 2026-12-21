@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "snapshot"
+require_relative "mixin_recorder"
 
 module MonkeyControl
   # @api private; see docs/api.md for the public API.
@@ -47,6 +48,7 @@ module MonkeyControl
     def call
       classes = {}
       @method_owners = {}.compare_by_identity
+      global_objects = @global_objects.to_h { |label, object| [label, object.call] }
 
       ObjectSpace.each_object(Module) do |mod|
         name = NAME.bind_call(mod)
@@ -55,11 +57,13 @@ module MonkeyControl
 
         classes[name] = build_entry(mod, name)
       end
-      @global_objects.each do |label, object|
-        classes[label] ||= build_global_entry(object.call, label)
+      global_objects.each do |label, object|
+        classes[label] ||= build_global_entry(object, label)
       end
 
-      Snapshot.new(classes: classes)
+      Snapshot.new(classes: classes, mixin_actors: MixinRecorder.actors(global_objects: global_objects.invert),
+        method_actors: MixinRecorder.method_actors(global_objects: global_objects.invert),
+        method_definition_actors: MixinRecorder.method_definition_actors(global_objects: global_objects.invert))
     end
 
     private
@@ -145,7 +149,11 @@ module MonkeyControl
     end
 
     def named(mixins)
-      mixins.filter_map { |mixin| NAME.bind_call(mixin) unless anonymous?(NAME.bind_call(mixin)) }
+      mixins.filter_map do |mixin|
+        next if MixinRecorder.hook_module?(mixin)
+
+        NAME.bind_call(mixin) unless anonymous?(NAME.bind_call(mixin))
+      end
     end
 
     def anonymous(mixins)

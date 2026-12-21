@@ -40,11 +40,23 @@ module MonkeyControl
       end
     end
 
-    attr_reader :classes
+    attr_reader :classes, :mixin_actors, :method_actors, :method_definition_actors
 
-    def initialize(classes:)
+    def initialize(classes:, mixin_actors: {}, method_actors: {}, method_definition_actors: {})
       @classes = classes.freeze
+      @mixin_actors = immutable_actors(mixin_actors)
+      @method_actors = immutable_actors(method_actors)
+      @method_definition_actors = immutable_actors(method_definition_actors)
       freeze
+    end
+
+    private
+
+    def immutable_actors(actors)
+      actors.each_with_object({}) do |(identity, paths), result|
+        result[identity.map { |part| part.is_a?(String) ? part.dup.freeze : part }.freeze] =
+          paths.map { |path| path.dup.freeze }.freeze
+      end.freeze
     end
   end
 end
