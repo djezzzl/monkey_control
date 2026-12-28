@@ -185,10 +185,18 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       end
       200.times(&create)
       3.times { GC.start(full_mark: true, immediate_sweep: true) }
-      puts JSON.generate(references.size)
+      retained = references.size
+      # Records of collected classes are swept as recording goes on.
+      20_000.times { Class.new { include Comparable } }
+      3.times { GC.start(full_mark: true, immediate_sweep: true) }
+      10_000.times { Class.new { include Comparable } }
+      records = MonkeyControl::MixinRecorder.instance_variable_get(:@mixins).fetch(:ancestor).size
+      puts JSON.generate([retained, records])
     RUBY
 
-    assert_operator result, :<, 400
+    retained, records = result
+    assert_operator retained, :<, 400
+    assert_operator records, :<, 20_000
   end
 
   # owner, wrapper and plugin are separate gems. wrapper's Sig mimics Sorbet:

@@ -59,7 +59,9 @@ module MonkeyControl
 
       def extend_object(object)
         result = super
-        MixinRecorder.record_extension(object, self, caller_locations(1, MIXIN_STACK_DEPTH))
+        if MixinRecorder.extension_recorded?(object)
+          MixinRecorder.record_extension(object, self, caller_locations(1, MIXIN_STACK_DEPTH))
+        end
         result
       end
 
@@ -85,12 +87,15 @@ module MonkeyControl
 
     # Records are keyed by object id (identity, never reused, and calling no
     # method of the module) and hold no reference to modules, so recording for
-    # a whole test suite does not keep temporary classes alive. Mixins are
-    # found again through a weak id map. Other objects are recorded only when
-    # they are scanned global objects.
+    # a whole test suite does not keep temporary classes alive. A weak id map
+    # finds mixins again and lets records of collected targets be swept.
+    # Other objects are recorded only when they are scanned global objects.
+    SWEEP_INTERVAL = 10_000
+
     @mixins = {ancestor: {}, singleton_ancestor: {}}
     @methods = {instance_method: {}, singleton_method: {}}
     @modules = ObjectSpace::WeakMap.new
+    @recorded = 0
     @global_objects = {}.compare_by_identity
     @installed = false
     @failed = false
@@ -111,6 +116,11 @@ module MonkeyControl
 
       def hook_module?(mod)
         ModuleHooks.equal?(mod)
+      end
+
+      # Checked before reading the stack: other objects are never recorded.
+      def extension_recorded?(object)
+        recording? && (Module === object || @global_objects.key?(object))
       end
 
       def record_mixin(target, modules, locations, labels)
@@ -154,7 +164,7 @@ module MonkeyControl
 
         method = actor && own_method((type == :singleton_method) ? SINGLETON_CLASS.bind_call(target) : target, name)
         if method
-          by_name = (@methods[type][ID.bind_call(target)] ||= {})
+          by_name = (@methods[type][track(target)] ||= {})
           by_name[name] = next_definition(by_name[name], method, actor, dispatch)
         else
           @methods[type][ID.bind_call(target)]&.delete(name)
@@ -235,12 +245,25 @@ module MonkeyControl
         actors << UNKNOWN_PATH unless body
         return unless Module === target || @global_objects.key?(target)
 
-        by_mixin = (@mixins[type][ID.bind_call(target)] ||= {})
+        by_mixin = (@mixins[type][track(target)] ||= {})
         modules.each do |mixin|
-          id = ID.bind_call(mixin)
-          @modules[id] = mixin
+          id = track(mixin)
           paths = (by_mixin[id] ||= [])
           paths.concat(actors - paths)
+        end
+      end
+
+      def track(object)
+        id = ID.bind_call(object)
+        @modules[id] = object
+        sweep if (@recorded += 1) % SWEEP_INTERVAL == 0
+        id
+      end
+
+      # Drops records of targets the garbage collector has since freed.
+      def sweep
+        (@mixins.values + @methods.values).each do |by_target|
+          by_target.delete_if { |id, _| !@modules.key?(id) }
         end
       end
 
