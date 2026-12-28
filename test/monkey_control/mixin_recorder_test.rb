@@ -41,9 +41,13 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       ENV.extend(RecorderFixture::Extended)
       class RecorderFixture::Unhashable
         def self.hash = raise("not hashable")
+        # Raises during boot only; the scan itself compares modules.
+        def self.equal?(other) = $booted ? super : raise("not comparable")
         include RecorderFixture::Included
+        define_method(:defined_by_method) {}
       end
 
+      $booted = true
       snapshot = MonkeyControl::Scanner.new.call
       puts JSON.generate(
         mixins: snapshot.mixin_actors.keys,
@@ -63,6 +67,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
     assert_equal ["-e", true], methods.fetch("#{target} instance_method defined_by_method")
     assert_equal ["-e", true], methods.fetch("#{target} instance_method aliased_by_method")
     assert_equal ["-e", true], methods.fetch("#{target} singleton_method singleton_defined")
+    assert_equal ["-e", true], methods.fetch("RecorderFixture::Unhashable instance_method defined_by_method")
     refute_includes result.fetch("module_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
     refute_includes result.fetch("kernel_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
   end

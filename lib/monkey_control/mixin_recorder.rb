@@ -332,7 +332,7 @@ module MonkeyControl
       # instance_method resolves through prepended modules; walk past them.
       def own_method(mod, name)
         method = INSTANCE_METHOD.bind_call(mod, name)
-        method = method.super_method until method.nil? || method.owner.equal?(mod)
+        method = method.super_method until method.nil? || ID.bind_call(method.owner) == ID.bind_call(mod)
         method
       rescue NameError
         nil
