@@ -19,6 +19,7 @@ module MonkeyControl
     PREPEND = Module.instance_method(:prepend)
     INSTANCE_METHOD = Module.instance_method(:instance_method)
     SINGLETON_CLASS = Kernel.instance_method(:singleton_class)
+    ID = BasicObject.instance_method(:__id__)
     # Records live in the main Ractor; definitions elsewhere go unrecorded
     # rather than failing on the recorder's state.
     MAIN_RACTOR = Ractor.current
@@ -82,14 +83,17 @@ module MonkeyControl
     # wraps (declaration), and every actor since that declaration (wrappers).
     Definition = Struct.new(:fingerprint, :path, :line, :copy, :dispatch, :declaration, :wrappers)
 
-    # Records are keyed weakly by module, and hold no reference back to it, so
-    # recording for a whole test suite does not keep temporary classes alive.
-    # Other objects are recorded only when they are scanned global objects.
-    @mixins = {ancestor: ObjectSpace::WeakKeyMap.new, singleton_ancestor: ObjectSpace::WeakKeyMap.new}
-    @global_mixins = {}.compare_by_identity
+    # Records are keyed by object id (identity, never reused, and calling no
+    # method of the module) and hold no reference to modules, so recording for
+    # a whole test suite does not keep temporary classes alive. Mixins are
+    # found again through a weak id map. Other objects are recorded only when
+    # they are scanned global objects.
+    @mixins = {ancestor: {}, singleton_ancestor: {}}
+    @methods = {instance_method: {}, singleton_method: {}}
+    @modules = ObjectSpace::WeakMap.new
     @global_objects = {}.compare_by_identity
-    @methods = {instance_method: ObjectSpace::WeakKeyMap.new, singleton_method: ObjectSpace::WeakKeyMap.new}
     @installed = false
+    @failed = false
 
     class << self
       def install
@@ -110,25 +114,29 @@ module MonkeyControl
       end
 
       def record_mixin(target, modules, locations, labels)
-        return unless Ractor.current.equal?(MAIN_RACTOR)
+        return unless recording?
 
         if SINGLETON_CLASS_P.bind_call(target)
           store_mixins(:singleton_ancestor, ATTACHED_OBJECT.bind_call(target), modules, locations, labels)
         else
           store_mixins(:ancestor, target, modules, locations, labels)
         end
+      rescue
+        fail_closed
       end
 
       def record_extension(object, mod, locations)
-        return unless Ractor.current.equal?(MAIN_RACTOR)
+        return unless recording?
 
         store_mixins(:singleton_ancestor, object, [mod], locations, EXTEND_LABELS)
+      rescue
+        fail_closed
       end
 
       # Only copies and definitions seen through another method_added hook can
       # carry evidence; any other definition just clears the earlier one.
       def record_method(target, type, name, frame)
-        return unless Ractor.current.equal?(MAIN_RACTOR)
+        return unless recording?
         # Methods of a singleton class's own singleton class are not scanned.
         return if type == :singleton_method && SINGLETON_CLASS_P.bind_call(target)
 
@@ -146,23 +154,25 @@ module MonkeyControl
 
         method = actor && own_method((type == :singleton_method) ? SINGLETON_CLASS.bind_call(target) : target, name)
         if method
-          by_name = (@methods[type][target] ||= {})
+          by_name = (@methods[type][ID.bind_call(target)] ||= {})
           by_name[name] = next_definition(by_name[name], method, actor, dispatch)
         else
-          @methods[type][target]&.delete(name)
+          @methods[type][ID.bind_call(target)]&.delete(name)
         end
+      rescue
+        fail_closed
       end
 
       # [class name, mixin type, module name] => actor paths.
       def mixin_actors(global_objects: {})
         result = {}
+        return result if @failed
+
         each_named_module do |mod, name|
-          @mixins.each { |type, by_target| merge_mixins(result, name, type, by_target[mod]) }
+          @mixins.each { |type, by_target| merge_mixins(result, name, type, by_target[ID.bind_call(mod)]) }
         end
-        labels = {}.compare_by_identity
-        global_objects.each { |label, object| labels[object] ||= label }
-        @global_mixins.each do |object, by_mixin|
-          merge_mixins(result, labels[object], :singleton_ancestor, by_mixin) if labels.key?(object)
+        global_objects.each do |label, object|
+          merge_mixins(result, label, :singleton_ancestor, @mixins[:singleton_ancestor][ID.bind_call(object)])
         end
         result
       end
@@ -173,11 +183,13 @@ module MonkeyControl
       # name, give no evidence.
       def method_actors
         result = {}
+        return result if @failed
+
         conflicts = {}
         each_named_module do |mod, target_name|
           @methods.each do |type, by_target|
             owner = (type == :singleton_method) ? SINGLETON_CLASS.bind_call(mod) : mod
-            by_target[mod]&.each do |name, definition|
+            by_target[ID.bind_call(mod)]&.each do |name, definition|
               next unless definition.copy || definition.declaration
               next unless fingerprint(own_method(owner, name)) == definition.fingerprint
 
@@ -199,6 +211,18 @@ module MonkeyControl
 
       private
 
+      def recording?
+        Ractor.current.equal?(MAIN_RACTOR) && !@failed
+      end
+
+      # Partial records could hide a foreign call, so a failure inside a hook
+      # drops all evidence instead of surfacing in the application's code.
+      def fail_closed
+        @failed = true
+        @mixins.each_value(&:clear)
+        @methods.each_value(&:clear)
+      end
+
       # A mixin call made from a helper (a `plugin` method) is the choice of
       # whoever called that helper, so the actor is every frame from the call
       # up to the nearest class, module or file body.
@@ -209,23 +233,21 @@ module MonkeyControl
         body = frames.index { |location| location.base_label&.start_with?("<") }
         actors = (body ? frames.first(body + 1) : frames).map { |location| path_of(location) }.uniq
         actors << UNKNOWN_PATH unless body
-        if Module === target
-          by_target = @mixins[type]
-        elsif @global_objects.key?(target)
-          by_target = @global_mixins
-        else
-          return
-        end
-        by_mixin = (by_target[target] ||= {}.compare_by_identity)
+        return unless Module === target || @global_objects.key?(target)
+
+        by_mixin = (@mixins[type][ID.bind_call(target)] ||= {})
         modules.each do |mixin|
-          paths = (by_mixin[mixin] ||= [])
+          id = ID.bind_call(mixin)
+          @modules[id] = mixin
+          paths = (by_mixin[id] ||= [])
           paths.concat(actors - paths)
         end
       end
 
       def merge_mixins(result, target_name, type, by_mixin)
-        by_mixin&.each do |mixin, paths|
-          mixin_name = module_name(mixin)
+        by_mixin&.each do |id, paths|
+          mixin = @modules[id]
+          mixin_name = mixin && module_name(mixin)
           next unless mixin_name
 
           merged = (result[[target_name, type, mixin_name]] ||= [])

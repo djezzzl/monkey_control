@@ -39,6 +39,10 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         end
       end
       ENV.extend(RecorderFixture::Extended)
+      class RecorderFixture::Unhashable
+        def self.hash = raise("not hashable")
+        include RecorderFixture::Included
+      end
 
       snapshot = MonkeyControl::Scanner.new.call
       puts JSON.generate(
@@ -54,6 +58,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
     assert_includes result.fetch("mixins"), [target, "ancestor", "RecorderFixture::Prepended"]
     assert_includes result.fetch("mixins"), [target, "singleton_ancestor", "RecorderFixture::Extended"]
     assert_includes result.fetch("mixins"), ["ENV", "singleton_ancestor", "RecorderFixture::Extended"]
+    assert_includes result.fetch("mixins"), ["RecorderFixture::Unhashable", "ancestor", "RecorderFixture::Included"]
     methods = result.fetch("methods")
     assert_equal ["-e", true], methods.fetch("#{target} instance_method defined_by_method")
     assert_equal ["-e", true], methods.fetch("#{target} instance_method aliased_by_method")
@@ -79,6 +84,19 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         alias_method :public_alias, :public_defined
         private
         alias_method :private_alias_of_public, :public_defined
+      end
+
+      module Hasher
+        extend self
+        def hash(text) = text.sum
+        define_method(:digest) { |text| hash(text) }
+        include Comparable
+      end
+
+      class Unhashable
+        def self.hash = raise("not hashable")
+        include Comparable
+        alias_method :copied, :clamp
       end
 
       module Functions
@@ -114,6 +132,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         extend_returns_self: object.extend(mixin).equal?(object),
         define_method_result: Class.new { break define_method(:x) {} },
         refinement: "loud".shout,
+        overridden_hash: Hasher.digest("ab"),
         refinement_include: refinement_include
       )
     RUBY
