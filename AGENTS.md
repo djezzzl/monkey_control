@@ -150,7 +150,8 @@ Use the `gh` CLI for pull requests, review requests, and thread replies.
 3. **Wait until feedback from both reviewers is available** before acting on
    either.
 4. For each finding:
-   - **Valid**: fix it, push, and reply in the thread with what changed.
+   - **Valid**: fix it, push, and reply in the thread with what changed,
+     unless step 5 lets you close it without a fix.
    - **Invalid**: reply with evidence (code, tests, docs) explaining why, and
      resolve it.
    - **In doubt** about a finding or a product decision: **ask the human for a
@@ -160,9 +161,11 @@ Use the `gh` CLI for pull requests, review requests, and thread replies.
    scan. A finding that only adds an extra report in a rare or narrow case
    already errs on the side of reporting; when fixing it costs more than it
    gains, reply briefly (accepted, known limit, or declined), document the
-   limit if useful, and resolve the thread. Such replies need no new round.
+   limit if useful, and resolve the thread. Such replies and documentation
+   notes need no new review round. When unsure which kind a finding is,
+   treat it as one to fix.
 6. After material changes, re-request both reviews and repeat from step 3.
-7. The cycle is done when no reasonable findings remain (not when reviewers
-   have nothing left to say), no review threads are unresolved, and CI is
-   green on the final head commit.
+7. The cycle is done when every finding is fixed, refuted, or closed under
+   step 5 (reviewers may still have minor comments), no review threads are
+   unresolved, and CI is green on the final head commit.
 8. **Never merge.** The human merges.
