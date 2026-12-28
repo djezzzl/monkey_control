@@ -47,6 +47,14 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       # The prepend happens before its callback raises.
       eval("RecorderFixture::Target.prepend(RecorderFixture::Raising) rescue nil", binding, "/plugin/lib/plugin.rb")
       RecorderFixture::Target.include(:not_a_module) rescue nil
+      # A refused include adds nothing, so it leaves no marker on the later one.
+      module RecorderFixture::Refused
+        def self.append_features(base) = $refuse ? raise("refused") : super
+      end
+      $refuse = true
+      RecorderFixture::Target.include(RecorderFixture::Refused) rescue nil
+      $refuse = false
+      RecorderFixture::Target.include(RecorderFixture::Refused)
 
       module RecorderFixture
         module Included; end
@@ -78,6 +86,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         early: snapshot.mixin_actors[["RecorderFixture::Target", :ancestor, "RecorderFixture::Early"]],
         early_prepended: snapshot.mixin_actors[["RecorderFixture::Target", :ancestor, "RecorderFixture::EarlyPrepended"]],
         raising: snapshot.mixin_actors[["RecorderFixture::Target", :ancestor, "RecorderFixture::Raising"]],
+        refused: snapshot.mixin_actors[["RecorderFixture::Target", :ancestor, "RecorderFixture::Refused"]],
         module_ancestors: snapshot.classes.fetch("Module").ancestors,
         kernel_ancestors: snapshot.classes.fetch("Kernel").ancestors
       )
@@ -93,6 +102,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
     assert_equal ["(unknown)"], result.fetch("early")
     assert_equal ["(unknown)", "-e"], result.fetch("early_prepended")
     assert_equal ["-e", "/plugin/lib/plugin.rb"], result.fetch("raising")
+    assert_equal ["-e"], result.fetch("refused")
     refute_includes result.fetch("mixins"), [target, "ancestor", "RecorderFixture::Swapped"]
     refute_includes result.fetch("module_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
     refute_includes result.fetch("kernel_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"

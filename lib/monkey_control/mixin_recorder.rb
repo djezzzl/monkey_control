@@ -199,9 +199,10 @@ module MonkeyControl
           id = track(mixin)
           paths = (by_mixin[id] ||= [])
           # Occurrences already there beyond those recorded calls left have an
-          # unknown maker, as does a no-op call nothing was recorded for.
-          if before[id] > counts[id] || (paths.empty? && !added.key?(id))
-            paths << UNKNOWN_PATH unless paths.include?(UNKNOWN_PATH)
+          # unknown maker. A call that added nothing to an absent module (it
+          # raised or skipped super) leaves nothing to attribute.
+          if before[id] > counts[id] && !paths.include?(UNKNOWN_PATH)
+            paths << UNKNOWN_PATH
           end
           next unless added.key?(id)
 
