@@ -33,7 +33,7 @@ module MonkeyControl
         before = MixinRecorder.ancestry(self)
         super
       ensure
-        MixinRecorder.record_mixin(self, modules, before, MixinRecorder.callers(MIXIN_STACK_DEPTH))
+        MixinRecorder.record_mixin(self, modules, before, :included, MixinRecorder.callers(MIXIN_STACK_DEPTH))
       end
 
       # Records in ensure: a raising callback can follow the insertion.
@@ -41,7 +41,7 @@ module MonkeyControl
         before = MixinRecorder.ancestry(self)
         super
       ensure
-        MixinRecorder.record_mixin(self, modules, before, MixinRecorder.callers(MIXIN_STACK_DEPTH))
+        MixinRecorder.record_mixin(self, modules, before, :prepended, MixinRecorder.callers(MIXIN_STACK_DEPTH))
       end
 
       private
@@ -64,6 +64,12 @@ module MonkeyControl
     # finds mixins again and lets records of collected targets be swept.
     # Other objects are recorded only when they are scanned global objects.
     SWEEP_INTERVAL = 10_000
+
+    # Module id => occurrences before the target in its own ancestors
+    # (prepended) and after it (included).
+    Ancestry = Struct.new(:prepended, :included) do
+      def total(id) = prepended[id] + included[id]
+    end
 
     @mixins = {ancestor: {}, singleton_ancestor: {}}
     # How many occurrences recorded calls added, by the same keys.
@@ -101,10 +107,10 @@ module MonkeyControl
         recording? && (IS_A.bind_call(Module, object) || @global_objects.key?(object))
       end
 
-      # How often each module (by id) appears in the target's own part of its
-      # ancestors, so a call that added nothing is told apart. A class's
-      # superclass ancestors are the tail; cut by length, as they can start
-      # with a module the target prepends too.
+      # How often each module (by id) appears on either side of the target in
+      # its own part of its ancestors, so what a call added is told apart. A
+      # class's superclass ancestors are the tail; cut by length, as they can
+      # start with a module the target prepends too.
       def ancestry(target, singleton: false)
         return nil unless recording?
 
@@ -112,22 +118,33 @@ module MonkeyControl
         ancestors = ANCESTORS.bind_call(target)
         superclass = IS_A.bind_call(Class, target) && SUPERCLASS.bind_call(target)
         ancestors = ancestors.first(ancestors.length - ANCESTORS.bind_call(superclass).length) if superclass
-        ancestors.each_with_object(Hash.new(0)) { |mod, counts| counts[ID.bind_call(mod)] += 1 }
+        target_id = ID.bind_call(target)
+        result = Ancestry.new(Hash.new(0), Hash.new(0))
+        side = result.prepended
+        ancestors.each do |mod|
+          id = ID.bind_call(mod)
+          if id == target_id && side.equal?(result.prepended)
+            side = result.included
+          else
+            side[id] += 1
+          end
+        end
+        result
       rescue
         fail_closed
         nil
       end
 
-      def record_mixin(target, modules, before, locations)
+      def record_mixin(target, modules, before, side, locations)
         return unless recording? && before
 
         # A failed call (recorded from ensure) may have been given anything.
         modules = modules.select { |mixin| IS_A.bind_call(Module, mixin) }
-        added = added_modules(target, modules, before)
+        after = ancestry(target)
         if SINGLETON_CLASS_P.bind_call(target)
-          store_mixins(:singleton_ancestor, ATTACHED_OBJECT.bind_call(target), modules, before, added, locations)
+          store_mixins(:singleton_ancestor, ATTACHED_OBJECT.bind_call(target), modules, before, after, side, locations)
         else
-          store_mixins(:ancestor, target, modules, before, added, locations)
+          store_mixins(:ancestor, target, modules, before, after, side, locations)
         end
       rescue
         fail_closed
@@ -136,8 +153,8 @@ module MonkeyControl
       def record_extension(object, mod, before, locations)
         return unless recording? && before
 
-        added = added_modules(SINGLETON_CLASS.bind_call(object), [mod], before)
-        store_mixins(:singleton_ancestor, object, [mod], before, added, locations)
+        after = ancestry(object, singleton: true)
+        store_mixins(:singleton_ancestor, object, [mod], before, after, :included, locations)
       rescue
         fail_closed
       end
@@ -182,7 +199,8 @@ module MonkeyControl
       # A call that added nothing is no evidence: the module came from a call
       # the recorder may not have seen (before install, from native code, or
       # through append_features), so an unrecorded one gets an unknown actor.
-      def store_mixins(type, target, modules, before, added, frames)
+      def store_mixins(type, target, modules, before, after, side, frames)
+        return unless after
         return unless IS_A.bind_call(Module, target) || @global_objects.key?(target)
 
         # The recorder's own hook frames, and the C frames they call, carry this
@@ -199,26 +217,20 @@ module MonkeyControl
           id = track(mixin)
           paths = (by_mixin[id] ||= [])
           # Occurrences already there beyond those recorded calls left have an
-          # unknown maker, as does any copy beyond the one a call adds itself
-          # (a callback calling prepend_features directly). A call that added
-          # nothing to an absent module leaves nothing to attribute.
-          unrecorded = before[id] > counts[id] || (added.key?(id) && added[id] - before[id] > 1)
+          # unknown maker. A call adds at most one copy itself, on its own side
+          # of the target; others came from code bypassing the hooks (a
+          # callback calling prepend_features). A call that added nothing to an
+          # absent module leaves nothing to attribute.
+          own = after[side][id] - before[side][id]
+          other = after.total(id) - before.total(id) - own
+          unrecorded = before.total(id) > counts[id] || own > 1 || other > 0
           paths << UNKNOWN_PATH if unrecorded && !paths.include?(UNKNOWN_PATH)
-          next unless added.key?(id)
+          next unless own > 0
 
           paths.concat(actors - paths)
           # The count after the call, so a module added by a nested recorded
           # call, or listed twice, is not counted twice.
-          counts[id] = added[id]
-        end
-      end
-
-      # Module id => its occurrences after the call, for those it added.
-      def added_modules(target, modules, before)
-        after = ancestry(target)
-        modules.each_with_object({}) do |mixin, added|
-          id = ID.bind_call(mixin)
-          added[id] = after[id] if after && after[id] > before[id]
+          counts[id] = after.total(id)
         end
       end
 
@@ -235,7 +247,7 @@ module MonkeyControl
 
             counts.each do |id, count|
               paths = @mixins[type][target_id][id]
-              paths << UNKNOWN_PATH if current[id] > count && !paths.include?(UNKNOWN_PATH)
+              paths << UNKNOWN_PATH if current.total(id) > count && !paths.include?(UNKNOWN_PATH)
             end
           end
         end

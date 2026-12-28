@@ -258,6 +258,13 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         module SelfPrepending
           def self.included(base) = prepend_features(base)
         end
+
+        # Included first (Ruby includes the last argument first) and prepends
+        # Ordered, so the owner's later include of Ordered adds nothing.
+        module Ordered; end
+        module PrependsOrdered
+          def self.included(base) = Ordered.send(:prepend_features, base)
+        end
       end
     RUBY
     "owner/lib/owner.rb" => <<~RUBY,
@@ -316,6 +323,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         class Plain
           include Dep::Twice, Dep::Twice
           include Dep::SelfPrepending
+          include Dep::Ordered, Dep::PrependsOrdered
         end
       end
 
@@ -390,6 +398,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         ["Owner::Later", "ancestor", "Plugin::Sneaky", "plugin"],
         ["Owner::Later", "singleton_ancestor", "Plugin::Injector", "plugin"],
         ["Owner::Later", "singleton_ancestor", "Plugin::SneakyExtension", "plugin"],
+        ["Owner::Plain", "ancestor", "Dep::Ordered", "dep"],
         ["Owner::Plain", "ancestor", "Dep::SelfPrepending", "dep"],
         ["Owner::Plain", "ancestor", "Dep::Twice", "dep"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerBlock", "plugin"],
