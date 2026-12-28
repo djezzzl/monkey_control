@@ -164,7 +164,7 @@ Use the `gh` CLI for pull requests, review requests, and thread replies.
    - **In doubt** about a finding or a product decision: **ask the human for a
      decision**. Do not guess.
 5. After material changes, re-request both reviews and repeat from step 3.
-6. The cycle is done when no serious findings remain, every review thread is
+6. The cycle is done when no reasonable findings remain, every review thread is
    resolved (declined ones answered with a short reason), and CI is green on
    the final head commit. It does not require a reviewer to leave zero
    comments.
