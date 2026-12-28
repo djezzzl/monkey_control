@@ -19,6 +19,9 @@ module MonkeyControl
     PREPEND = Module.instance_method(:prepend)
     INSTANCE_METHOD = Module.instance_method(:instance_method)
     SINGLETON_CLASS = Kernel.instance_method(:singleton_class)
+    # Records live in the main Ractor; definitions elsewhere go unrecorded
+    # rather than failing on the recorder's state.
+    MAIN_RACTOR = Ractor.current
 
     METHOD_HOOKS = %w[method_added singleton_method_added].freeze
     # Overrides of these methods forward to super; the code calling them is the actor.
@@ -67,28 +70,33 @@ module MonkeyControl
       end
 
       def singleton_method_added(name)
-        unless SINGLETON_CLASS_P.bind_call(self)
-          MixinRecorder.record_method(self, :singleton_method, name, caller_locations(1, 1).first)
-        end
+        MixinRecorder.record_method(self, :singleton_method, name, caller_locations(1, 1).first)
         super
       end
     end
 
-    # The current definition of a method (method, to tell whether it is still
-    # current): its actor (path, line), whether the actor copied it (copy), the
+    # The current definition of a method (fingerprint, to tell whether it is
+    # still current): its actor (path, line), whether the actor copied it (copy), the
     # method_added dispatch it was made from (dispatch, until the declaration
     # it wraps is confirmed), the confirmed declaration site of the method it
     # wraps (declaration), and every actor since that declaration (wrappers).
-    Definition = Struct.new(:method, :path, :line, :copy, :dispatch, :declaration, :wrappers)
+    Definition = Struct.new(:fingerprint, :path, :line, :copy, :dispatch, :declaration, :wrappers)
 
-    @mixins = {ancestor: {}.compare_by_identity, singleton_ancestor: {}.compare_by_identity}
-    @methods = {instance_method: {}.compare_by_identity, singleton_method: {}.compare_by_identity}
+    # Records are keyed weakly by module, and hold no reference back to it, so
+    # recording for a whole test suite does not keep temporary classes alive.
+    # Other objects are recorded only when they are scanned global objects.
+    @mixins = {ancestor: ObjectSpace::WeakKeyMap.new, singleton_ancestor: ObjectSpace::WeakKeyMap.new}
+    @global_mixins = {}.compare_by_identity
+    @global_objects = {}.compare_by_identity
+    @methods = {instance_method: ObjectSpace::WeakKeyMap.new, singleton_method: ObjectSpace::WeakKeyMap.new}
     @installed = false
 
     class << self
       def install
         return if @installed
 
+        require_relative "scanner"
+        Scanner::GLOBAL_OBJECTS.each_value { |object| @global_objects[object.call] = true }
         PREPEND.bind_call(Module, ModuleHooks)
         @installed = true
       end
@@ -102,6 +110,8 @@ module MonkeyControl
       end
 
       def record_mixin(target, modules, locations, labels)
+        return unless Ractor.current.equal?(MAIN_RACTOR)
+
         if SINGLETON_CLASS_P.bind_call(target)
           store_mixins(:singleton_ancestor, ATTACHED_OBJECT.bind_call(target), modules, locations, labels)
         else
@@ -110,12 +120,18 @@ module MonkeyControl
       end
 
       def record_extension(object, mod, locations)
+        return unless Ractor.current.equal?(MAIN_RACTOR)
+
         store_mixins(:singleton_ancestor, object, [mod], locations, EXTEND_LABELS)
       end
 
       # Only copies and definitions seen through another method_added hook can
       # carry evidence; any other definition just clears the earlier one.
       def record_method(target, type, name, frame)
+        return unless Ractor.current.equal?(MAIN_RACTOR)
+        # Methods of a singleton class's own singleton class are not scanned.
+        return if type == :singleton_method && SINGLETON_CLASS_P.bind_call(target)
+
         label = frame&.base_label
         if METHOD_HOOKS.include?(label)
           # Another method_added hook ran first: skip it to reach the actor and
@@ -139,22 +155,16 @@ module MonkeyControl
 
       # [class name, mixin type, module name] => actor paths.
       def mixin_actors(global_objects: {})
+        result = {}
+        each_named_module do |mod, name|
+          @mixins.each { |type, by_target| merge_mixins(result, name, type, by_target[mod]) }
+        end
         labels = {}.compare_by_identity
         global_objects.each { |label, object| labels[object] ||= label }
-        @mixins.each_with_object({}) do |(type, by_target), result|
-          by_target.each do |target, by_mixin|
-            target_name = (Module === target) ? module_name(target) : labels[target]
-            next unless target_name
-
-            by_mixin.each do |mixin, paths|
-              mixin_name = module_name(mixin)
-              next unless mixin_name
-
-              merged = (result[[target_name, type, mixin_name]] ||= [])
-              merged.concat(paths - merged)
-            end
-          end
+        @global_mixins.each do |object, by_mixin|
+          merge_mixins(result, labels[object], :singleton_ancestor, by_mixin) if labels.key?(object)
         end
+        result
       end
 
       # [class name, method type, method name] => {path:, copy:, declaration:, wrappers:}
@@ -162,16 +172,14 @@ module MonkeyControl
       # replaced by a definition the hook never saw, and two modules sharing a
       # name, give no evidence.
       def method_actors
+        result = {}
         conflicts = {}
-        @methods.each_with_object({}) do |(type, by_target), result|
-          by_target.each do |target, by_name|
-            target_name = module_name(target)
-            next unless target_name
-
-            owner = (type == :singleton_method) ? SINGLETON_CLASS.bind_call(target) : target
-            by_name.each do |name, definition|
+        each_named_module do |mod, target_name|
+          @methods.each do |type, by_target|
+            owner = (type == :singleton_method) ? SINGLETON_CLASS.bind_call(mod) : mod
+            by_target[mod]&.each do |name, definition|
               next unless definition.copy || definition.declaration
-              next unless own_method(owner, name) == definition.method
+              next unless fingerprint(own_method(owner, name)) == definition.fingerprint
 
               key = [target_name, type, name]
               next if conflicts[key]
@@ -186,6 +194,7 @@ module MonkeyControl
             end
           end
         end
+        result
       end
 
       private
@@ -200,10 +209,34 @@ module MonkeyControl
         body = frames.index { |location| location.base_label&.start_with?("<") }
         actors = (body ? frames.first(body + 1) : frames).map { |location| path_of(location) }.uniq
         actors << UNKNOWN_PATH unless body
-        by_mixin = (@mixins[type][target] ||= {}.compare_by_identity)
+        if Module === target
+          by_target = @mixins[type]
+        elsif @global_objects.key?(target)
+          by_target = @global_mixins
+        else
+          return
+        end
+        by_mixin = (by_target[target] ||= {}.compare_by_identity)
         modules.each do |mixin|
           paths = (by_mixin[mixin] ||= [])
           paths.concat(actors - paths)
+        end
+      end
+
+      def merge_mixins(result, target_name, type, by_mixin)
+        by_mixin&.each do |mixin, paths|
+          mixin_name = module_name(mixin)
+          next unless mixin_name
+
+          merged = (result[[target_name, type, mixin_name]] ||= [])
+          merged.concat(paths - merged)
+        end
+      end
+
+      def each_named_module
+        ObjectSpace.each_object(Module) do |mod|
+          name = module_name(mod)
+          yield mod, name if name
         end
       end
 
@@ -232,20 +265,20 @@ module MonkeyControl
           # The declaration's own callback arrived after its wrapper's.
           current.declaration = path
           current.dispatch = nil
-          current.method = method
+          current.fingerprint = fingerprint(method)
           return current
         end
 
         if dispatch
           if current && current.dispatch.nil? && current.declaration.nil? && dispatch == [current.path, current.line]
-            return Definition.new(method, path, line, copy, nil, current.path, [path])
+            return Definition.new(fingerprint(method), path, line, copy, nil, current.path, [path])
           end
 
-          return Definition.new(method, path, line, copy, dispatch, nil, [path])
+          return Definition.new(fingerprint(method), path, line, copy, dispatch, nil, [path])
         end
-        return Definition.new(method, path, line, copy, nil, current.declaration, current.wrappers + [path]) if current&.declaration
+        return Definition.new(fingerprint(method), path, line, copy, nil, current.declaration, current.wrappers + [path]) if current&.declaration
 
-        Definition.new(method, path, line, copy, nil, nil, [path])
+        Definition.new(fingerprint(method), path, line, copy, nil, nil, [path])
       end
 
       # instance_method resolves through prepended modules; walk past them.
@@ -255,6 +288,12 @@ module MonkeyControl
         method
       rescue NameError
         nil
+      end
+
+      # Identifies a definition without holding on to its module: the hash
+      # covers the method body (a distinct block for each define_method).
+      def fingerprint(method)
+        method && [method.hash, method.source_location]
       end
 
       def path_of(location)

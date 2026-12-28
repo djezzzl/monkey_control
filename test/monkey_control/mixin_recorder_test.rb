@@ -127,6 +127,51 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
     assert_equal %w[defined_function plain_function], recorded.fetch("function_singletons")
   end
 
+  def test_other_ractors_define_and_mix_in_unrecorded
+    result = run_ruby(<<~RUBY)
+      require "json"
+      require "monkey_control/mixin_recorder"
+      Warning[:experimental] = false
+      MonkeyControl::MixinRecorder.install
+
+      ractor = Ractor.new do
+        klass = Class.new do
+          include Comparable
+          define_method(:defined) { :ok }
+          def self.singleton = :ok
+        end
+        Object.new.extend(Enumerable)
+        klass.new.defined
+      end
+      puts JSON.generate(ractor.respond_to?(:value) ? ractor.value : ractor.take)
+    RUBY
+
+    assert_equal "ok", result
+  end
+
+  def test_recording_does_not_retain_temporary_classes_or_objects
+    result = run_ruby(<<~RUBY)
+      require "json"
+      require "monkey_control/mixin_recorder"
+      MonkeyControl::MixinRecorder.install
+
+      references = ObjectSpace::WeakMap.new
+      create = lambda do |index|
+        klass = Class.new { include Comparable }
+        klass.define_method(:copied) {}
+        klass.singleton_class.alias_method(:copied_new, :new)
+        object = Object.new.extend(Comparable)
+        references[klass] = index
+        references[object] = index
+      end
+      200.times(&create)
+      3.times { GC.start(full_mark: true, immediate_sweep: true) }
+      puts JSON.generate(references.size)
+    RUBY
+
+    assert_operator result, :<, 400
+  end
+
   # owner, wrapper and plugin are separate gems. wrapper's Sig mimics Sorbet:
   # its method_added redefines the method before calling super. Later has a
   # hook that calls super first.
