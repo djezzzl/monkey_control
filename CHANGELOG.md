@@ -7,7 +7,7 @@
   longer reported. The exemption needs every recorded caller to be the owner,
   so mixins made inside a dependency's code (such as its
   `ActiveSupport::Concern`) are reported as before. Ruby behavior during boot is
-  unchanged.
+  unchanged, and curated baselines are unchanged.
 
 ## [0.1.0] - 2026-12-16
 

@@ -34,6 +34,8 @@ as the code that runs it, so an owner's `include` inside another gem's hook
 Methods are always attributed by location. Mixins without such evidence are
 attributed by the mixed-in module's owner, as before.
 `Evaluation.capture_snapshot` starts recording only when first called.
+Curated baselines are generated without recording, so they still cover owner
+mixins for evaluations that start after boot.
 
 ## Global objects
 
