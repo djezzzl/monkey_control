@@ -153,10 +153,17 @@ Use the `gh` CLI for pull requests, review requests, and thread replies.
    - **Valid**: fix it, push, and reply in the thread with what changed.
    - **Invalid**: reply with evidence (code, tests, docs) explaining why, and
      resolve it.
+   - **Not worth fixing**: a very rare or narrow edge case whose fix costs more
+     than it gains. Reply briefly with the reason (or record it in the feature's
+     known limits) and resolve it. For detection code, fix only findings that
+     could hide a real patch (a false negative) or change application behavior
+     during the scan; an exotic case that only adds an extra report is not
+     worth fixing.
    - **In doubt** about a finding or a product decision: **ask the human for a
      decision**. Do not guess.
 5. After material changes, re-request both reviews and repeat from step 3.
-6. The cycle is done only when both reviewers have no outstanding valid
-   findings, no review threads are unresolved, and CI is green on the final
-   head commit.
+6. The cycle is done when no serious findings remain, every review thread is
+   resolved (declined ones answered with a short reason), and CI is green on
+   the final head commit. It does not require a reviewer to leave zero
+   comments.
 7. **Never merge.** The human merges.
