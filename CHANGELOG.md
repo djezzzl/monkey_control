@@ -4,8 +4,9 @@
 
 - Record who calls `include`, `prepend` and `extend` during boot, so a gem
   mixing a dependency's module into a class it owns (`extend T::Sig`) is no
-  longer reported. The exemption needs every recorded caller to be the owner;
-  otherwise the mixin is reported as before. Ruby behavior during boot is
+  longer reported. The exemption needs every recorded caller to be the owner,
+  so mixins made inside a dependency's code (such as its
+  `ActiveSupport::Concern`) are reported as before. Ruby behavior during boot is
   unchanged.
 
 ## [0.1.0] - 2026-12-16

@@ -28,7 +28,8 @@ file body must be the owner's, so another gem calling an owner helper such as
 `Model.plugin(Foreign)` is still reported, as is any other source mixing in
 the same module, including through `singleton_class.include`. A block counts
 as the code that runs it, so an owner's `include` inside another gem's hook
-(`ActiveSupport.on_load`) is reported too.
+(`ActiveSupport.on_load`) is reported too, as are modules a dependency's
+`ActiveSupport::Concern` mixes in for the owner.
 
 Methods are always attributed by location. Mixins without such evidence are
 attributed by the mixed-in module's owner, as before.

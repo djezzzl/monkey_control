@@ -10,7 +10,10 @@ Ruby-level `include`, `prepend` and `extend` calls made after recording starts,
 in the main Ractor. Mixins made earlier, in another Ractor or directly by native
 code stay reported, even if the owner repeats the call later (a repeat adds
 nothing, so it is no evidence), as does a mixin call more than 16 frames below
-its class, module or file body. Method definitions are not recorded.
+its class, module or file body. Modules that a dependency's code mixes in on
+the owner's behalf, such as the `ClassMethods` and dependencies of a
+dependency's `ActiveSupport::Concern` the owner includes, stay reported, because
+that code is among the callers. Method definitions are not recorded.
 
 ## Boot-time scan only
 
