@@ -243,7 +243,7 @@ module MonkeyControl
         frames = frames.reject { |location| location.path == __FILE__ }
         return if frames.empty?
 
-        body = frames.index { |location| location.base_label&.start_with?("<") }
+        body = frames.index { |location| body_frame?(location) }
         actors = (body ? frames.first(body + 1) : frames).map { |location| path_of(location) }.uniq
         actors << UNKNOWN_PATH unless body
         return unless Module === target || @global_objects.key?(target)
@@ -254,6 +254,13 @@ module MonkeyControl
           paths = (by_mixin[id] ||= [])
           paths.concat(actors - paths)
         end
+      end
+
+      # A class, module or file body. Blocks written in a body carry its
+      # base_label too ("block in <class:X>"), but may run from anywhere.
+      def body_frame?(location)
+        label = location.base_label
+        !label.nil? && label.start_with?("<") && location.label == label
       end
 
       def track(object)
