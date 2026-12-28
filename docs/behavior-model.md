@@ -62,20 +62,25 @@ boot to compare natives in-process (see [native code](#native-code)).
   - a **constant**: namespace and name ([#52](https://github.com/djezzzl/monkey_control/issues/52));
   - a **refinement**: a `refine` block for a target, found through
     `ObjectSpace.each_object(Refinement)`.
-- **Reference:** the target as its owner defines it, without foreign code:
-  pristine Ruby for classes Ruby defines, and a layered reference process for
-  gem-owned targets (see [references](#references)).
+- **Reference:** the target's owner-authored definitions, used to classify a
+  change (override, addition, removal, visibility), never to decide whether it
+  is a finding: pristine Ruby for classes Ruby defines, and a layered
+  reference process for gem-owned targets (see [references](#references)).
 - **Owner:** whoever wrote most of a pristine class's methods (Ruby wins ties);
   for any other target, the source of the file that defined its constant **in
   the reference**, so a later rebinding cannot change ownership; then the
   namespace's owner.
 - **Author:** the source key of a definition's file (a gem, `application`,
-  `ruby-stdlib`...), `native-extension` for native code absent from the
-  reference, `unknown` for removals, visibility changes and untraceable code.
+  `ruby-stdlib`...) or of a mixin's or constant's defining file. A native
+  method is the owner's when the reference has the same `native-v1`
+  definition in the same place, and `native-extension` otherwise. Removals,
+  visibility changes and untraceable code are `unknown`.
 - **Foreign definition:** a definition in a dispatch chain, a mixin, a constant
-  or a refinement that is absent from the reference and whose author is not the
-  owner. Only foreign definitions are findings. Application-owned targets stay
-  out of scope.
+  or a refinement whose author is not the target's owner. Eligibility is
+  provenance only: a foreign definition is a finding even when the reference
+  also contains it (for example a dependency's mixin that the owner's own file
+  applied). Only foreign definitions are findings. Application-owned targets
+  stay out of scope.
 
 ### Change kinds
 
@@ -136,9 +141,11 @@ the first call the stub becomes a validating wrapper, or, for
 of the dispatched code would make a boot scan and a post-suite scan disagree.
 
 So a definition in `sorbet-runtime`'s wrapper files is replaced by the
-original it wraps, read without running anything: before the first call from
-the stub's captured `original_method`, after it from the signature
-`sorbet-runtime` already stored. The original is then attributed and
+original it wraps, read without running anything. Ruby reflection cannot
+reach it from the dispatched stub; `sorbet-runtime` keeps it in private state
+on `T::Private::Methods`: before the first call, the `original_method` local
+of the `@sig_wrappers` entry keyed by the owner's `object_id` and the method
+name; after it, the `@signatures_by_method` entry. The original is then attributed and
 fingerprinted like any other definition: an owner's `sig`'d method is not a
 finding, and a foreign `sig`'d patch is reported under its real author with
 its real body. Both lookups read private `sorbet-runtime` state; when it does
@@ -163,12 +170,18 @@ difference between the observed signatures `S` and the stored ones `A`:
   report pairs them ("replaces the approved …"): **(b)**. Pairing only
   explains; it never carries an approval over.
 
-Stale detection is scoped by scan coverage only: an entry is in scope when
-its file's recorded Ruby/Rails series matches the runtime (as today) and its
-author is not in `watch.exclude_gems`. Unlike today, entries are not exempted
-for an unloaded author or for `unknown`, `native-extension` and `ruby-core`
-authors, so a removed gem's approvals and a vanished native or removal patch
-go stale. `#call(since:)` compares two states of one process and reports no
+Stale detection is scoped by inputs and coverage: an entry is in scope when
+its file's recorded Ruby/Rails series matches the runtime (as today), its
+author is not in `watch.exclude_gems`, and its target was scanned. Then:
+
+- an author that is a gem absent from `Gemfile.lock` makes the entry stale
+  (the gem was removed: (c));
+- an author that is a locked gem not loaded in this scan (another group,
+  `require: false`) puts the entry out of scope, so a boot `check` does not
+  stale approvals made from a post-suite scan;
+- `unknown`, `native-extension`, `application` and Ruby authors are in scope
+  whenever their target was scanned. Unlike today they are not exempt, so a
+  vanished native or removal patch goes stale. `#call(since:)` compares two states of one process and reports no
 stale entries.
 
 Because the fingerprint is always part of the signature, today's opt-in
@@ -191,16 +204,21 @@ What survives and what re-triggers review:
 ### Fingerprints
 
 - **Ruby methods:** today's `prism-ast-v1` normalized AST hash, extended with
-  the visibility and whether the definition is the head or shadowed. Coverage
+  the visibility and the definition's position in the dispatch chain (0 for
+  the head), so reordering definitions, for example swapping two mixins under
+  a method that calls `super`, is (b). Coverage
   limits stay as documented in
   [change tracking](change-tracking.md#coverage-limits); an unavailable
   fingerprint is recorded as `unavailable:<reason>` and reported.
 - **Native methods:** `native-v1`, a hash of the defining module's label
-  relative to the target, arity, `parameters`, `original_name` and visibility.
+  relative to the target, arity, `parameters`, `original_name`, visibility
+  and chain position.
   No addresses or `Method#hash` (which differs on every run).
 - **Mixins:** a hash of the module name, its position (prepend, include,
-  extend) and its sorted effects (name, kind, fingerprint). An upgrade that
-  changes what a mixin overrides is therefore (b).
+  extend), its position among the target's mixins on that side, and its
+  sorted effects (name, kind, fingerprint including chain position). An
+  upgrade or a reordering that changes what a mixin overrides is therefore
+  (b).
 - **Constants:** enumerated with `constants` and `autoload?`; a pending
   autoload is recorded as `autoload:<path>` and never resolved. Values are
   read with `const_get` only once loaded. `nil`, booleans, numbers, Symbols
@@ -229,10 +247,13 @@ The **layered reference process** runs under the app's Bundler setup and
 first, ties broken by name). For each gem it requires the files that define
 that gem's targets in the app process (taken from definition and
 `const_source_location` files), then records those targets before any
-dependent gem loads. A gem's targets therefore cannot yet carry patches from
-its dependents, which is exactly the owner's own behavior, including
-pure-Ruby methods that a foreign redefinition or `undef_method` erased in the
-app process. If requiring a gem's files fails, or loads a gem that is not its
+dependent gem loads. Only definitions authored by that gem (or by Ruby, for
+pristine targets) are kept as its reference: earlier gems can still reach its
+targets through load hooks (`ActiveSupport.on_load`, `inherited`,
+`included`...), and whatever they contribute is foreign, not reference. The
+reference therefore holds the owner's own behavior, including pure-Ruby
+methods that a foreign redefinition or `undef_method` erased in the app
+process. If requiring a gem's files fails, or loads a gem that is not its
 dependency, that gem's reference is `unavailable`: its targets' uncertain
 changes are classified `override` (high), and removals and visibility changes
 on them are not reported (a known limit) rather than guessed.
@@ -387,8 +408,10 @@ Scratch experiments on Ruby 3.4.13, json 2.19.5, oj 3.17.8, sorbet-runtime
 4. **Sorbet.** At boot, `sig`'d methods dispatch to sorbet-runtime's
    `_methods.rb`; after the first call a checked method dispatches to
    `call_validation_2_7.rb` and a `checked(:never)` one to its original file.
-   Before the call, the stub's binding holds `original_method` with the
-   original location, without running the `sig` block.
+   Before the call, the `original_method` local of the matching
+   `T::Private::Methods` `@sig_wrappers` entry has the original location,
+   read without running the `sig` block; the dispatched stub itself does not
+   expose it.
 5. **Cost.** As in [scan cost](#scan-cost).
 6. **Refinements and constants.** `ObjectSpace.each_object(Refinement)` lists a
    refinement's target, methods and source location without `using`.
@@ -410,6 +433,9 @@ Scratch experiments on Ruby 3.4.13, json 2.19.5, oj 3.17.8, sorbet-runtime
   declared rule trusts the dependency graph instead).
 - Sorbet transparency reads private `sorbet-runtime` state and degrades to
   `unavailable` when that changes.
+- A boot `check` and a post-suite scan are different states: an approval for a
+  lazily loaded native or `unknown` patch on a target the boot scan also sees
+  goes stale in the boot `check`.
 
 ## Open questions for the maintainer
 
@@ -431,3 +457,6 @@ Scratch experiments on Ruby 3.4.13, json 2.19.5, oj 3.17.8, sorbet-runtime
    (proposed), or treat `sig` wrappers as plain overrides by `sorbet-runtime`?
 8. **Refinements:** report definitions as low-severity findings (proposed), or
    keep them as a known limit until [#15](https://github.com/djezzzl/monkey_control/issues/15)?
+9. **Mode-specific approvals:** should approvals made from a post-suite scan
+   record that scope, so a boot `check` treats lazily loaded native and
+   `unknown` patches on boot-scanned targets as out of scope rather than stale?
