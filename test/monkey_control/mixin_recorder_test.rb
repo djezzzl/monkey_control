@@ -266,6 +266,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           def self.class_typed = :class_typed
 
           def self.typed_method(name, &body) = sig && define_method(name, &body)
+          def self.configure(&block) = class_eval(&block)
         end
 
         class Later
@@ -317,6 +318,11 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         module ChosenThroughHelper; end
         module ThroughOwnerHelper; end
         module ThroughOwnerBlock; end
+
+        # Only named like a hook; its block runs through an owner helper.
+        module Laundry
+          def self.method_added(target) = target.configure { sig && def laundered = :plugin }
+        end
         module Injected; end
 
         # Adds its own module to whatever the class includes.
@@ -335,6 +341,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       Owner::Plain.block_plugin(Plugin::ThroughOwnerBlock)
       Owner::Typed.typed_method(:through_typed_helper) { :plugin }
       Owner::Later.later_method(:through_later_helper) { :plugin }
+      Plugin::Laundry.method_added(Owner::Typed)
       Owner::Later.singleton_class.prepend(Plugin::Injector)
 
       # Hides later definitions on Typed from the recorder, but not from Sig.
@@ -385,6 +392,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerHelper", "plugin"],
         ["Owner::Plain", "instance_method", "plain", "wrapper"],
         ["Owner::Plain", "singleton_ancestor", "Plugin::Extension", "plugin"],
+        ["Owner::Typed", "instance_method", "laundered", "plugin"],
         ["Owner::Typed", "instance_method", "through_typed_helper", "wrapper"],
         ["Owner::Typed", "instance_method", "typed", "wrapper"]
       ], result

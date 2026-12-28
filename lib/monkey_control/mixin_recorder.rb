@@ -151,7 +151,7 @@ module MonkeyControl
         return if type == :singleton_method && SINGLETON_CLASS_P.bind_call(target)
 
         label = frame&.base_label
-        if METHOD_HOOKS.include?(label)
+        if frame && method_hook?(frame)
           # Another method_added hook ran first: skip it to reach the actor and
           # look for an enclosing method_added dispatch it was made from.
           frames = caller_locations(3, METHOD_STACK_DEPTH)
@@ -295,8 +295,10 @@ module MonkeyControl
         end
       end
 
+      # The hook method itself, not a block written in it: such a block, like a
+      # def inside it, may run from anywhere.
       def method_hook?(location)
-        METHOD_HOOKS.include?(location.base_label)
+        METHOD_HOOKS.include?(location.base_label) && !location.label.to_s.include?(" in ")
       end
 
       # The frame that triggered the nearest enclosing method_added dispatch.
