@@ -29,39 +29,32 @@ module MonkeyControl
       @owners.fetch(class_name) { @owners[class_name] = compute_owner(class_name) }
     end
 
-    def method_source(class_name, type, name, location)
+    # A method belongs to whoever wrote the code at its location, except where
+    # the recorder saw who made its current definition (recorded: false for
+    # methods of anonymous mixins, which it cannot key):
+    # - a wrapper the wrapping library made from the method_added dispatch of
+    #   the method's declaration (a Sorbet `sig`), or later rewrapped or
+    #   restored, belongs to the declarer;
+    # - a native method on a core class that Ruby code copied (alias_method,
+    #   define_method) belongs to the copier rather than to an unnamed native
+    #   extension.
+    # A copied Ruby method keeps its location: the copier is often a shared
+    # helper acting for the owner (class_attribute), not the decision maker.
+    def method_source(class_name, type, name, location, recorded: true)
       return owner_of(class_name) if @pristine.method?(class_name, type, name, location)
 
-      owner = owner_of(class_name)
-      actor = method_actor_source(class_name, type, name, owner)
-      if location
-        source = @attribution.source_for(location.first)
-        return actor if owner.same_party?(source) && actor && !owner.same_party?(actor)
-
-        return source
+      actor = recorded ? @snapshot.method_actors[[class_name, type, name]] : nil
+      unless location
+        source = native_method_source(class_name)
+        copier = actor&.copy && known(@attribution.source_for(actor.path))
+        return (source.native_extension? && copier) || source
       end
 
-      actor || native_method_source(class_name)
-    end
-
-    def method_made_by_owner?(class_name, type, name, location, owner)
-      return false unless location
-
       source = @attribution.source_for(location.first)
-      return false if owner.same_party?(source)
-
-      direct_paths = @snapshot.method_actors.fetch([class_name, type, name], [])
-      return false if direct_paths.include?(location.first)
-
-      # A wrapper library can redefine a just-declared method from method_added.
-      # Treat the declaration source as its actor only when it also owns the
-      # define_method call and the resulting wrapper comes from a different file.
-      source.same_party?(method_actor_source(class_name, type, name, owner)) &&
-        @snapshot.method_definition_actors.fetch([class_name, type, name], []).any? do |path|
-          owner.same_party?(@attribution.source_for(path))
-        end
+      declaration_source(actor, source) || source
     end
 
+    # Owner-made only when every recorded call site belongs to the owner.
     def mixed_in_by_owner?(class_name, type, module_name, owner)
       paths = @snapshot.mixin_actors[[class_name, type, module_name]]
       paths && !paths.empty? && paths.all? { |path| owner.same_party?(@attribution.source_for(path)) }
@@ -102,14 +95,21 @@ module MonkeyControl
       @snapshot.classes[class_name]&.method_visibilities&.fetch(type, {})&.[](name)
     end
 
-    def method_actor_source(class_name, type, name, owner)
-      method_actor_sources(class_name, type, name).find { |source| !owner.same_party?(source) }
+    # The declarer of a wrapped method, when the wrapper and every later
+    # redefinition came from one library, and the code is that library's
+    # wrapper or the declared method it restored.
+    def declaration_source(actor, source)
+      return nil if actor&.declaration.nil?
+
+      wrappers = actor.wrappers.map { |path| @attribution.source_for(path) }.uniq
+      return nil unless wrappers.one? && !wrappers.first.unknown?
+
+      declarer = known(@attribution.source_for(actor.declaration))
+      declarer if declarer && (source.same_party?(wrappers.first) || source.same_party?(declarer))
     end
 
-    def method_actor_sources(class_name, type, name)
-      @snapshot.method_actors.fetch([class_name, type, name], []).map do |path|
-        @attribution.source_for(path)
-      end
+    def known(source)
+      source unless source.unknown?
     end
 
     def compute_owner(class_name)

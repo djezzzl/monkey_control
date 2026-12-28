@@ -3,14 +3,14 @@
 MonkeyControl reports what runtime reflection can prove and says `unknown` or
 "unavailable" rather than guessing. These are its current blind spots.
 
-## Changes made before application boot
+## Who performed a change
 
-The scanner records Ruby-level `include`, `prepend`, `extend`, `define_method`
-and `alias_method` operations made after boot recording starts. Mixins already
-present before then, and changes made directly by native code, have no recorded
-actor and remain reportable. Signature libraries that rewrite a method from
-`method_added` are attributed using the surrounding method-definition call
-stack; if that stack has no usable source, the change remains a finding.
+[Actor evidence](detection.md#who-performed-a-change) covers only Ruby-level
+calls made after recording starts. Changes made earlier, directly by native
+code, or hidden by a `method_added` override that never calls `super` are
+attributed by location. A Ruby method copied with `alias_method`, the `alias`
+keyword or `define_method` keeps its original location's source, because the
+copying frame is often a shared helper acting for the owner (`class_attribute`).
 
 ## Boot-time scan only
 
@@ -29,10 +29,12 @@ are invisible.
 
 Static type files (RBI, RBS and Tapioca output such as `sorbet/rbi/gems`,
 `dsl` and `shims`) are never loaded at runtime, so they are never reported.
-`sorbet-runtime` is different: on a class owned by a gem, `extend T::Sig` is
-reported as a mixin patch by `sorbet-runtime`, and a `sig`'d method is reported
-with the `sorbet-runtime` wrapper as its source. On a core class, such a method
-is reported under `sorbet-runtime` rather than the gem that wrote it.
+`sorbet-runtime` is recognized at runtime: a gem's own `extend T::Sig` and
+`sig`'d methods on classes it owns are not reported, and a `sig`'d method a
+gem adds to a core class is reported under that gem. This relies on Sorbet
+redefining the method from the declaration's `method_added` dispatch; a gem
+that boots before recording starts, or a wrapper rewritten by another source,
+falls back to the `sorbet-runtime` attribution.
 
 ## Refinements
 

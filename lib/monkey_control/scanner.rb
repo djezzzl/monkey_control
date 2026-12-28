@@ -61,9 +61,8 @@ module MonkeyControl
         classes[label] ||= build_global_entry(object, label)
       end
 
-      Snapshot.new(classes: classes, mixin_actors: MixinRecorder.actors(global_objects: global_objects.invert),
-        method_actors: MixinRecorder.method_actors(global_objects: global_objects.invert),
-        method_definition_actors: MixinRecorder.method_definition_actors(global_objects: global_objects.invert))
+      Snapshot.new(classes: classes, mixin_actors: MixinRecorder.mixin_actors(global_objects: global_objects),
+        method_actors: MixinRecorder.method_actors)
     end
 
     private

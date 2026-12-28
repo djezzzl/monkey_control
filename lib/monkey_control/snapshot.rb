@@ -40,23 +40,38 @@ module MonkeyControl
       end
     end
 
-    attr_reader :classes, :mixin_actors, :method_actors, :method_definition_actors
+    # Who performed a method's current definition (see MixinRecorder): the
+    # actor's path, whether it copied an existing method (alias_method,
+    # define_method), the declaration site of the method it wraps when it was
+    # made from that declaration's method_added dispatch, and every actor
+    # path since that declaration.
+    MethodActor = Data.define(:path, :copy, :declaration, :wrappers) do
+      def initialize(path:, copy: false, declaration: nil, wrappers: [path])
+        super(path: path.dup.freeze, copy: copy, declaration: declaration&.dup&.freeze,
+              wrappers: wrappers.map { |wrapper| wrapper.dup.freeze }.freeze)
+      end
+    end
 
-    def initialize(classes:, mixin_actors: {}, method_actors: {}, method_definition_actors: {})
+    # mixin_actors: [class name, mixin type, module name] => paths of the code
+    # that mixed the module in. method_actors: [class name, method type,
+    # method name] => MethodActor.
+    attr_reader :classes, :mixin_actors, :method_actors
+
+    def initialize(classes:, mixin_actors: {}, method_actors: {})
       @classes = classes.freeze
-      @mixin_actors = immutable_actors(mixin_actors)
-      @method_actors = immutable_actors(method_actors)
-      @method_definition_actors = immutable_actors(method_definition_actors)
+      @mixin_actors = mixin_actors.to_h do |identity, paths|
+        [frozen_identity(identity), paths.map { |path| path.dup.freeze }.freeze]
+      end.freeze
+      @method_actors = method_actors.to_h do |identity, actor|
+        [frozen_identity(identity), actor.is_a?(MethodActor) ? actor : MethodActor.new(**actor)]
+      end.freeze
       freeze
     end
 
     private
 
-    def immutable_actors(actors)
-      actors.each_with_object({}) do |(identity, paths), result|
-        result[identity.map { |part| part.is_a?(String) ? part.dup.freeze : part }.freeze] =
-          paths.map { |path| path.dup.freeze }.freeze
-      end.freeze
+    def frozen_identity(identity)
+      identity.map { |part| part.is_a?(String) ? part.dup.freeze : part }.freeze
     end
   end
 end

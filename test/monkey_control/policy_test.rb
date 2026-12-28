@@ -55,16 +55,14 @@ class MonkeyControl::PolicyTest < Minitest::Test
     )
   end
 
-  def snapshot(*entries, mixin_actors: {}, method_actors: {}, method_definition_actors: {})
+  def snapshot(*entries, mixin_actors: {}, method_actors: {})
     MonkeyControl::Snapshot.new(classes: entries.to_h { |e| [e.name, e] },
-      mixin_actors: mixin_actors, method_actors: method_actors,
-      method_definition_actors: method_definition_actors)
+      mixin_actors: mixin_actors, method_actors: method_actors)
   end
 
   def violations(*entries, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new,
-    excluded_sources: [], mixin_actors: {}, method_actors: {}, method_definition_actors: {}, **options)
-    snap = snapshot(*entries, mixin_actors: mixin_actors, method_actors: method_actors,
-      method_definition_actors: method_definition_actors)
+    excluded_sources: [], mixin_actors: {}, method_actors: {}, **options)
+    snap = snapshot(*entries, mixin_actors: mixin_actors, method_actors: method_actors)
     provenance = MonkeyControl::Provenance.new(
       snapshot: snap,
       pristine: MonkeyControl::PristineRuby.new(@pristine),
@@ -367,35 +365,98 @@ class MonkeyControl::PolicyTest < Minitest::Test
     assert_equal [["ActiveRecord::Base", :ancestor, "ActiveSupport::Tryable", "activesupport"]], labels(result)
   end
 
-  def test_sig_wrapper_made_by_class_owner_is_not_a_patch
+  SORBET = "/gems/sorbet-runtime-0.6/lib"
+
+  def sig_wrapper(declaration, wrappers: ["#{SORBET}/class_utils.rb"])
+    {path: wrappers.last, declaration: declaration, wrappers: wrappers}
+  end
+
+  def test_sig_wrapper_on_a_method_the_owner_declared_is_not_a_patch
     result = violations(
-      entry("ActiveRecord::Base", instance_methods: {typed_method: ["/gems/sorbet-runtime-0.6/runtime.rb", 42]}),
-      method_actors: {["ActiveRecord::Base", :instance_method, :typed_method] => ["/gems/sorbet-runtime-0.6/wrapper.rb"]},
-      method_definition_actors: {["ActiveRecord::Base", :instance_method, :typed_method] => ["#{AR}/typed.rb"]}
+      entry("ActiveRecord::Base", instance_methods: {typed: ["#{SORBET}/methods.rb", 42]}),
+      method_actors: {["ActiveRecord::Base", :instance_method, :typed] => sig_wrapper("#{AR}/typed.rb")}
     )
 
     assert_empty result
   end
 
-  def test_sig_wrapper_on_core_class_remains_a_patch
+  def test_sig_wrapper_is_attributed_to_the_declaring_gem
     result = violations(
-      entry("String", instance_methods: {
-        length: nil, upcase: nil, typed_method: ["/gems/sorbet-runtime-0.6/runtime.rb", 42]
-      }),
-      method_actors: {["String", :instance_method, :typed_method] => ["/gems/sorbet-runtime-0.6/wrapper.rb"]},
-      method_definition_actors: {["String", :instance_method, :typed_method] => ["#{AS}/typed.rb"]}
+      entry("String", instance_methods: {length: nil, upcase: nil, typed: ["#{SORBET}/methods.rb", 42]}),
+      method_actors: {["String", :instance_method, :typed] => sig_wrapper("#{AS}/typed.rb")}
     )
 
-    assert_equal [["String", :instance_method, :typed_method, "sorbet-runtime"]], labels(result)
+    assert_equal [["String", :instance_method, :typed, "activesupport"]], labels(result)
   end
 
-  def test_external_alias_of_an_owner_method_is_attributed_to_aliasing_source
+  def test_wrapper_chain_including_another_source_is_attributed_by_location
     result = violations(
-      entry("ActiveRecord::Base", instance_methods: {original: ["#{AR}/base.rb", 3], alias_name: ["#{AR}/base.rb", 3]}),
-      method_actors: {["ActiveRecord::Base", :instance_method, :alias_name] => ["#{AS}/alias.rb"]}
+      entry("ActiveRecord::Base", instance_methods: {typed: ["#{SORBET}/methods.rb", 42]}),
+      method_actors: {["ActiveRecord::Base", :instance_method, :typed] =>
+        sig_wrapper("#{AR}/typed.rb", wrappers: ["#{SORBET}/class_utils.rb", "#{AS}/rewrap.rb"])}
     )
 
-    assert_equal [["ActiveRecord::Base", :instance_method, :alias_name, "activesupport"]], labels(result)
+    assert_equal [["ActiveRecord::Base", :instance_method, :typed, "sorbet-runtime"]], labels(result)
+  end
+
+  def test_wrapper_without_declaration_evidence_is_attributed_by_location
+    result = violations(
+      entry("ActiveRecord::Base", instance_methods: {typed: ["#{SORBET}/methods.rb", 42]}),
+      method_actors: {["ActiveRecord::Base", :instance_method, :typed] => {path: "#{SORBET}/class_utils.rb"}}
+    )
+
+    assert_equal [["ActiveRecord::Base", :instance_method, :typed, "sorbet-runtime"]], labels(result)
+  end
+
+  # The copier is often a shared helper (class_attribute) acting for the owner.
+  def test_copy_of_an_owner_method_keeps_its_location_attribution
+    result = violations(
+      entry("ActiveRecord::Base", instance_methods: {original: ["#{AR}/base.rb", 3], alias_name: ["#{AR}/base.rb", 3]}),
+      method_actors: {["ActiveRecord::Base", :instance_method, :alias_name] => {path: "#{AS}/alias.rb", copy: true}}
+    )
+
+    assert_empty result
+  end
+
+  def test_native_method_is_attributed_to_the_source_that_copied_it
+    result = violations(
+      entry("String", instance_methods: {length: nil, upcase: nil, old_length: nil}),
+      method_actors: {["String", :instance_method, :old_length] => {path: "#{AS}/alias.rb", copy: true}}
+    )
+
+    assert_equal [["String", :instance_method, :old_length, "activesupport"]], labels(result)
+  end
+
+  # Methods a native extension defines while being required are recorded with
+  # whoever required it, which says nothing about who wrote them.
+  def test_native_method_defined_outside_a_copy_call_keeps_native_attribution
+    result = violations(
+      entry("String", instance_methods: {length: nil, upcase: nil, fast_length: nil}),
+      method_actors: {["String", :instance_method, :fast_length] => {path: "#{AS}/loader.rb"}}
+    )
+
+    assert_equal [["String", :instance_method, :fast_length, "native-extension"]], labels(result)
+  end
+
+  def test_sig_wrapper_restored_to_the_declared_method_is_not_a_patch
+    result = violations(
+      entry("ActiveRecord::Base", instance_methods: {typed: ["#{AR}/typed.rb", 7]}),
+      method_actors: {["ActiveRecord::Base", :instance_method, :typed] => sig_wrapper("#{AR}/typed.rb",
+        wrappers: ["#{SORBET}/class_utils.rb", "#{SORBET}/class_utils.rb"]).merge(copy: true)}
+    )
+
+    assert_empty result
+  end
+
+  def test_anonymous_mixin_method_ignores_the_class_method_actor
+    result = violations(
+      entry("ActiveRecord::Base",
+        instance_methods: {typed: ["#{SORBET}/methods.rb", 42]},
+        anonymous_mixin_methods: {instance_method: [[:typed, ["#{SORBET}/methods.rb", 42]]]}),
+      method_actors: {["ActiveRecord::Base", :instance_method, :typed] => sig_wrapper("#{AR}/typed.rb")}
+    )
+
+    assert_equal [["ActiveRecord::Base", :instance_method, :typed, "sorbet-runtime"]], labels(result)
   end
 
   def test_gem_mixin_into_core_class_is_a_patch

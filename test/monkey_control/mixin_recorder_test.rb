@@ -4,12 +4,21 @@ require "test_helper"
 require "json"
 require "open3"
 require "rbconfig"
+require "tmpdir"
 
+# The recorder hooks Module for good, so each case runs in its own process.
 class MonkeyControl::MixinRecorderTest < Minitest::Test
+  LIB = File.expand_path("../../lib", __dir__)
+
+  def run_ruby(script, dir: Dir.pwd)
+    output, error, status = Open3.capture3(RbConfig.ruby, "-I", LIB, "-e", script, chdir: dir)
+    assert status.success?, error
+    JSON.parse(output)
+  end
+
   def test_records_mixin_and_method_actors_without_reporting_its_hooks
-    script = <<~RUBY
+    result = run_ruby(<<~RUBY)
       require "json"
-      require "monkey_control/mixin_recorder"
       require "monkey_control/scanner"
 
       MonkeyControl::MixinRecorder.install
@@ -25,30 +34,221 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           extend Extended
 
           define_method(:defined_by_method) {}
-          alias_method :aliased_by_method, :defined_by_method
+          alias_method "aliased_by_method", :defined_by_method
+          singleton_class.define_method(:singleton_defined) {}
         end
       end
+      ENV.extend(RecorderFixture::Extended)
 
       snapshot = MonkeyControl::Scanner.new.call
       puts JSON.generate(
         mixins: snapshot.mixin_actors.keys,
-        methods: snapshot.method_actors.keys,
+        methods: snapshot.method_actors.to_h { |key, actor| [key.join(" "), [actor.path, actor.copy]] },
         module_ancestors: snapshot.classes.fetch("Module").ancestors,
         kernel_ancestors: snapshot.classes.fetch("Kernel").ancestors
       )
     RUBY
 
-    output, status = Open3.capture2(RbConfig.ruby, "-I", File.expand_path("../../lib", __dir__), "-e", script)
-    assert status.success?, output
-
-    result = JSON.parse(output)
-    expected_class = "RecorderFixture::Target"
-    assert_includes result.fetch("mixins"), [expected_class, "ancestor", "RecorderFixture::Included"]
-    assert_includes result.fetch("mixins"), [expected_class, "ancestor", "RecorderFixture::Prepended"]
-    assert_includes result.fetch("mixins"), [expected_class, "singleton_ancestor", "RecorderFixture::Extended"]
-    assert_includes result.fetch("methods"), [expected_class, "instance_method", "defined_by_method"]
-    assert_includes result.fetch("methods"), [expected_class, "instance_method", "aliased_by_method"]
+    target = "RecorderFixture::Target"
+    assert_includes result.fetch("mixins"), [target, "ancestor", "RecorderFixture::Included"]
+    assert_includes result.fetch("mixins"), [target, "ancestor", "RecorderFixture::Prepended"]
+    assert_includes result.fetch("mixins"), [target, "singleton_ancestor", "RecorderFixture::Extended"]
+    assert_includes result.fetch("mixins"), ["ENV", "singleton_ancestor", "RecorderFixture::Extended"]
+    methods = result.fetch("methods")
+    assert_equal ["-e", true], methods.fetch("#{target} instance_method defined_by_method")
+    assert_equal ["-e", true], methods.fetch("#{target} instance_method aliased_by_method")
+    assert_equal ["-e", true], methods.fetch("#{target} singleton_method singleton_defined")
     refute_includes result.fetch("module_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
     refute_includes result.fetch("kernel_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
+  end
+
+  def test_recording_does_not_change_ruby_semantics
+    script = <<~RUBY
+      require "json"
+      require "monkey_control/mixin_recorder"
+      MonkeyControl::MixinRecorder.install if ARGV.first == "install"
+
+      module Visibility
+        private
+        define_method(:private_defined) {}
+        alias_method :private_alias, :private_defined
+        protected
+        define_method(:protected_defined) {}
+        public
+        def public_defined; end
+        alias_method :public_alias, :public_defined
+        private
+        alias_method :private_alias_of_public, :public_defined
+      end
+
+      module Functions
+        module_function
+        define_method(:defined_function) { :called }
+        def plain_function; end
+      end
+
+      module Refined
+        refine(String) { def shout = upcase }
+      end
+      using Refined
+
+      mixin = Module.new
+      klass = Class.new
+      object = Object.new
+      refinement_include = begin
+        Module.new { refine(String) { include Comparable } }
+        "allowed"
+      rescue Exception => e # standard:disable Lint/RescueException
+        e.class.name
+      end
+
+      puts JSON.generate(
+        public: Visibility.public_instance_methods(false).sort,
+        protected: Visibility.protected_instance_methods(false).sort,
+        private: Visibility.private_instance_methods(false).sort,
+        function_singletons: Functions.singleton_methods.sort,
+        function_privates: Functions.private_instance_methods(false).sort,
+        function_result: Functions.defined_function,
+        include_returns_self: klass.include(mixin).equal?(klass),
+        prepend_returns_self: klass.prepend(Module.new).equal?(klass),
+        extend_returns_self: object.extend(mixin).equal?(object),
+        define_method_result: Class.new { break define_method(:x) {} },
+        refinement: "loud".shout,
+        refinement_include: refinement_include
+      )
+    RUBY
+
+    plain = run_ruby(script)
+    recorded = run_ruby(script.sub("ARGV.first", '"install"'))
+
+    assert_equal plain, recorded
+    assert_equal %w[private_alias private_defined], recorded.fetch("private")
+    assert_equal %w[protected_defined], recorded.fetch("protected")
+    assert_equal %w[defined_function plain_function], recorded.fetch("function_singletons")
+  end
+
+  # owner, wrapper and plugin are separate gems. wrapper's Sig mimics Sorbet:
+  # its method_added redefines the method before calling super. Later has a
+  # hook that calls super first.
+  FIXTURES = {
+    "wrapper/lib/wrapper.rb" => <<~RUBY,
+      module Wrapper
+        def self.wrap(mod, name)
+          original = mod.instance_method(name)
+          mod.send(:define_method, name) { |*args, &block| original.bind_call(self, *args, &block) }
+        end
+
+        module Sig
+          def sig = @pending = true
+
+          def method_added(name)
+            Wrapper.wrap(self, name) if @pending && !(@pending = false)
+            super
+          end
+
+          def singleton_method_added(name)
+            Wrapper.wrap(singleton_class, name) if @pending && !(@pending = false)
+            super
+          end
+        end
+
+        module SuperFirst
+          def sig = @pending = true
+
+          def method_added(name)
+            super
+            Wrapper.wrap(self, name) if @pending && !(@pending = false)
+          end
+        end
+      end
+    RUBY
+    "owner/lib/owner.rb" => <<~RUBY,
+      require "wrapper"
+
+      module Owner
+        class Typed
+          extend Wrapper::Sig
+
+          sig
+          def typed = :typed
+
+          sig
+          def self.class_typed = :class_typed
+        end
+
+        class Later
+          extend Wrapper::SuperFirst
+
+          sig
+          def later = :later
+        end
+
+        class Plain
+          def plain = :plain
+          def original = :original
+          def restored = :restored
+        end
+      end
+
+      require "plugin"
+
+      module Owner
+        class Plain
+          singleton_class.include(Plugin::Extension)
+          include Plugin::Chosen
+          def restored = :restored_again
+        end
+      end
+    RUBY
+    "plugin/lib/plugin.rb" => <<~RUBY,
+      module Plugin
+        module Extension; end
+        module Chosen; end
+      end
+
+      require "plugin/patches"
+    RUBY
+    "plugin/lib/plugin/patches.rb" => <<~RUBY
+      Owner::Plain.extend(Plugin::Extension)
+      Wrapper.wrap(Owner::Plain, :plain)
+      Owner::Plain.alias_method(:restored, :original)
+    RUBY
+  }.freeze
+
+  def test_owner_integrations_are_exempt_and_foreign_patches_reported
+    Dir.mktmpdir do |dir|
+      FIXTURES.each do |path, source|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), source)
+      end
+
+      result = run_ruby(<<~RUBY, dir: dir)
+        require "json"
+        require "monkey_control"
+
+        MonkeyControl::MixinRecorder.install
+        %w[owner wrapper plugin].each { |name| $LOAD_PATH << File.join(Dir.pwd, name, "lib") }
+        require "owner"
+        raise "wrapper broke the method" unless Owner::Typed.new.typed == :typed
+
+        Spec = Struct.new(:name, :full_gem_path)
+        attribution = MonkeyControl::SourceAttribution.new(
+          specs: %w[owner wrapper plugin].map { |name| Spec.new(name, File.join(Dir.pwd, name)) },
+          app_root: File.join(Dir.pwd, "app"), stdlib_dirs: []
+        )
+        snapshot = MonkeyControl::Scanner.new.call
+        provenance = MonkeyControl::Provenance.new(snapshot: snapshot, attribution: attribution,
+          pristine: MonkeyControl::PristineRuby.new(MonkeyControl::Snapshot.new(classes: {})))
+        violations = MonkeyControl::Policy.new(snapshot: snapshot, provenance: provenance,
+          allowlist: MonkeyControl::Allowlist.new, todolist: MonkeyControl::Todolist.new).violations
+        puts JSON.generate(violations.select { |v| v.class_name.start_with?("Owner::") }
+          .map { |v| [v.class_name, v.type.to_s, v.name.to_s, v.source_gem] }.sort)
+      RUBY
+
+      assert_equal [
+        ["Owner::Plain", "instance_method", "plain", "wrapper"],
+        ["Owner::Plain", "singleton_ancestor", "Plugin::Extension", "plugin"]
+      ], result
+    end
   end
 end

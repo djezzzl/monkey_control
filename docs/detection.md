@@ -14,20 +14,29 @@ controllers' generated helper modules is not a patch (see
 Only the loaded runtime counts: static type files such as RBI, RBS and Tapioca
 output are never reported (see [Sorbet and RBS](known-limits.md#sorbet-and-rbs)).
 
-For mixins applied during boot, MonkeyControl also records the source that
-called `include`, `prepend` or `extend`. A gem's own integration code can use a
-dependency's module on a class that gem owns without creating a finding. If a
-different source mixes that module into the class, it remains a finding.
-Dynamic method definitions and aliases record their defining source too; this
-lets the scanner recognize runtime signature wrappers triggered by the class
-owner's own method declaration. The recorder starts before application boot by
-prepending one internal hook to `Module`; the scanner excludes only that exact
-hook object. For the CLI boot scan, recording starts before application boot.
-`Evaluation.capture_snapshot` starts recording only when called; it cannot
-recover earlier mixins. Changes made before recording starts or directly by
-native code have unknown actors and remain reportable.
-
 See [known limits](known-limits.md) for what runtime reflection cannot see.
+
+## Who performed a change
+
+From just before boot, MonkeyControl also records which code called
+`include`, `prepend` or `extend`, and reads the call stack of `method_added`
+callbacks. It never wraps `define_method`, `alias_method` or `def`, so
+visibility and `module_function` behave exactly as in plain Ruby; its one
+hook, prepended to `Module`, is excluded from the scan.
+
+- A gem mixing a dependency's module into a class it owns (`extend T::Sig`)
+  is not reported. It stays reported if any other source mixed in the same
+  module, including through `singleton_class.include`.
+- A wrapper made from the `method_added` dispatch of the method's own
+  declaration (a Sorbet `sig`) belongs to whoever declared the method, so the
+  owner's `sig`s are not reported. Wrappers installed any other way, e.g. by a
+  plugin the owner merely requires, keep their location's source.
+- A native method on a core class copied with `alias_method` or
+  `define_method` is attributed to the copying source instead of
+  `native-extension`.
+
+Anything without such evidence is attributed by location, as before.
+`Evaluation.capture_snapshot` starts recording only when first called.
 
 ## Global objects
 

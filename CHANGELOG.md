@@ -2,13 +2,14 @@
 
 ## [Unreleased]
 
-- Record the code source that applies runtime mixins and dynamically defines or
-  aliases methods during boot. A gem's integration code mixing a dependency's
-  module into a class the gem owns is intentional and is not reported; a
-  different source applying that module is still reported. `method_added`
-  callers also identify signature wrappers, such as Sorbet's, when the class
-  owner declared the method. Mixins applied before recording starts or directly
-  by native code remain reported because their actor is unknown.
+- Record who applies runtime mixins and who wraps methods during boot, so a
+  gem's own integrations are no longer reported: mixing a dependency's module
+  into a class it owns (`extend T::Sig`), and Sorbet `sig` wrappers on methods
+  it declared. A `sig`'d method a gem adds to a core class is now reported
+  under that gem rather than `sorbet-runtime`, and a native core method copied
+  with `alias_method` or `define_method` under the copying gem rather than
+  `native-extension`. Without precise evidence, findings are attributed by
+  location as before. Ruby behavior during boot is unchanged.
 
 ## [0.1.0] - 2026-12-16
 

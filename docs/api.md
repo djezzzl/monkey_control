@@ -37,7 +37,8 @@ That is exactly what `check --format json` does, and `check`, `review` and
   not reported, since an incomplete runtime cannot show a decision is unused.
 - `Evaluation.capture_snapshot` captures this process's runtime. Treat the
   snapshot as opaque, and use it only in the same process and MonkeyControl
-  version.
+  version. Its first call also starts
+  [recording who performs](detection.md#who-performed-a-change) later changes.
 - `diagnostics` also receives change-tracking notices for the evaluated
   snapshot; for those, any object responding to `puts` works.
 - A snapshot records classes, their methods, mixins and source locations.
