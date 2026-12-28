@@ -77,12 +77,14 @@ boot to compare natives in-process (see [native code](#native-code)).
   visibility (chain position is ignored here, so a prepended wrapper does not
   turn the original foreign), and `native-extension` otherwise. Removals,
   visibility changes and untraceable code are `unknown`.
-- **Ruby:** `ruby-core`, `ruby-stdlib`, and anything present in the pristine
-  process. As today, a definition or mixin identical to pristine Ruby belongs
-  to the target's owner (RubyGems' `Kernel#require`, `DidYouMean` and
-  `ErrorHighlight` prepended into `NameError`), and mixing one of Ruby's own
-  modules (`Enumerable`, `Comparable`, `Forwardable`, `Singleton`...) into any
-  target is not a change. Rails' own wiring of application helpers
+- **Ruby's own code:** as today, a definition or mixin present in the
+  pristine process belongs to the target's owner (RubyGems' `Kernel#require`,
+  `DidYouMean` and `ErrorHighlight` prepended into `NameError`), and mixing a
+  `ruby-core` module (`Enumerable`, `Comparable`, `Kernel`...) into any target
+  is not a change. Standard-library code loaded later is not exempt:
+  `Forwardable` or `Singleton` in a gem class and json's generator methods
+  mixed into `Object` are findings by `ruby-stdlib`, as in today's
+  baselines. Rails' own wiring of application helpers
   ([Rails helper wiring](baselines.md#rails-helper-wiring-is-not-a-patch))
   also stays out of scope.
 - **Foreign definition:** a definition in a dispatch chain, a mixin, a constant
@@ -98,7 +100,7 @@ boot to compare natives in-process (see [native code](#native-code)).
 | --- | --- | --- |
 | `override` | The name existed in the reference; the chain now contains a foreign definition (a redefinition, a prepended wrapper, a native replacement) | `String#to_s` redefined; `JSON.generate` after `Oj.mimic_JSON` |
 | `addition` | The name was not dispatchable on the target in the reference | `Array#custom` from a gem or the application |
-| `removal` | The name dispatched in the reference and is now undefined | `undef_method :squeeze` on `String` |
+| `removal` | A definition the reference has on the target itself is missing, whether the name is now undefined or falls back to an inherited definition | `undef_method :squeeze` on `String`; `remove_method :to_s` on `String`, exposing `Kernel#to_s` |
 | `visibility` | Same chain, different visibility | `class String; private :frozen?; end` |
 | `mixin` | A named module mixed into the target; its effects are the chain changes it causes | `Object <- ActiveSupport::Tryable` |
 | `constant` | A constant added under, or rebound in, a foreign namespace | `String::Something`; replacing `Net::HTTP` |
@@ -110,9 +112,14 @@ of the bodies above it decides that; native bodies above it count as calling
 `super`). A shadowed definition nothing above can reach, or a mixin with no
 effect on any chain, is **inert**.
 
-Every foreign definition is reported against its own entity, so editing a
-foreign body that the owner's method reaches through `super` changes its
-signature even though the head did not change.
+Definitions are judged on the module that holds them. A named mixin's
+methods are that module's own (its owner wrote them); what they change on a
+target is reported once, as the target's `mixin` finding listing those
+effects. Definitions held by the target itself or by anonymous mixins are the
+target's method entities. Every foreign definition on a target is reported
+against its own entity, so editing a foreign body that the owner's method
+reaches through `super` changes its signature even though the head did not
+change.
 
 ## Owner versus foreign
 
@@ -137,7 +144,8 @@ where [severity precedence](#severity-and-ordering) allows and never hides.
 | `extend ActiveSupport::Concern` in a gem depending on `activesupport` | `mixin`, declared, low; its effects (`append_features`, `included`, `class_methods`...) are listed under it |
 | `extend T::Sig` in a gem depending on `sorbet-runtime` | `mixin` adding `sig`, declared, low |
 | Sorbet `sig` on a method | Transparent: the entity is the wrapped original ([below](#sorbet-wrappers)) |
-| `Kernel#require` from RubyGems; `NameError <- DidYouMean::Correctable`; a gem class including `Enumerable` | Not findings: Ruby's own code and modules, as today |
+| `Kernel#require` from RubyGems; `NameError <- DidYouMean::Correctable`; a gem class including `Enumerable` | Not findings: pristine Ruby and `ruby-core` modules, as today |
+| `require "json"` mixing generator methods into `Object`; a gem class extending `Forwardable` | `mixin` by `ruby-stdlib`, as today (high on `Object`, medium elsewhere) |
 | The application defines `Array#custom` | `addition` by `application`, medium: the application does not own `Array` |
 | `Oj.mimic_JSON` | About 20 changes on `JSON`'s singleton side and the same module functions on its instance side (overrides of `parse`, `generate`, `dump`, `load`, `pretty_generate`, `[]`, `state`...; additions such as `recurse_proc`), plus new `Object#to_json` and `Object#JSON` definitions in front of json's. Author `native-extension` for native code, `oj` for its Ruby files; high ([experiment 1](#evidence)) |
 | A C extension replacing `String#upcase` | `override` only if its arity, parameters or visibility differ; otherwise a known limit ([#17](https://github.com/djezzzl/monkey_control/issues/17)) |
@@ -182,27 +190,29 @@ difference between the observed signatures `S` and the stored ones `A`:
   explains; it never carries an approval over.
 
 Every approval and todo entry records the **scan scope** it was decided in:
-`boot` (`check`, `review`, `init`) or `runtime` (an `Evaluation` of a later
-state, such as Pro's post-suite scan, which is a superset of boot). Stale
-detection is scoped by those inputs and coverage: an entry is in scope when
+`boot` (decided from a boot scan by `check`, `review` or `init`) or `runtime`
+(decided from an `Evaluation` of any other state, such as Pro's post-suite
+scan). Stale detection never depends on how the current scan was started. A
+`runtime` entry is stale only through inputs: its author gem is missing from
+`Gemfile.lock`, or its file's Ruby/Rails series no longer matches. Otherwise
+it is out of stale scope in every scan; Pro may report "not observed in this
+run" for it as its own non-gating information. A `boot` entry is in scope when
 its file's recorded Ruby/Rails series matches the runtime (as today), its
-author is not in `watch.exclude_gems`, its target was scanned, and its scan
-scope is not `runtime` while the scan is `boot`. Then:
+author is not in `watch.exclude_gems`, and its target was scanned. Then:
 
 - an author that is a gem absent from `Gemfile.lock` makes the entry stale
   (the gem was removed: (c));
 - an author that is a locked gem not loaded in this scan (another group,
-  `require: false`) puts the entry out of scope, so a boot `check` does not
-  stale approvals made from a post-suite scan;
+  `require: false`) puts the entry out of scope;
 - `unknown`, `native-extension`, `application` and Ruby authors are in scope
   whenever their target was scanned. Unlike today they are not exempt, so a
   vanished native or removal patch goes stale.
 
 So a patch that only appears after boot (a lazily required `json/add/core`,
 a native gem loaded on first use) is approved with scope `runtime` and is
-neither stale nor pruned by a boot `check` or `review --prune`, while a
-runtime scan still reports it stale once it disappears. `#call(since:)`
-compares two states of one process and reports no stale entries.
+neither stale nor pruned by any core scan unless its gem leaves the lockfile.
+`#call(since:)` compares two states of one process and reports no stale
+entries.
 
 Because the fingerprint is always part of the signature, today's opt-in
 `track_changes`, `strict_changes` and the `changed` status disappear: a changed
@@ -461,9 +471,10 @@ Scratch experiments on Ruby 3.4.13, json 2.19.5, oj 3.17.8, sorbet-runtime
   declared rule trusts the dependency graph instead).
 - Sorbet transparency reads private `sorbet-runtime` state and degrades to
   `unavailable` when that changes.
-- Scan scope is recorded, not inferred: an entry decided in a `runtime` scan
-  for a patch that boot also produces stays scoped `runtime` until it is
-  re-approved from a boot scan.
+- A `runtime` entry whose patch disappears while its gem stays locked is not
+  reported stale by the core (case (c) only through the lockfile), and an
+  entry decided in a `runtime` scan for a patch boot also produces stays
+  scoped `runtime` until it is re-approved from a boot scan.
 
 ## Open questions for the maintainer
 
@@ -485,6 +496,7 @@ Scratch experiments on Ruby 3.4.13, json 2.19.5, oj 3.17.8, sorbet-runtime
    (proposed), or treat `sig` wrappers as plain overrides by `sorbet-runtime`?
 8. **Refinements:** report definitions as low-severity findings (proposed), or
    keep them as a known limit until [#15](https://github.com/djezzzl/monkey_control/issues/15)?
-9. **Scan scope:** record `boot` or `runtime` on each decision (proposed), or
-   keep one scope and accept that boot `check` reports post-suite-only
-   approvals as stale?
+9. **Scan scope:** record `boot` or `runtime` on each decision, with
+   `runtime` entries going stale only through the lockfile (proposed), or keep
+   one scope and accept that boot `check` reports post-suite-only approvals as
+   stale?
