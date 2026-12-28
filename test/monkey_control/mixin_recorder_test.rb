@@ -90,7 +90,11 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         module_ancestors: snapshot.classes.fetch("Module").ancestors,
         kernel_ancestors: snapshot.classes.fetch("Kernel").ancestors,
         module_methods: snapshot.classes.fetch("Module").instance_methods.keys.grep(/monkey_control/),
-        module_visibilities: snapshot.classes.fetch("Module").method_visibilities[:instance_method].keys.grep(/monkey_control/)
+        module_visibilities: snapshot.classes.fetch("Module").method_visibilities[:instance_method].keys.grep(/monkey_control/),
+        wrapped: %i[include prepend extend_object].to_h do |name|
+          entry = snapshot.classes.fetch("Module")
+          [name, [entry.instance_methods.fetch(name), entry.method_visibilities[:instance_method].fetch(name)]]
+        end
       )
     RUBY
 
@@ -108,6 +112,9 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
     refute_includes result.fetch("mixins"), [target, "ancestor", "RecorderFixture::Swapped"]
     refute_includes result.fetch("module_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
     refute_includes result.fetch("kernel_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
+    # The hooks replace Module's own methods but scan as the C originals.
+    assert_equal({"include" => [nil, "public"], "prepend" => [nil, "public"], "extend_object" => [nil, "private"]},
+      result.fetch("wrapped"))
     assert_empty result.fetch("module_methods")
     assert_empty result.fetch("module_visibilities")
   end
@@ -183,11 +190,23 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         alias_method :chained_include, :include
         def include(*mods) = ($calls << [:chained, mods.size]) && chained_include(*mods)
         alias_method :chained_prepend, :prepend
-        def prepend(*mods) = chained_prepend(*mods)
+        def prepend(*mods) = ($calls << [:chained_prepend, mods.size]) && chained_prepend(*mods)
         alias_method :chained_extend_object, :extend_object
-        private def extend_object(object) = chained_extend_object(object)
+        private def extend_object(object) = ($calls << [:chained_extend_object]) && chained_extend_object(object)
+      end
+      # A second chain around the first, and a class-level alias: every
+      # wrapper still runs, in plain Ruby's order.
+      class Module
+        alias_method :rechained_include, :include
+        def include(*mods) = ($calls << [:rechained, mods.size]) && rechained_include(*mods)
+        alias_method :rechained_prepend, :prepend
+        def prepend(*mods) = ($calls << [:rechained_prepend, mods.size]) && rechained_prepend(*mods)
+        alias_method :rechained_extend_object, :extend_object
+        private def extend_object(object) = ($calls << [:rechained_extend_object]) && rechained_extend_object(object)
       end
       chained = Class.new { include Comparable; prepend Module.new }
+      chained.singleton_class.send(:alias_method, :own_include, :include)
+      chained.own_include(Module.new)
       chained_object = Object.new.extend(Module.new)
 
       puts JSON.generate(

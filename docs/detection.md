@@ -19,10 +19,12 @@ See [known limits](known-limits.md) for what runtime reflection cannot see.
 ## Who performed a change
 
 From just before boot, MonkeyControl also records which code called
-`include`, `prepend` or `extend`. Its one hook, prepended to `Module`, calls
-the original first and returns its result. The hook and its private aliases of
-the original methods in `Module` (which keep alias chains around `include`
-working) are excluded from the scan.
+`include`, `prepend` or `extend`. It wraps `Module`'s own `include`, `prepend`
+and `extend_object` the way an alias chain does, keeping the originals as
+private aliases, so later alias chains and prepends around those methods compose
+as in plain Ruby. Each wrapper calls the original and returns its result. The
+scan sees `Module` as it was: the wrappers report the originals' locations and
+the aliases are left out.
 
 A gem mixing a dependency's module into a class it owns (`extend T::Sig`) is
 not reported. Every frame from the call up to the enclosing class, module or

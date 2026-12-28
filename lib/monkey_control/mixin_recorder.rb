@@ -6,13 +6,12 @@ module MonkeyControl
   # before application boot; mixins made earlier or directly by native code
   # have no record and stay reportable.
   #
-  # It only observes: each hook calls super first and returns its result.
+  # It only observes: each hook calls the original and returns its result.
   # @api private; see docs/api.md for the public API.
   module MixinRecorder
     NAME = Module.instance_method(:name)
     SINGLETON_CLASS_P = Module.instance_method(:singleton_class?)
     ATTACHED_OBJECT = Class.instance_method(:attached_object)
-    PREPEND = Module.instance_method(:prepend)
     ID = BasicObject.instance_method(:__id__)
     ANCESTORS = Module.instance_method(:ancestors)
     IS_A = Module.instance_method(:===)
@@ -32,21 +31,17 @@ module MonkeyControl
       extend_object: :__monkey_control_original_extend_object
     }.freeze
 
-    # An alias of a hooked method taken after install (an alias chain around
-    # Module#include) captures the hook, and super from it would re-enter the
-    # chain's replacement forever. Called by another name, a hook calls the
-    # method Module had at install, which such an alias would otherwise hold,
-    # kept as a private alias in Module so every Ractor can call it.
-    # (__callee__ and those aliases are the only implicit calls.)
+    # Module's own include, prepend and extend_object while installed, alias
+    # chain style: the originals stay as private aliases. A prepended hook
+    # would be captured by an application's later alias chain around these
+    # methods, so super could never reach the right link; as Module's own
+    # methods, later alias chains and prepends compose as in plain Ruby.
+    # (The private aliases are the only methods called on the receiver.)
     module ModuleHooks
       # Records in ensure: a raising callback can follow the insertion.
       def include(*modules)
         before = MixinRecorder.ancestry(self)
-        if __callee__ == :include
-          super
-        else
-          __monkey_control_original_include(*modules)
-        end
+        __monkey_control_original_include(*modules)
       ensure
         MixinRecorder.record_mixin(self, modules, before, :included, MixinRecorder.callers(MIXIN_STACK_DEPTH))
       end
@@ -54,26 +49,17 @@ module MonkeyControl
       # Records in ensure: a raising callback can follow the insertion.
       def prepend(*modules)
         before = MixinRecorder.ancestry(self)
-        if __callee__ == :prepend
-          super
-        else
-          __monkey_control_original_prepend(*modules)
-        end
+        __monkey_control_original_prepend(*modules)
       ensure
         MixinRecorder.record_mixin(self, modules, before, :prepended, MixinRecorder.callers(MIXIN_STACK_DEPTH))
       end
 
-      private
-
       def extend_object(object)
-        aliased = __callee__ != :extend_object
-        unless MixinRecorder.extension_recorded?(object)
-          return aliased ? __monkey_control_original_extend_object(object) : super
-        end
+        return __monkey_control_original_extend_object(object) unless MixinRecorder.extension_recorded?(object)
 
         begin
           before = MixinRecorder.ancestry(object, singleton: true)
-          aliased ? __monkey_control_original_extend_object(object) : super
+          __monkey_control_original_extend_object(object)
         ensure
           MixinRecorder.record_extension(object, self, before, MixinRecorder.callers(MIXIN_STACK_DEPTH))
         end
@@ -109,10 +95,18 @@ module MonkeyControl
         require_relative "scanner"
         Scanner::GLOBAL_OBJECTS.each_value { |object| @global_objects[object.call] = true }
         ORIGINALS.each do |name, original|
+          visibility = if Module.private_method_defined?(name, false)
+            :private
+          elsif Module.protected_method_defined?(name, false)
+            :protected
+          else
+            :public
+          end
           Module.send(:alias_method, original, name)
           Module.send(:private, original)
+          Module.send(:define_method, name, ModuleHooks.instance_method(name))
+          Module.send(visibility, name)
         end
-        PREPEND.bind_call(Module, ModuleHooks)
         @installed = true
       end
 
@@ -125,8 +119,12 @@ module MonkeyControl
         Module.equal?(mod) && ORIGINALS.value?(name)
       end
 
-      def hook_module?(mod)
-        ModuleHooks.equal?(mod)
+      # Where Module's method was defined before install replaced it with a
+      # hook found at `location`; the scan reports that instead.
+      def original_location(mod, name, location)
+        return location unless Module.equal?(mod) && ORIGINALS.key?(name) && location&.first == __FILE__
+
+        Module.instance_method(ORIGINALS.fetch(name)).source_location
       end
 
       # The frames above the calling hook. Captured here rather than in the hook

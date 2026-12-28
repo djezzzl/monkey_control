@@ -148,8 +148,6 @@ module MonkeyControl
 
     def named(mixins)
       mixins.filter_map do |mixin|
-        next if MixinRecorder.hook_module?(mixin)
-
         NAME.bind_call(mixin) unless anonymous?(NAME.bind_call(mixin))
       end
     end
@@ -193,7 +191,7 @@ module MonkeyControl
       names.each_with_object({}) do |name, h|
         next if MixinRecorder.own_method?(mod, name)
 
-        h[name] = own_definition(mod, name)&.source_location
+        h[name] = MixinRecorder.original_location(mod, name, own_definition(mod, name)&.source_location)
       rescue NameError => e
         raise if e.is_a?(NoMethodError)
         # Method removed between enumeration and lookup; skip.
