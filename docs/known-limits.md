@@ -7,8 +7,9 @@ MonkeyControl reports what runtime reflection can prove and says `unknown` or
 
 [Mixin caller evidence](detection.md#who-performed-a-change) covers only
 Ruby-level `include`, `prepend` and `extend` calls made after recording starts,
-in the main Ractor. Mixins made earlier, in another Ractor or directly by native
-code stay reported, even if the owner repeats the call later (a repeat adds
+in the main Ractor. Mixins made earlier, in another Ractor, directly by native
+code or by calling `append_features`, `prepend_features` or `extend_object`
+directly stay reported, even if the owner repeats the call later (a repeat adds
 nothing, so it is no evidence), as does a mixin call more than 16 frames below
 its class, module or file body. Modules that a dependency's code mixes in on
 the owner's behalf, such as the `ClassMethods` and dependencies of a

@@ -241,6 +241,8 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
     "dep/lib/dep.rb" => <<~RUBY,
       module Dep
         module Sig; end
+        module Wrap; end
+        module Twice; end
       end
     RUBY
     "owner/lib/owner.rb" => <<~RUBY,
@@ -254,8 +256,14 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           def self.<<(mod) = include(mod)
         end
 
+        class Base
+          prepend Dep::Wrap
+        end
+
+        # Not hidden by the copy its superclass prepends.
         class Typed < Base
           extend Dep::Sig
+          prepend Dep::Wrap
         end
 
         # The owner's own integration, made from a mixin callback.
@@ -289,7 +297,13 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           include Plugin::Sneaky
           extend Plugin::SneakyExtension
         end
+
+        class Plain
+          include Dep::Twice
+        end
       end
+
+      require "plugin/late"
     RUBY
     "plugin/lib/plugin.rb" => <<~RUBY,
       module Plugin
@@ -311,7 +325,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
 
       require "plugin/patches"
     RUBY
-    "plugin/lib/plugin/patches.rb" => <<~RUBY
+    "plugin/lib/plugin/patches.rb" => <<~RUBY,
       Owner::Plain.extend(Plugin::Extension)
       Owner::Plain.plugin(Plugin::ThroughOwnerHelper)
       Owner::Plain.block_plugin(Plugin::ThroughOwnerBlock)
@@ -319,6 +333,10 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       Owner::Later.singleton_class.prepend(Plugin::Injector)
       Plugin::Sneaky.send(:append_features, Owner::Later)
       Plugin::SneakyExtension.send(:extend_object, Owner::Later)
+    RUBY
+    # Bypasses the hooks to add a second copy of a module the owner included.
+    "plugin/lib/plugin/late.rb" => <<~RUBY
+      Dep::Twice.send(:prepend_features, Owner::Plain)
     RUBY
   }.freeze
 
@@ -356,6 +374,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         ["Owner::Later", "ancestor", "Plugin::Sneaky", "plugin"],
         ["Owner::Later", "singleton_ancestor", "Plugin::Injector", "plugin"],
         ["Owner::Later", "singleton_ancestor", "Plugin::SneakyExtension", "plugin"],
+        ["Owner::Plain", "ancestor", "Dep::Twice", "dep"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerBlock", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerHelper", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerOperator", "plugin"],

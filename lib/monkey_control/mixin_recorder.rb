@@ -66,6 +66,8 @@ module MonkeyControl
     SWEEP_INTERVAL = 10_000
 
     @mixins = {ancestor: {}, singleton_ancestor: {}}
+    # How many occurrences recorded calls added, by the same keys.
+    @counts = {ancestor: {}, singleton_ancestor: {}}
     @modules = ObjectSpace::WeakMap.new
     @recorded = 0
     @global_objects = {}.compare_by_identity
@@ -100,20 +102,17 @@ module MonkeyControl
       end
 
       # How often each module (by id) appears in the target's own part of its
-      # ancestors (up to a class's superclass), so a call that added nothing
-      # (the module was already there) is told apart.
+      # ancestors, so a call that added nothing is told apart. A class's
+      # superclass ancestors are the tail; cut by length, as they can start
+      # with a module the target prepends too.
       def ancestry(target, singleton: false)
         return nil unless recording?
 
         target = SINGLETON_CLASS.bind_call(target) if singleton
+        ancestors = ANCESTORS.bind_call(target)
         superclass = IS_A.bind_call(Class, target) && SUPERCLASS.bind_call(target)
-        stop = superclass && ID.bind_call(superclass)
-        ANCESTORS.bind_call(target).each_with_object(Hash.new(0)) do |mod, counts|
-          id = ID.bind_call(mod)
-          break counts if id == stop
-
-          counts[id] += 1
-        end
+        ancestors = ancestors.first(ancestors.length - ANCESTORS.bind_call(superclass).length) if superclass
+        ancestors.each_with_object(Hash.new(0)) { |mod, counts| counts[ID.bind_call(mod)] += 1 }
       rescue
         fail_closed
         nil
@@ -148,6 +147,7 @@ module MonkeyControl
         result = {}
         return result if @failed
 
+        mark_unrecorded_occurrences
         names = named_modules
         names.each do |name, mods|
           next unless mods.one?
@@ -171,6 +171,7 @@ module MonkeyControl
       def fail_closed
         @failed = true
         @mixins.each_value(&:clear)
+        @counts.each_value(&:clear)
       end
 
       # A mixin call made from a helper (a `plugin` method) is the choice of
@@ -191,21 +192,46 @@ module MonkeyControl
         actors = (body ? frames.first(body + 1) : frames).map { |location| path_of(location) }.uniq
         actors << UNKNOWN_PATH unless body
 
-        by_mixin = (@mixins[type][track(target)] ||= {})
+        target_id = track(target)
+        by_mixin = (@mixins[type][target_id] ||= {})
+        counts = (@counts[type][target_id] ||= Hash.new(0))
         modules.each do |mixin|
           id = track(mixin)
           paths = (by_mixin[id] ||= [])
           # An occurrence already there without a record has an unknown maker.
-          paths << UNKNOWN_PATH if paths.empty? && (before[id] > 0 || !added.include?(id))
-          paths.concat(actors - paths) if added.include?(id)
+          paths << UNKNOWN_PATH if paths.empty? && (before[id] > 0 || !added.key?(id))
+          next unless added.key?(id)
+
+          paths.concat(actors - paths)
+          counts[id] += added[id]
         end
       end
 
+      # Module id => occurrences the call added.
       def added_modules(target, modules, before)
         after = ancestry(target)
-        modules.filter_map do |mixin|
+        modules.each_with_object({}) do |mixin, added|
           id = ID.bind_call(mixin)
-          id if after && after[id] > before[id]
+          added[id] = after[id] - before[id] if after && after[id] > before[id]
+        end
+      end
+
+      # append_features and prepend_features can be called directly, inserting
+      # a module without the hooks, so occurrences beyond those recorded calls
+      # added have an unknown maker.
+      def mark_unrecorded_occurrences
+        @counts.to_a.each do |type, by_target|
+          by_target.to_a.each do |target_id, counts|
+            target = @modules[target_id]
+            # A failed ancestry read has already dropped all evidence.
+            current = target && ancestry(target, singleton: type == :singleton_ancestor)
+            next unless current
+
+            counts.each do |id, count|
+              paths = @mixins[type][target_id][id]
+              paths << UNKNOWN_PATH if current[id] > count && !paths.include?(UNKNOWN_PATH)
+            end
+          end
         end
       end
 
@@ -226,7 +252,7 @@ module MonkeyControl
 
       # Drops records of targets the garbage collector has since freed.
       def sweep
-        @mixins.each_value do |by_target|
+        [*@mixins.values, *@counts.values].each do |by_target|
           by_target.delete_if { |id, _| !@modules.key?(id) }
         end
       end
