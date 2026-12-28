@@ -102,7 +102,11 @@ module MonkeyControl
           else
             :public
           end
-          Module.send(:alias_method, original, name)
+          # Module's own definition, beneath any module prepended to Module
+          # (whose super must reach the wrapper, not loop back into itself).
+          definition = Module.instance_method(name)
+          definition = definition.super_method until definition.owner.equal?(Module)
+          Module.send(:define_method, original, definition)
           Module.send(:private, original)
           Module.send(:define_method, name, ModuleHooks.instance_method(name))
           Module.send(visibility, name)

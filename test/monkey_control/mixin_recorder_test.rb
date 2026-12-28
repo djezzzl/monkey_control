@@ -235,6 +235,28 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
     assert_includes recorded.fetch("calls"), %w[skipped Skipped]
   end
 
+  def test_wrappers_prepended_to_module_before_install_keep_working
+    script = <<~RUBY
+      require "json"
+      require "monkey_control/mixin_recorder"
+
+      $calls = []
+      module EarlyWrapper
+        def include(*mods) = ($calls << [:include, mods.size]) && super
+        def prepend(*mods) = ($calls << [:prepend, mods.size]) && super
+        private def extend_object(object) = ($calls << [:extend_object]) && super
+      end
+      Module.prepend(EarlyWrapper)
+      MonkeyControl::MixinRecorder.install if ARGV.first == "install"
+
+      klass = Class.new { include Comparable; prepend Module.new }
+      object = Object.new.extend(Module.new)
+      puts JSON.generate(calls: $calls, ancestors: klass.ancestors.size, extended: object.singleton_class.ancestors.size)
+    RUBY
+
+    assert_equal run_ruby(script), run_ruby(script.sub("ARGV.first", '"install"'))
+  end
+
   def test_other_ractors_mix_in_unrecorded
     result = run_ruby(<<~RUBY)
       require "json"
