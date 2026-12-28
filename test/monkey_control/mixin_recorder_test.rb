@@ -241,11 +241,18 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           end
         end
 
-        # Wraps another method while handling a declaration on its line.
+        # Wrap another method while handling a declaration on its line.
         module Sweeper
           def method_added(name)
             super
             Wrapper.wrap(self, :swept) if name == :trigger
+          end
+        end
+
+        module SweeperFirst
+          def method_added(name)
+            Wrapper.wrap(self, :swept_first) if name == :trigger_first
+            super
           end
         end
 
@@ -323,6 +330,11 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         class Swept
           extend Wrapper::Sweeper
           def swept = :swept; def trigger = :trigger # standard:disable Style/Semicolon
+        end
+
+        class SweptFirst
+          extend Wrapper::SweeperFirst
+          def swept_first = :swept; def trigger_first = :trigger # standard:disable Style/Semicolon
         end
 
         class Later
@@ -407,6 +419,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       assert_equal [
         ["Owner::Base", "singleton_method", "method_added", "plugin"],
         ["Owner::Later", "ancestor", "Plugin::Injected", "plugin"],
+        ["Owner::Later", "instance_method", "later", "wrapper"],
         ["Owner::Later", "instance_method", "through_later_helper", "wrapper"],
         ["Owner::Later", "singleton_ancestor", "Plugin::Injector", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerBlock", "plugin"],
@@ -415,6 +428,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         ["Owner::Plain", "instance_method", "plain", "wrapper"],
         ["Owner::Plain", "singleton_ancestor", "Plugin::Extension", "plugin"],
         ["Owner::Swept", "instance_method", "swept", "wrapper"],
+        ["Owner::SweptFirst", "instance_method", "swept_first", "wrapper"],
         ["Owner::Typed", "instance_method", "laundered", "plugin"],
         ["Owner::Typed", "instance_method", "through_typed_helper", "wrapper"],
         ["Owner::Typed", "instance_method", "typed", "wrapper"]

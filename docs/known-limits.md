@@ -36,7 +36,8 @@ gem adds to a core class is reported under that gem. This relies on Sorbet
 redefining the method from the declaration's `method_added` dispatch; a gem
 that boots before recording starts, a method declared with `define_method`
 rather than `def`, or a wrapper rewritten by another source falls back to the
-`sorbet-runtime` attribution.
+`sorbet-runtime` attribution. Other wrapping libraries get the same credit only
+if they wrap before calling `super` in `method_added`, as Sorbet does.
 
 ## Refinements
 

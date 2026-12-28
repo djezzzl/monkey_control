@@ -96,7 +96,6 @@ module MonkeyControl
     @global_objects = {}.compare_by_identity
     @installed = false
     @failed = false
-    @latest_declaration = nil
 
     class << self
       def install
@@ -168,11 +167,8 @@ module MonkeyControl
         if method
           by_name = (@methods[type][track(target)] ||= {})
           by_name[name] = next_definition(by_name[name], method, actor, dispatch)
-          # A dispatch's wrapper can only wrap the declaration being dispatched.
-          @latest_declaration = by_name[name] unless dispatch
         else
           @methods[type][ID.bind_call(target)]&.delete(name)
-          @latest_declaration = nil
         end
       rescue
         fail_closed
@@ -312,9 +308,12 @@ module MonkeyControl
       end
 
       # Evidence belongs to the current definition. A wrapper made from the
-      # method_added dispatch of a declaration keeps that declaration, in
-      # whichever order the two callbacks arrive; later redefinitions keep it
-      # only as part of the wrapper chain the policy then has to agree with.
+      # method_added dispatch of a declaration, before that declaration's own
+      # callback names it (Sorbet's order), keeps that declaration; later
+      # redefinitions keep it only as part of the wrapper chain the policy then
+      # has to agree with. A wrapper made after the declaration's callback
+      # can't be told apart from one wrapping another method on the same line,
+      # so it gets no declaration.
       def next_definition(current, method, actor, dispatch)
         path = path_of(actor)
         line = actor.lineno
@@ -328,14 +327,7 @@ module MonkeyControl
           return current
         end
 
-        if dispatch
-          if current&.equal?(@latest_declaration) && !current.copy && current.dispatch.nil? && current.declaration.nil? &&
-              dispatch == [current.path, current.line]
-            return Definition.new(fingerprint(method), path, line, copy, nil, current.path, [path])
-          end
-
-          return Definition.new(fingerprint(method), path, line, copy, dispatch, nil, [path])
-        end
+        return Definition.new(fingerprint(method), path, line, copy, dispatch, nil, [path]) if dispatch
         return Definition.new(fingerprint(method), path, line, copy, nil, current.declaration, current.wrappers + [path]) if current&.declaration
 
         Definition.new(fingerprint(method), path, line, copy, nil, nil, [path])
