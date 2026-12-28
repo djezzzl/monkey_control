@@ -46,7 +46,7 @@ module MonkeyControl
       actor = recorded ? @snapshot.method_actors[[class_name, type, name]] : nil
       unless location
         source = native_method_source(class_name)
-        copier = actor&.copy && known(@attribution.source_for(actor.path))
+        copier = actor&.copy && actor_source(actor.path)
         return (source.native_extension? && copier) || source
       end
 
@@ -104,12 +104,15 @@ module MonkeyControl
       wrappers = actor.wrappers.map { |path| @attribution.source_for(path) }.uniq
       return nil unless wrappers.one? && !wrappers.first.unknown?
 
-      declarer = known(@attribution.source_for(actor.declaration))
+      declarer = actor_source(actor.declaration)
       declarer if declarer && (source.same_party?(wrappers.first) || source.same_party?(declarer))
     end
 
-    def known(source)
-      source unless source.unknown?
+    # A single recorded frame names the actor. Ruby's own <internal:...>
+    # frames can run a foreign proc, so they never count as one.
+    def actor_source(path)
+      source = @attribution.source_for(path)
+      source unless source.unknown? || source.core?
     end
 
     def compute_owner(class_name)

@@ -427,6 +427,19 @@ class MonkeyControl::PolicyTest < Minitest::Test
     assert_equal [["String", :instance_method, :old_length, "activesupport"]], labels(result)
   end
 
+  def test_core_frames_are_not_copier_or_declarer_evidence
+    result = violations(
+      entry("String", instance_methods: {length: nil, upcase: nil, copied: nil, typed: ["#{SORBET}/methods.rb", 42]}),
+      method_actors: {
+        ["String", :instance_method, :copied] => {path: "<internal:kernel>", copy: true},
+        ["String", :instance_method, :typed] => sig_wrapper("<internal:kernel>")
+      }
+    )
+
+    assert_equal [["String", :instance_method, :copied, "native-extension"], ["String", :instance_method, :typed, "sorbet-runtime"]],
+      labels(result).sort
+  end
+
   # Methods a native extension defines while being required are recorded with
   # whoever required it, which says nothing about who wrote them.
   def test_native_method_defined_outside_a_copy_call_keeps_native_attribution
