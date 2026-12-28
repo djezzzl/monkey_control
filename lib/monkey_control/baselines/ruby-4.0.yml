@@ -225,6 +225,11 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 228
+- class: CSV
+  type: singleton_ancestor
+  name: Forwardable
+  source_gem: ruby-stdlib
+  source_location:
 - class: CSV::Row
   type: instance_method
   name: empty?
@@ -246,6 +251,11 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 228
+- class: CSV::Row
+  type: singleton_ancestor
+  name: Forwardable
+  source_gem: ruby-stdlib
+  source_location:
 - class: CSV::Table
   type: instance_method
   name: empty?
@@ -267,6 +277,11 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 228
+- class: CSV::Table
+  type: singleton_ancestor
+  name: Forwardable
+  source_gem: ruby-stdlib
+  source_location:
 - class: Complex
   type: instance_method
   name: to_d
@@ -1315,6 +1330,11 @@ entries:
   - ruby-stdlib/pathname.rb
   - 63
 - class: Prime
+  type: ancestor
+  name: Singleton
+  source_gem: ruby-stdlib
+  source_location:
+- class: Prime
   type: singleton_ancestor
   name: Singleton::SingletonClassMethods
   source_gem: ruby-stdlib
@@ -1355,8 +1375,18 @@ entries:
   - ruby-stdlib/forwardable.rb
   - 228
 - class: Prime::EratosthenesSieve
+  type: ancestor
+  name: Singleton
+  source_gem: ruby-stdlib
+  source_location:
+- class: Prime::EratosthenesSieve
   type: singleton_ancestor
   name: Singleton::SingletonClassMethods
+  source_gem: ruby-stdlib
+  source_location:
+- class: Prime::TrialDivision
+  type: ancestor
+  name: Singleton
   source_gem: ruby-stdlib
   source_location:
 - class: Prime::TrialDivision
@@ -1469,6 +1499,16 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 228
+- class: Reline
+  type: singleton_ancestor
+  name: Forwardable
+  source_gem: ruby-stdlib
+  source_location:
+- class: Reline
+  type: singleton_ancestor
+  name: SingleForwardable
+  source_gem: ruby-stdlib
+  source_location:
 - class: Reline
   type: singleton_method
   name: add_dialog_proc
@@ -1840,6 +1880,11 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 228
+- class: Reline::Core
+  type: singleton_ancestor
+  name: Forwardable
+  source_gem: ruby-stdlib
+  source_location:
 - class: RubyVM::AbstractSyntaxTree::Node
   type: instance_method
   name: pretty_print
