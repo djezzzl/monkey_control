@@ -257,6 +257,9 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           end
         end
 
+        # A block after Lazy's wrapper in this file, run for any caller.
+        def self.wrap_all(mod, names) = names.each { |name| wrap(mod, name) }
+
         # Wrap another method while handling a declaration on its line.
         module Sweeper
           def method_added(name)
@@ -315,6 +318,17 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           def self.later_method(name, &body) = sig && define_method(name, &body)
         end
 
+        class LazyTyped
+          extend Wrapper::Lazy
+
+          sig
+          def lazy = :lazy
+
+          sig
+          def lazy_later = :lazy
+        end
+        LazyTyped.new.lazy
+
         class Plain < Base
           def plain = :plain
           def original = :original
@@ -347,14 +361,6 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           extend Wrapper::Sweeper
           def swept = :swept; def trigger = :trigger # standard:disable Style/Semicolon
         end
-
-        class LazyTyped
-          extend Wrapper::Lazy
-
-          sig
-          def lazy = :lazy
-        end
-        LazyTyped.new.lazy
 
         class SweptFirst
           extend Wrapper::SweeperFirst
@@ -400,6 +406,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       Owner::Later.later_method(:through_later_helper) { :plugin }
       Plugin::Laundry.method_added(Owner::Typed)
       Wrapper.wrap(Owner::Typed.singleton_class, :class_typed)
+      Wrapper.wrap_all(Owner::LazyTyped, [:lazy_later])
       Owner::Later.singleton_class.prepend(Plugin::Injector)
 
       # Hides later definitions on Typed from the recorder, but not from Sig.
@@ -447,6 +454,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         ["Owner::Later", "instance_method", "later", "wrapper"],
         ["Owner::Later", "instance_method", "through_later_helper", "wrapper"],
         ["Owner::Later", "singleton_ancestor", "Plugin::Injector", "plugin"],
+        ["Owner::LazyTyped", "instance_method", "lazy_later", "wrapper"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerBlock", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerHelper", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerOperator", "plugin"],

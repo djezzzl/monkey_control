@@ -79,8 +79,9 @@ module MonkeyControl
     # still current): its actor (path, line), whether the actor copied it (copy), the
     # method_added dispatch it was made from (dispatch, until the declaration
     # it wraps is confirmed), the confirmed declaration site of the method it
-    # wraps (declaration), and every actor since that declaration (wrappers).
-    Definition = Struct.new(:fingerprint, :path, :line, :copy, :dispatch, :declaration, :wrappers)
+    # wraps (declaration), every actor since that declaration (wrappers), and,
+    # with a declaration, the method's own source lines (span).
+    Definition = Struct.new(:fingerprint, :path, :line, :copy, :dispatch, :declaration, :wrappers, :span)
 
     # Records are keyed by object id (identity, never reused, and calling no
     # method of the module) and hold no reference to modules, so recording for
@@ -328,13 +329,14 @@ module MonkeyControl
           current.declaration = path unless copy
           current.dispatch = nil
           current.fingerprint = fingerprint(method)
+          current.span = span_of(method) if current.declaration
           return current
         end
 
         return Definition.new(fingerprint(method), path, line, copy, dispatch, nil, [path]) if dispatch
         if current&.declaration
-          wrappers = current.wrappers | rewrap_paths(chain, current.fingerprint)
-          return Definition.new(fingerprint(method), path, line, copy, nil, current.declaration, wrappers)
+          wrappers = current.wrappers | rewrap_paths(chain, current.span)
+          return Definition.new(fingerprint(method), path, line, copy, nil, current.declaration, wrappers, span_of(method))
         end
 
         Definition.new(fingerprint(method), path, line, copy, nil, nil, [path])
@@ -344,10 +346,10 @@ module MonkeyControl
       # frame from the redefinition up to the running wrapper's own block is
       # an actor. Anything else, such as another source calling the wrapping
       # library's helper, gets an unknown actor and so no declaration credit.
-      def rewrap_paths(chain, fingerprint)
-        path, line = fingerprint&.last
+      def rewrap_paths(chain, span)
+        path, lines = span
         running = path && chain&.index do |location|
-          location.label.to_s.start_with?("block ") && location.path == path && location.lineno >= line
+          location.label.to_s.start_with?("block ") && location.path == path && lines.cover?(location.lineno)
         end
         return [UNKNOWN_PATH] unless running
 
@@ -365,6 +367,15 @@ module MonkeyControl
 
       # Identifies a definition without holding on to its module: the hash
       # covers the method body (a distinct block for each define_method).
+      # The exact lines of a Ruby method or block, so that no other block in
+      # its file passes for it. Unavailable outside CRuby: no rewrap credit.
+      def span_of(method)
+        path = method.source_location&.first
+        iseq = path && defined?(RubyVM::InstructionSequence) && RubyVM::InstructionSequence.of(method)
+        first, _, last = iseq&.to_a&.dig(4, :code_location)
+        [path, first..last] if first && last
+      end
+
       def fingerprint(method)
         method && [method.hash, method.source_location]
       end
