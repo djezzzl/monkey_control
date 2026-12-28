@@ -21,7 +21,14 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       require "json"
       require "monkey_control/scanner"
 
+
+      module RecorderFixture
+        module Early; end
+        class Target; include Early; end
+      end
       MonkeyControl::MixinRecorder.install
+      # Repeats a mixin made before recording started: no evidence of who made it.
+      class RecorderFixture::Target; include RecorderFixture::Early; end
 
       module RecorderFixture
         module Included; end
@@ -50,6 +57,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       snapshot = MonkeyControl::Scanner.new.call
       puts JSON.generate(
         mixins: snapshot.mixin_actors.keys,
+        early: snapshot.mixin_actors[["RecorderFixture::Target", :ancestor, "RecorderFixture::Early"]],
         module_ancestors: snapshot.classes.fetch("Module").ancestors,
         kernel_ancestors: snapshot.classes.fetch("Kernel").ancestors
       )
@@ -62,6 +70,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
     assert_includes result.fetch("mixins"), ["ENV", "singleton_ancestor", "RecorderFixture::Extended"]
     assert_includes result.fetch("mixins"), ["RecorderFixture::Unhashable", "ancestor", "RecorderFixture::Included"]
     refute_includes result.fetch("mixins"), ["RecorderFixture::Twin", "ancestor", "RecorderFixture::Included"]
+    assert_equal ["(unknown)"], result.fetch("early")
     refute_includes result.fetch("module_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
     refute_includes result.fetch("kernel_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
   end
@@ -245,6 +254,10 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
 
         class Later
           include Helpers
+          include Helpers
+          # Repeats of mixins the plugin already made, so they add nothing.
+          include Plugin::Sneaky
+          extend Plugin::SneakyExtension
         end
       end
     RUBY
@@ -257,6 +270,8 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         module ThroughOwnerBlock; end
         module ThroughOwnerOperator; end
         module Injected; end
+        module Sneaky; end
+        module SneakyExtension; end
 
         # Adds its own module to whatever the class includes.
         module Injector
@@ -272,6 +287,8 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       Owner::Plain.block_plugin(Plugin::ThroughOwnerBlock)
       Owner::Plain << Plugin::ThroughOwnerOperator
       Owner::Later.singleton_class.prepend(Plugin::Injector)
+      Plugin::Sneaky.send(:append_features, Owner::Later)
+      Plugin::SneakyExtension.send(:extend_object, Owner::Later)
     RUBY
   }.freeze
 
@@ -306,7 +323,9 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
 
       assert_equal [
         ["Owner::Later", "ancestor", "Plugin::Injected", "plugin"],
+        ["Owner::Later", "ancestor", "Plugin::Sneaky", "plugin"],
         ["Owner::Later", "singleton_ancestor", "Plugin::Injector", "plugin"],
+        ["Owner::Later", "singleton_ancestor", "Plugin::SneakyExtension", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerBlock", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerHelper", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerOperator", "plugin"],

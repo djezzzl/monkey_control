@@ -14,6 +14,8 @@ module MonkeyControl
     ATTACHED_OBJECT = Class.instance_method(:attached_object)
     PREPEND = Module.instance_method(:prepend)
     ID = BasicObject.instance_method(:__id__)
+    ANCESTORS = Module.instance_method(:ancestors)
+    SINGLETON_CLASS = Kernel.instance_method(:singleton_class)
     # Records live in the main Ractor; mixins elsewhere go unrecorded
     # rather than failing on the recorder's state.
     MAIN_RACTOR = Ractor.current
@@ -25,24 +27,27 @@ module MonkeyControl
 
     module ModuleHooks
       def include(*modules)
+        before = MixinRecorder.ancestry(self)
         result = super
-        MixinRecorder.record_mixin(self, modules, MixinRecorder.callers(MIXIN_STACK_DEPTH))
+        MixinRecorder.record_mixin(self, modules, before, MixinRecorder.callers(MIXIN_STACK_DEPTH))
         result
       end
 
       def prepend(*modules)
+        before = MixinRecorder.ancestry(self)
         result = super
-        MixinRecorder.record_mixin(self, modules, MixinRecorder.callers(MIXIN_STACK_DEPTH))
+        MixinRecorder.record_mixin(self, modules, before, MixinRecorder.callers(MIXIN_STACK_DEPTH))
         result
       end
 
       private
 
       def extend_object(object)
+        return super unless MixinRecorder.extension_recorded?(object)
+
+        before = MixinRecorder.ancestry(object, singleton: true)
         result = super
-        if MixinRecorder.extension_recorded?(object)
-          MixinRecorder.record_extension(object, self, MixinRecorder.callers(MIXIN_STACK_DEPTH))
-        end
+        MixinRecorder.record_extension(object, self, before, MixinRecorder.callers(MIXIN_STACK_DEPTH))
         result
       end
     end
@@ -88,22 +93,36 @@ module MonkeyControl
         recording? && (Module === object || @global_objects.key?(object))
       end
 
-      def record_mixin(target, modules, locations)
-        return unless recording?
+      # How often each module (by id) appears among the target's ancestors, so
+      # a call that added nothing (the module was already there) is told apart.
+      def ancestry(target, singleton: false)
+        return nil unless recording?
 
+        target = SINGLETON_CLASS.bind_call(target) if singleton
+        ANCESTORS.bind_call(target).each_with_object(Hash.new(0)) { |mod, counts| counts[ID.bind_call(mod)] += 1 }
+      rescue
+        fail_closed
+        nil
+      end
+
+      def record_mixin(target, modules, before, locations)
+        return unless recording? && before
+
+        added = added_modules(target, modules, before)
         if SINGLETON_CLASS_P.bind_call(target)
-          store_mixins(:singleton_ancestor, ATTACHED_OBJECT.bind_call(target), modules, locations)
+          store_mixins(:singleton_ancestor, ATTACHED_OBJECT.bind_call(target), modules, added, locations)
         else
-          store_mixins(:ancestor, target, modules, locations)
+          store_mixins(:ancestor, target, modules, added, locations)
         end
       rescue
         fail_closed
       end
 
-      def record_extension(object, mod, locations)
-        return unless recording?
+      def record_extension(object, mod, before, locations)
+        return unless recording? && before
 
-        store_mixins(:singleton_ancestor, object, [mod], locations)
+        added = added_modules(SINGLETON_CLASS.bind_call(object), [mod], before)
+        store_mixins(:singleton_ancestor, object, [mod], added, locations)
       rescue
         fail_closed
       end
@@ -139,22 +158,37 @@ module MonkeyControl
       # whoever called that helper, and an include override can add modules of
       # its own, so the actor is every frame from the hook up to the nearest
       # class, module or file body.
-      def store_mixins(type, target, modules, frames)
+      #
+      # A call that added nothing is no evidence: the module came from a call
+      # the recorder may not have seen (before install, from native code, or
+      # through append_features), so an unrecorded one gets an unknown actor.
+      def store_mixins(type, target, modules, added, frames)
+        return unless Module === target || @global_objects.key?(target)
+
         # The recorder's own hook frames, and the C frames they call, carry this
         # file's path whenever a mixin runs inside another mixin's callback.
         frames = frames.reject { |location| location.path == __FILE__ }
-        return if frames.empty?
-
         body = frames.index { |location| body_frame?(location) }
         actors = (body ? frames.first(body + 1) : frames).map { |location| path_of(location) }.uniq
         actors << UNKNOWN_PATH unless body
-        return unless Module === target || @global_objects.key?(target)
 
         by_mixin = (@mixins[type][track(target)] ||= {})
         modules.each do |mixin|
           id = track(mixin)
           paths = (by_mixin[id] ||= [])
-          paths.concat(actors - paths)
+          if added.include?(id)
+            paths.concat(actors - paths)
+          elsif paths.empty?
+            paths << UNKNOWN_PATH
+          end
+        end
+      end
+
+      def added_modules(target, modules, before)
+        after = ancestry(target)
+        modules.filter_map do |mixin|
+          id = ID.bind_call(mixin)
+          id if after && after[id] > before[id]
         end
       end
 
