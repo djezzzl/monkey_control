@@ -15,6 +15,8 @@ module MonkeyControl
     PREPEND = Module.instance_method(:prepend)
     ID = BasicObject.instance_method(:__id__)
     ANCESTORS = Module.instance_method(:ancestors)
+    IS_A = Module.instance_method(:===)
+    SUPERCLASS = Class.instance_method(:superclass)
     SINGLETON_CLASS = Kernel.instance_method(:singleton_class)
     # Records live in the main Ractor; mixins elsewhere go unrecorded
     # rather than failing on the recorder's state.
@@ -26,18 +28,20 @@ module MonkeyControl
     UNKNOWN_PATH = "(unknown)"
 
     module ModuleHooks
+      # Records in ensure: a raising callback can follow the insertion.
       def include(*modules)
         before = MixinRecorder.ancestry(self)
-        result = super
+        super
+      ensure
         MixinRecorder.record_mixin(self, modules, before, MixinRecorder.callers(MIXIN_STACK_DEPTH))
-        result
       end
 
+      # Records in ensure: a raising callback can follow the insertion.
       def prepend(*modules)
         before = MixinRecorder.ancestry(self)
-        result = super
+        super
+      ensure
         MixinRecorder.record_mixin(self, modules, before, MixinRecorder.callers(MIXIN_STACK_DEPTH))
-        result
       end
 
       private
@@ -45,10 +49,12 @@ module MonkeyControl
       def extend_object(object)
         return super unless MixinRecorder.extension_recorded?(object)
 
-        before = MixinRecorder.ancestry(object, singleton: true)
-        result = super
-        MixinRecorder.record_extension(object, self, before, MixinRecorder.callers(MIXIN_STACK_DEPTH))
-        result
+        begin
+          before = MixinRecorder.ancestry(object, singleton: true)
+          super
+        ensure
+          MixinRecorder.record_extension(object, self, before, MixinRecorder.callers(MIXIN_STACK_DEPTH))
+        end
       end
     end
 
@@ -93,13 +99,21 @@ module MonkeyControl
         recording? && (Module === object || @global_objects.key?(object))
       end
 
-      # How often each module (by id) appears among the target's ancestors, so
-      # a call that added nothing (the module was already there) is told apart.
+      # How often each module (by id) appears in the target's own part of its
+      # ancestors (up to a class's superclass), so a call that added nothing
+      # (the module was already there) is told apart.
       def ancestry(target, singleton: false)
         return nil unless recording?
 
         target = SINGLETON_CLASS.bind_call(target) if singleton
-        ANCESTORS.bind_call(target).each_with_object(Hash.new(0)) { |mod, counts| counts[ID.bind_call(mod)] += 1 }
+        superclass = IS_A.bind_call(Class, target) && SUPERCLASS.bind_call(target)
+        stop = superclass && ID.bind_call(superclass)
+        ANCESTORS.bind_call(target).each_with_object(Hash.new(0)) do |mod, counts|
+          id = ID.bind_call(mod)
+          break counts if id == stop
+
+          counts[id] += 1
+        end
       rescue
         fail_closed
         nil
@@ -108,11 +122,13 @@ module MonkeyControl
       def record_mixin(target, modules, before, locations)
         return unless recording? && before
 
+        # A failed call (recorded from ensure) may have been given anything.
+        modules = modules.select { |mixin| IS_A.bind_call(Module, mixin) }
         added = added_modules(target, modules, before)
         if SINGLETON_CLASS_P.bind_call(target)
-          store_mixins(:singleton_ancestor, ATTACHED_OBJECT.bind_call(target), modules, added, locations)
+          store_mixins(:singleton_ancestor, ATTACHED_OBJECT.bind_call(target), modules, before, added, locations)
         else
-          store_mixins(:ancestor, target, modules, added, locations)
+          store_mixins(:ancestor, target, modules, before, added, locations)
         end
       rescue
         fail_closed
@@ -122,7 +138,7 @@ module MonkeyControl
         return unless recording? && before
 
         added = added_modules(SINGLETON_CLASS.bind_call(object), [mod], before)
-        store_mixins(:singleton_ancestor, object, [mod], added, locations)
+        store_mixins(:singleton_ancestor, object, [mod], before, added, locations)
       rescue
         fail_closed
       end
@@ -132,11 +148,14 @@ module MonkeyControl
         result = {}
         return result if @failed
 
-        each_named_module do |mod, name|
-          @mixins.each { |type, by_target| merge_mixins(result, name, type, by_target[ID.bind_call(mod)]) }
+        names = named_modules
+        names.each do |name, mods|
+          next unless mods.one?
+
+          @mixins.each { |type, by_target| merge_mixins(result, names, name, type, by_target[ID.bind_call(mods.first)]) }
         end
         global_objects.each do |label, object|
-          merge_mixins(result, label, :singleton_ancestor, @mixins[:singleton_ancestor][ID.bind_call(object)])
+          merge_mixins(result, names, label, :singleton_ancestor, @mixins[:singleton_ancestor][ID.bind_call(object)])
         end
         result
       end
@@ -162,7 +181,7 @@ module MonkeyControl
       # A call that added nothing is no evidence: the module came from a call
       # the recorder may not have seen (before install, from native code, or
       # through append_features), so an unrecorded one gets an unknown actor.
-      def store_mixins(type, target, modules, added, frames)
+      def store_mixins(type, target, modules, before, added, frames)
         return unless Module === target || @global_objects.key?(target)
 
         # The recorder's own hook frames, and the C frames they call, carry this
@@ -176,11 +195,9 @@ module MonkeyControl
         modules.each do |mixin|
           id = track(mixin)
           paths = (by_mixin[id] ||= [])
-          if added.include?(id)
-            paths.concat(actors - paths)
-          elsif paths.empty?
-            paths << UNKNOWN_PATH
-          end
+          # An occurrence already there without a record has an unknown maker.
+          paths << UNKNOWN_PATH if paths.empty? && (before[id] > 0 || !added.include?(id))
+          paths.concat(actors - paths) if added.include?(id)
         end
       end
 
@@ -214,26 +231,26 @@ module MonkeyControl
         end
       end
 
-      def merge_mixins(result, target_name, type, by_mixin)
+      # A replaced constant can leave its old module alive under the same name;
+      # such a name gets no evidence, as either module's could be the other's.
+      def merge_mixins(result, names, target_name, type, by_mixin)
         by_mixin&.each do |id, paths|
           mixin = @modules[id]
           mixin_name = mixin && module_name(mixin)
-          next unless mixin_name
+          next unless mixin_name && names[mixin_name]&.one?
 
           merged = (result[[target_name, type, mixin_name]] ||= [])
           merged.concat(paths - merged)
         end
       end
 
-      # A replaced constant can leave its old module alive under the same name;
-      # such a name gets no evidence, as either module's could be the other's.
-      def each_named_module
+      def named_modules
         by_name = Hash.new { |hash, name| hash[name] = [] }
         ObjectSpace.each_object(Module) do |mod|
           name = module_name(mod)
           by_name[name] << mod if name
         end
-        by_name.each { |name, mods| yield mods.first, name if mods.one? }
+        by_name
       end
 
       def path_of(location)

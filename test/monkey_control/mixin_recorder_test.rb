@@ -24,11 +24,29 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
 
       module RecorderFixture
         module Early; end
-        class Target; include Early; end
+        module EarlyPrepended; end
+        class Target; include Early, EarlyPrepended; end
       end
       MonkeyControl::MixinRecorder.install
       # Repeats a mixin made before recording started: no evidence of who made it.
       class RecorderFixture::Target; include RecorderFixture::Early; end
+      # Adds a second occurrence: the first one still has an unknown maker.
+      class RecorderFixture::Target; prepend RecorderFixture::EarlyPrepended; end
+
+      module RecorderFixture
+        module Raising
+          def self.prepended(base) = raise("refused")
+        end
+        class Target; include Raising; end
+        module Swapped; end
+        class Target; include Swapped; end
+        OLD_SWAPPED = Swapped
+        send(:remove_const, :Swapped)
+        module Swapped; end
+      end
+      # The prepend happens before its callback raises.
+      eval("RecorderFixture::Target.prepend(RecorderFixture::Raising) rescue nil", binding, "/plugin/lib/plugin.rb")
+      RecorderFixture::Target.include(:not_a_module) rescue nil
 
       module RecorderFixture
         module Included; end
@@ -58,6 +76,8 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       puts JSON.generate(
         mixins: snapshot.mixin_actors.keys,
         early: snapshot.mixin_actors[["RecorderFixture::Target", :ancestor, "RecorderFixture::Early"]],
+        early_prepended: snapshot.mixin_actors[["RecorderFixture::Target", :ancestor, "RecorderFixture::EarlyPrepended"]],
+        raising: snapshot.mixin_actors[["RecorderFixture::Target", :ancestor, "RecorderFixture::Raising"]],
         module_ancestors: snapshot.classes.fetch("Module").ancestors,
         kernel_ancestors: snapshot.classes.fetch("Kernel").ancestors
       )
@@ -71,6 +91,9 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
     assert_includes result.fetch("mixins"), ["RecorderFixture::Unhashable", "ancestor", "RecorderFixture::Included"]
     refute_includes result.fetch("mixins"), ["RecorderFixture::Twin", "ancestor", "RecorderFixture::Included"]
     assert_equal ["(unknown)"], result.fetch("early")
+    assert_equal ["(unknown)", "-e"], result.fetch("early_prepended")
+    assert_equal ["-e", "/plugin/lib/plugin.rb"], result.fetch("raising")
+    refute_includes result.fetch("mixins"), [target, "ancestor", "RecorderFixture::Swapped"]
     refute_includes result.fetch("module_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
     refute_includes result.fetch("kernel_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
   end
