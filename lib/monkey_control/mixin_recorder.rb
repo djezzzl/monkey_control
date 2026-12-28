@@ -41,13 +41,13 @@ module MonkeyControl
     module ModuleHooks
       def include(*modules)
         result = super
-        MixinRecorder.record_mixin(self, modules, caller_locations(1, MIXIN_STACK_DEPTH))
+        MixinRecorder.record_mixin(self, modules, MixinRecorder.callers(MIXIN_STACK_DEPTH))
         result
       end
 
       def prepend(*modules)
         result = super
-        MixinRecorder.record_mixin(self, modules, caller_locations(1, MIXIN_STACK_DEPTH))
+        MixinRecorder.record_mixin(self, modules, MixinRecorder.callers(MIXIN_STACK_DEPTH))
         result
       end
 
@@ -56,7 +56,7 @@ module MonkeyControl
       def extend_object(object)
         result = super
         if MixinRecorder.extension_recorded?(object)
-          MixinRecorder.record_extension(object, self, caller_locations(1, MIXIN_STACK_DEPTH))
+          MixinRecorder.record_extension(object, self, MixinRecorder.callers(MIXIN_STACK_DEPTH))
         end
         result
       end
@@ -64,12 +64,12 @@ module MonkeyControl
       # Only the immediate caller is read up front; deeper frames are needed
       # only when another method_added hook runs first.
       def method_added(name)
-        MixinRecorder.record_method(self, :instance_method, name, caller_locations(1, 1).first)
+        MixinRecorder.record_method(self, :instance_method, name, MixinRecorder.callers(1).first)
         super
       end
 
       def singleton_method_added(name)
-        MixinRecorder.record_method(self, :singleton_method, name, caller_locations(1, 1).first)
+        MixinRecorder.record_method(self, :singleton_method, name, MixinRecorder.callers(1).first)
         super
       end
     end
@@ -115,6 +115,10 @@ module MonkeyControl
       end
 
       # Checked before reading the stack: other objects are never recorded.
+      # The frames above the calling hook. Captured here rather than in the hook
+      # so a module's own caller_locations is never invoked.
+      def callers(depth) = caller_locations(2, depth)
+
       def extension_recorded?(object)
         recording? && (Module === object || @global_objects.key?(object))
       end

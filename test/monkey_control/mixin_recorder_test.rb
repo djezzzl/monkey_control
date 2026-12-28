@@ -99,6 +99,12 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         alias_method :copied, :clamp
       end
 
+      class Stacked
+        def self.caller_locations = :own
+        include Comparable
+        def defined_after; end
+      end
+
       module Functions
         module_function
         define_method(:defined_function) { :called }
@@ -133,6 +139,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         define_method_result: Class.new { break define_method(:x) {} },
         refinement: "loud".shout,
         overridden_hash: Hasher.digest("ab"),
+        overridden_caller_locations: Stacked.caller_locations,
         refinement_include: refinement_include
       )
     RUBY
