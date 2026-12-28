@@ -155,8 +155,14 @@ Use the `gh` CLI for pull requests, review requests, and thread replies.
      resolve it.
    - **In doubt** about a finding or a product decision: **ask the human for a
      decision**. Do not guess.
-5. After material changes, re-request both reviews and repeat from step 3.
-6. The cycle is done only when both reviewers have no outstanding valid
-   findings, no review threads are unresolved, and CI is green on the final
-   head commit.
-7. **Never merge.** The human merges.
+5. Keep review proportionate. **Always fix** a finding that could hide a real
+   patch (a false negative) or change the application's behavior during a
+   scan. A finding that only adds an extra report in a rare or narrow case
+   already errs on the side of reporting; when fixing it costs more than it
+   gains, reply briefly (accepted, known limit, or declined), document the
+   limit if useful, and resolve the thread. Such replies need no new round.
+6. After material changes, re-request both reviews and repeat from step 3.
+7. The cycle is done when no reasonable findings remain (not when reviewers
+   have nothing left to say), no review threads are unresolved, and CI is
+   green on the final head commit.
+8. **Never merge.** The human merges.
