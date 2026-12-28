@@ -25,8 +25,11 @@ visibility and `module_function` behave exactly as in plain Ruby; its one
 hook, prepended to `Module`, is excluded from the scan.
 
 - A gem mixing a dependency's module into a class it owns (`extend T::Sig`)
-  is not reported. It stays reported if any other source mixed in the same
-  module, including through `singleton_class.include`.
+  is not reported. Every frame from the call up to the enclosing class,
+  module or file body must be the owner's, so another gem calling an owner
+  helper such as `Model.plugin(Foreign)` is still reported, as is any other
+  source mixing in the same module, including through
+  `singleton_class.include`.
 - A wrapper made from the `method_added` dispatch of the method's own
   declaration (a Sorbet `sig`) belongs to whoever declared the method, so the
   owner's `sig`s are not reported. Wrappers installed any other way, e.g. by a

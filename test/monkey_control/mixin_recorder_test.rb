@@ -166,7 +166,12 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       require "wrapper"
 
       module Owner
-        class Typed
+        class Base
+          # Lets callers mix modules in, as Sequel's or Roda's plugin does.
+          def self.plugin(mod) = include(mod)
+        end
+
+        class Typed < Base
           extend Wrapper::Sig
 
           sig
@@ -183,7 +188,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           def later = :later
         end
 
-        class Plain
+        class Plain < Base
           def plain = :plain
           def original = :original
           def restored = :restored
@@ -196,6 +201,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         class Plain
           singleton_class.include(Plugin::Extension)
           include Plugin::Chosen
+          plugin Plugin::ChosenThroughHelper
           def restored = :restored_again
         end
       end
@@ -204,6 +210,8 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       module Plugin
         module Extension; end
         module Chosen; end
+        module ChosenThroughHelper; end
+        module ThroughOwnerHelper; end
       end
 
       require "plugin/patches"
@@ -212,6 +220,14 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       Owner::Plain.extend(Plugin::Extension)
       Wrapper.wrap(Owner::Plain, :plain)
       Owner::Plain.alias_method(:restored, :original)
+      Owner::Plain.plugin(Plugin::ThroughOwnerHelper)
+
+      # Hides later definitions on Typed from the recorder, but not from Sig.
+      Owner::Base.define_singleton_method(:method_added) { |_name| }
+      class Owner::Typed
+        sig
+        def typed = :replaced
+      end
     RUBY
   }.freeze
 
@@ -229,7 +245,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         MonkeyControl::MixinRecorder.install
         %w[owner wrapper plugin].each { |name| $LOAD_PATH << File.join(Dir.pwd, name, "lib") }
         require "owner"
-        raise "wrapper broke the method" unless Owner::Typed.new.typed == :typed
+        raise "wrapper broke the method" unless Owner::Typed.new.typed == :replaced
 
         Spec = Struct.new(:name, :full_gem_path)
         attribution = MonkeyControl::SourceAttribution.new(
@@ -246,8 +262,11 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       RUBY
 
       assert_equal [
+        ["Owner::Base", "singleton_method", "method_added", "plugin"],
+        ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerHelper", "plugin"],
         ["Owner::Plain", "instance_method", "plain", "wrapper"],
-        ["Owner::Plain", "singleton_ancestor", "Plugin::Extension", "plugin"]
+        ["Owner::Plain", "singleton_ancestor", "Plugin::Extension", "plugin"],
+        ["Owner::Typed", "instance_method", "typed", "wrapper"]
       ], result
     end
   end

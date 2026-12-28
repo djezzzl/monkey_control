@@ -8,7 +8,8 @@ MonkeyControl reports what runtime reflection can prove and says `unknown` or
 [Actor evidence](detection.md#who-performed-a-change) covers only Ruby-level
 calls made after recording starts. Changes made earlier, directly by native
 code, or hidden by a `method_added` override that never calls `super` are
-attributed by location. A Ruby method copied with `alias_method`, the `alias`
+attributed by location. A mixin call more than 16 frames below its class,
+module or file body stays reported. A Ruby method copied with `alias_method`, the `alias`
 keyword or `define_method` keeps its original location's source, because the
 copying frame is often a shared helper acting for the owner (`class_attribute`).
 

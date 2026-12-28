@@ -17,6 +17,8 @@ module MonkeyControl
     SINGLETON_CLASS_P = Module.instance_method(:singleton_class?)
     ATTACHED_OBJECT = Class.instance_method(:attached_object)
     PREPEND = Module.instance_method(:prepend)
+    INSTANCE_METHOD = Module.instance_method(:instance_method)
+    SINGLETON_CLASS = Kernel.instance_method(:singleton_class)
 
     METHOD_HOOKS = %w[method_added singleton_method_added].freeze
     # Overrides of these methods forward to super; the code calling them is the actor.
@@ -29,7 +31,9 @@ module MonkeyControl
     # visibility changes, and methods a native extension defines while being
     # required would otherwise be credited to whoever required it.
     COPY_LABELS = %w[alias_method define_method define_singleton_method].freeze
-    MIXIN_STACK_DEPTH = 8
+    MIXIN_STACK_DEPTH = 16
+    # Stands for frames past MIXIN_STACK_DEPTH; it attributes to no source.
+    UNKNOWN_PATH = "(unknown)"
     # Deep enough for a signature library's redefinition nested in the
     # method_added dispatch of the declaration (Sorbet needs about 12 frames).
     METHOD_STACK_DEPTH = 32
@@ -70,12 +74,12 @@ module MonkeyControl
       end
     end
 
-    # The current definition of a method: its actor (path, line), whether the
-    # actor copied it (copy), the
+    # The current definition of a method (method, to tell whether it is still
+    # current): its actor (path, line), whether the actor copied it (copy), the
     # method_added dispatch it was made from (dispatch, until the declaration
     # it wraps is confirmed), the confirmed declaration site of the method it
     # wraps (declaration), and every actor since that declaration (wrappers).
-    Definition = Struct.new(:path, :line, :copy, :dispatch, :declaration, :wrappers)
+    Definition = Struct.new(:method, :path, :line, :copy, :dispatch, :declaration, :wrappers)
 
     @mixins = {ancestor: {}.compare_by_identity, singleton_ancestor: {}.compare_by_identity}
     @methods = {instance_method: {}.compare_by_identity, singleton_method: {}.compare_by_identity}
@@ -124,9 +128,10 @@ module MonkeyControl
           actor = frame
         end
 
-        if actor
+        method = actor && own_method((type == :singleton_method) ? SINGLETON_CLASS.bind_call(target) : target, name)
+        if method
           by_name = (@methods[type][target] ||= {})
-          by_name[name] = next_definition(by_name[name], actor, dispatch)
+          by_name[name] = next_definition(by_name[name], method, actor, dispatch)
         else
           @methods[type][target]&.delete(name)
         end
@@ -153,8 +158,9 @@ module MonkeyControl
       end
 
       # [class name, method type, method name] => {path:, copy:, declaration:, wrappers:}
-      # of current definitions that are copies or wrap a declaration. Two
-      # modules sharing a name give no evidence.
+      # of current definitions that are copies or wrap a declaration. Records
+      # replaced by a definition the hook never saw, and two modules sharing a
+      # name, give no evidence.
       def method_actors
         conflicts = {}
         @methods.each_with_object({}) do |(type, by_target), result|
@@ -162,8 +168,10 @@ module MonkeyControl
             target_name = module_name(target)
             next unless target_name
 
+            owner = (type == :singleton_method) ? SINGLETON_CLASS.bind_call(target) : target
             by_name.each do |name, definition|
               next unless definition.copy || definition.declaration
+              next unless own_method(owner, name) == definition.method
 
               key = [target_name, type, name]
               next if conflicts[key]
@@ -182,15 +190,20 @@ module MonkeyControl
 
       private
 
+      # A mixin call made from a helper (a `plugin` method) is the choice of
+      # whoever called that helper, so the actor is every frame from the call
+      # up to the nearest class, module or file body.
       def store_mixins(type, target, modules, locations, labels)
-        actor = locations.find { |location| !labels.include?(location.base_label) }
-        return unless actor
+        frames = locations.drop_while { |location| labels.include?(location.base_label) }
+        return if frames.empty?
 
-        path = path_of(actor)
+        body = frames.index { |location| location.base_label&.start_with?("<") }
+        actors = (body ? frames.first(body + 1) : frames).map { |location| path_of(location) }.uniq
+        actors << UNKNOWN_PATH unless body
         by_mixin = (@mixins[type][target] ||= {}.compare_by_identity)
         modules.each do |mixin|
           paths = (by_mixin[mixin] ||= [])
-          paths << path unless paths.include?(path)
+          paths.concat(actors - paths)
         end
       end
 
@@ -211,7 +224,7 @@ module MonkeyControl
       # method_added dispatch of a declaration keeps that declaration, in
       # whichever order the two callbacks arrive; later redefinitions keep it
       # only as part of the wrapper chain the policy then has to agree with.
-      def next_definition(current, actor, dispatch)
+      def next_definition(current, method, actor, dispatch)
         path = path_of(actor)
         line = actor.lineno
         copy = COPY_LABELS.include?(actor.base_label)
@@ -219,19 +232,29 @@ module MonkeyControl
           # The declaration's own callback arrived after its wrapper's.
           current.declaration = path
           current.dispatch = nil
+          current.method = method
           return current
         end
 
         if dispatch
           if current && current.dispatch.nil? && current.declaration.nil? && dispatch == [current.path, current.line]
-            return Definition.new(path, line, copy, nil, current.path, [path])
+            return Definition.new(method, path, line, copy, nil, current.path, [path])
           end
 
-          return Definition.new(path, line, copy, dispatch, nil, [path])
+          return Definition.new(method, path, line, copy, dispatch, nil, [path])
         end
-        return Definition.new(path, line, copy, nil, current.declaration, current.wrappers + [path]) if current&.declaration
+        return Definition.new(method, path, line, copy, nil, current.declaration, current.wrappers + [path]) if current&.declaration
 
-        Definition.new(path, line, copy, nil, nil, [path])
+        Definition.new(method, path, line, copy, nil, nil, [path])
+      end
+
+      # instance_method resolves through prepended modules; walk past them.
+      def own_method(mod, name)
+        method = INSTANCE_METHOD.bind_call(mod, name)
+        method = method.super_method until method.nil? || method.owner.equal?(mod)
+        method
+      rescue NameError
+        nil
       end
 
       def path_of(location)
