@@ -241,6 +241,22 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           end
         end
 
+        # Replaces its wrapper on first call, as Sorbet does.
+        module Lazy
+          def sig = @pending = true
+
+          def method_added(name)
+            if @pending && !(@pending = false)
+              original = instance_method(name)
+              define_method(name) do |*args, &block|
+                self.class.send(:define_method, name) { |*inner, &blk| original.bind_call(self, *inner, &blk) }
+                original.bind_call(self, *args, &block)
+              end
+            end
+            super
+          end
+        end
+
         # Wrap another method while handling a declaration on its line.
         module Sweeper
           def method_added(name)
@@ -332,6 +348,14 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           def swept = :swept; def trigger = :trigger # standard:disable Style/Semicolon
         end
 
+        class LazyTyped
+          extend Wrapper::Lazy
+
+          sig
+          def lazy = :lazy
+        end
+        LazyTyped.new.lazy
+
         class SweptFirst
           extend Wrapper::SweeperFirst
           def swept_first = :swept; def trigger_first = :trigger # standard:disable Style/Semicolon
@@ -375,6 +399,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       Owner::Typed.typed_method(:through_typed_helper) { :plugin }
       Owner::Later.later_method(:through_later_helper) { :plugin }
       Plugin::Laundry.method_added(Owner::Typed)
+      Wrapper.wrap(Owner::Typed.singleton_class, :class_typed)
       Owner::Later.singleton_class.prepend(Plugin::Injector)
 
       # Hides later definitions on Typed from the recorder, but not from Sig.
@@ -431,7 +456,8 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         ["Owner::SweptFirst", "instance_method", "swept_first", "wrapper"],
         ["Owner::Typed", "instance_method", "laundered", "plugin"],
         ["Owner::Typed", "instance_method", "through_typed_helper", "wrapper"],
-        ["Owner::Typed", "instance_method", "typed", "wrapper"]
+        ["Owner::Typed", "instance_method", "typed", "wrapper"],
+        ["Owner::Typed", "singleton_method", "class_typed", "wrapper"]
       ], result
     end
   end

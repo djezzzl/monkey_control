@@ -159,6 +159,7 @@ module MonkeyControl
           actor_index = frames.index { |location| !method_hook?(location) }
           actor = actor_index && frames[actor_index]
           dispatch = actor && dispatch_site(frames.drop(actor_index + 1))
+          chain = actor && frames.drop(actor_index)
         elsif COPY_LABELS.include?(label)
           actor = frame
         end
@@ -166,7 +167,10 @@ module MonkeyControl
         method = actor && own_method((type == :singleton_method) ? SINGLETON_CLASS.bind_call(target) : target, name)
         if method
           by_name = (@methods[type][track(target)] ||= {})
-          by_name[name] = next_definition(by_name[name], method, actor, dispatch)
+          current = by_name[name]
+          # Only a redefinition carrying a declaration needs the whole chain.
+          chain ||= caller_locations(2, METHOD_STACK_DEPTH) if current&.declaration && !dispatch
+          by_name[name] = next_definition(current, method, actor, dispatch, chain)
         else
           @methods[type][ID.bind_call(target)]&.delete(name)
         end
@@ -314,7 +318,7 @@ module MonkeyControl
       # has to agree with. A wrapper made after the declaration's callback
       # can't be told apart from one wrapping another method on the same line,
       # so it gets no declaration.
-      def next_definition(current, method, actor, dispatch)
+      def next_definition(current, method, actor, dispatch, chain)
         path = path_of(actor)
         line = actor.lineno
         copy = COPY_LABELS.include?(actor.base_label)
@@ -328,9 +332,26 @@ module MonkeyControl
         end
 
         return Definition.new(fingerprint(method), path, line, copy, dispatch, nil, [path]) if dispatch
-        return Definition.new(fingerprint(method), path, line, copy, nil, current.declaration, current.wrappers + [path]) if current&.declaration
+        if current&.declaration
+          wrappers = current.wrappers | rewrap_paths(chain, current.fingerprint)
+          return Definition.new(fingerprint(method), path, line, copy, nil, current.declaration, wrappers)
+        end
 
         Definition.new(fingerprint(method), path, line, copy, nil, nil, [path])
+      end
+
+      # A wrapper may replace itself when first called (Sorbet does): every
+      # frame from the redefinition up to the running wrapper's own block is
+      # an actor. Anything else, such as another source calling the wrapping
+      # library's helper, gets an unknown actor and so no declaration credit.
+      def rewrap_paths(chain, fingerprint)
+        path, line = fingerprint&.last
+        running = path && chain&.index do |location|
+          location.label.to_s.start_with?("block ") && location.path == path && location.lineno >= line
+        end
+        return [UNKNOWN_PATH] unless running
+
+        chain.first(running + 1).map { |location| path_of(location) }.uniq
       end
 
       # instance_method resolves through prepended modules; walk past them.
