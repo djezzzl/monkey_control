@@ -159,7 +159,8 @@ Use the `gh` CLI for pull requests, review requests, and thread replies.
    - **Detection code**: a finding is worth fixing only if it could hide a real
      patch (a false negative) or change application behavior during the scan.
      Decline anything else, such as an exotic case that only adds an extra
-     report, the same way.
+     report, the same way. This does not relax the code rules above (for
+     example, `check` never writes and attribution is never guessed).
    - **In doubt** about a finding or a product decision: **ask the human for a
      decision**. Do not guess.
 5. After material changes, re-request both reviews and repeat from step 3.
