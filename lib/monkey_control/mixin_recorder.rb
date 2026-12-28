@@ -199,11 +199,11 @@ module MonkeyControl
           id = track(mixin)
           paths = (by_mixin[id] ||= [])
           # Occurrences already there beyond those recorded calls left have an
-          # unknown maker. A call that added nothing to an absent module (it
-          # raised or skipped super) leaves nothing to attribute.
-          if before[id] > counts[id] && !paths.include?(UNKNOWN_PATH)
-            paths << UNKNOWN_PATH
-          end
+          # unknown maker, as does any copy beyond the one a call adds itself
+          # (a callback calling prepend_features directly). A call that added
+          # nothing to an absent module leaves nothing to attribute.
+          unrecorded = before[id] > counts[id] || (added.key?(id) && added[id] - before[id] > 1)
+          paths << UNKNOWN_PATH if unrecorded && !paths.include?(UNKNOWN_PATH)
           next unless added.key?(id)
 
           paths.concat(actors - paths)

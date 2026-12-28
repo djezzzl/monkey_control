@@ -253,6 +253,11 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         module Sig; end
         module Wrap; end
         module Twice; end
+
+        # Also prepends itself, bypassing the hooks, whenever it is included.
+        module SelfPrepending
+          def self.included(base) = prepend_features(base)
+        end
       end
     RUBY
     "owner/lib/owner.rb" => <<~RUBY,
@@ -310,6 +315,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
 
         class Plain
           include Dep::Twice, Dep::Twice
+          include Dep::SelfPrepending
         end
       end
 
@@ -384,6 +390,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         ["Owner::Later", "ancestor", "Plugin::Sneaky", "plugin"],
         ["Owner::Later", "singleton_ancestor", "Plugin::Injector", "plugin"],
         ["Owner::Later", "singleton_ancestor", "Plugin::SneakyExtension", "plugin"],
+        ["Owner::Plain", "ancestor", "Dep::SelfPrepending", "dep"],
         ["Owner::Plain", "ancestor", "Dep::Twice", "dep"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerBlock", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerHelper", "plugin"],
