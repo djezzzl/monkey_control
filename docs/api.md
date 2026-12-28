@@ -38,7 +38,7 @@ That is exactly what `check --format json` does, and `check`, `review` and
 - `Evaluation.capture_snapshot` captures this process's runtime. Treat the
   snapshot as opaque, and use it only in the same process and MonkeyControl
   version. Its first call also starts
-  [recording who performs](detection.md#who-performed-a-change) later changes.
+  [recording who performs](detection.md#who-performed-a-change) later mixins.
 - `diagnostics` also receives change-tracking notices for the evaluated
   snapshot; for those, any object responding to `puts` works.
 - A snapshot records classes, their methods, mixins and source locations.

@@ -19,32 +19,19 @@ See [known limits](known-limits.md) for what runtime reflection cannot see.
 ## Who performed a change
 
 From just before boot, MonkeyControl also records which code called
-`include`, `prepend` or `extend`, and reads the call stack of `method_added`
-callbacks. It never wraps `define_method`, `alias_method` or `def`, so
-visibility and `module_function` behave exactly as in plain Ruby; its one
-hook, prepended to `Module`, is excluded from the scan.
+`include`, `prepend` or `extend`. Its one hook, prepended to `Module`, calls
+the original first and returns its result, and is excluded from the scan.
 
-- A gem mixing a dependency's module into a class it owns (`extend T::Sig`)
-  is not reported. Every frame from the call up to the enclosing class,
-  module or file body must be the owner's, so another gem calling an owner
-  helper such as `Model.plugin(Foreign)` is still reported, as is any other
-  source mixing in the same module, including through
-  `singleton_class.include`. A block counts as the code that runs it, so an
-  owner's `include` inside another gem's hook (`ActiveSupport.on_load`) is
-  reported too.
-- A wrapper made from the `method_added` dispatch of the method's own
-  declaration (a Sorbet `sig`) belongs to whoever declared the method with
-  `def`, so the owner's `sig`s are not reported. A `define_method` body may
-  be anyone's block, so its wrapper is not credited. A wrapper may replace
-  itself from inside its own block when first called, as Sorbet's does.
-  Wrappers installed any other way, e.g. by a plugin the owner merely
-  requires or calling the wrapping library's helper, keep their location's
-  source.
-- A native method on a core class copied with `alias_method` or
-  `define_method` is attributed to the copying source instead of
-  `native-extension`.
+A gem mixing a dependency's module into a class it owns (`extend T::Sig`) is
+not reported. Every frame from the call up to the enclosing class, module or
+file body must be the owner's, so another gem calling an owner helper such as
+`Model.plugin(Foreign)` is still reported, as is any other source mixing in
+the same module, including through `singleton_class.include`. A block counts
+as the code that runs it, so an owner's `include` inside another gem's hook
+(`ActiveSupport.on_load`) is reported too.
 
-Anything without such evidence is attributed by location, as before.
+Methods are always attributed by location. Mixins without such evidence are
+attributed by the mixed-in module's owner, as before.
 `Evaluation.capture_snapshot` starts recording only when first called.
 
 ## Global objects

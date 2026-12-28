@@ -82,9 +82,9 @@ module MonkeyControl
       end
     end
 
-    def method_patches(entry, type, methods, owner, recorded: true)
+    def method_patches(entry, type, methods, owner)
       methods.filter_map do |name, location|
-        source = @provenance.method_source(entry.name, type, name, location, recorded: recorded)
+        source = @provenance.method_source(entry.name, type, name, location)
         next if owner.same_party?(source)
 
         Patch.new(class_name: entry.name, type: type, name: name, source: source, location: location)
@@ -113,7 +113,7 @@ module MonkeyControl
     # one by one.
     def anonymous_mixin_patches(entry, owner)
       entry.anonymous_mixin_methods.flat_map do |type, methods|
-        method_patches(entry, type, methods, owner, recorded: false)
+        method_patches(entry, type, methods, owner)
       end
     end
 

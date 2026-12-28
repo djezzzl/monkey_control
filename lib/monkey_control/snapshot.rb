@@ -40,30 +40,14 @@ module MonkeyControl
       end
     end
 
-    # Who performed a method's current definition (see MixinRecorder): the
-    # actor's path, whether it copied an existing method (alias_method,
-    # define_method), the declaration site of the method it wraps when it was
-    # made from that declaration's method_added dispatch, and every actor
-    # path since that declaration.
-    MethodActor = Data.define(:path, :copy, :declaration, :wrappers) do
-      def initialize(path:, copy: false, declaration: nil, wrappers: [path])
-        super(path: path.dup.freeze, copy: copy, declaration: declaration&.dup&.freeze,
-              wrappers: wrappers.map { |wrapper| wrapper.dup.freeze }.freeze)
-      end
-    end
-
     # mixin_actors: [class name, mixin type, module name] => paths of the code
-    # that mixed the module in. method_actors: [class name, method type,
-    # method name] => MethodActor.
-    attr_reader :classes, :mixin_actors, :method_actors
+    # that mixed the module in (see MixinRecorder).
+    attr_reader :classes, :mixin_actors
 
-    def initialize(classes:, mixin_actors: {}, method_actors: {})
+    def initialize(classes:, mixin_actors: {})
       @classes = classes.freeze
       @mixin_actors = mixin_actors.to_h do |identity, paths|
         [frozen_identity(identity), paths.map { |path| path.dup.freeze }.freeze]
-      end.freeze
-      @method_actors = method_actors.to_h do |identity, actor|
-        [frozen_identity(identity), actor.is_a?(MethodActor) ? actor : MethodActor.new(**actor)]
       end.freeze
       freeze
     end

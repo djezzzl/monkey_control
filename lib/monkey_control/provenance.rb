@@ -29,29 +29,11 @@ module MonkeyControl
       @owners.fetch(class_name) { @owners[class_name] = compute_owner(class_name) }
     end
 
-    # A method belongs to whoever wrote the code at its location, except where
-    # the recorder saw who made its current definition (recorded: false for
-    # methods of anonymous mixins, which it cannot key):
-    # - a wrapper the wrapping library made from the method_added dispatch of
-    #   the method's declaration (a Sorbet `sig`), or later rewrapped or
-    #   restored, belongs to the declarer;
-    # - a native method on a core class that Ruby code copied (alias_method,
-    #   define_method) belongs to the copier rather than to an unnamed native
-    #   extension.
-    # A copied Ruby method keeps its location: the copier is often a shared
-    # helper acting for the owner (class_attribute), not the decision maker.
-    def method_source(class_name, type, name, location, recorded: true)
+    def method_source(class_name, type, name, location)
       return owner_of(class_name) if @pristine.method?(class_name, type, name, location)
+      return @attribution.source_for(location.first) if location
 
-      actor = recorded ? @snapshot.method_actors[[class_name, type, name]] : nil
-      unless location
-        source = native_method_source(class_name)
-        copier = actor&.copy && actor_source(actor.path)
-        return (source.native_extension? && copier) || source
-      end
-
-      source = @attribution.source_for(location.first)
-      declaration_source(actor, source) || source
+      native_method_source(class_name)
     end
 
     # Owner-made only when every recorded call site belongs to the owner.
@@ -93,26 +75,6 @@ module MonkeyControl
 
     def current_visibility(class_name, type, name)
       @snapshot.classes[class_name]&.method_visibilities&.fetch(type, {})&.[](name)
-    end
-
-    # The declarer of a wrapped method, when the wrapper and every later
-    # redefinition came from one library, and the code is that library's
-    # wrapper or the declared method it restored.
-    def declaration_source(actor, source)
-      return nil if actor&.declaration.nil?
-
-      wrappers = actor.wrappers.map { |path| @attribution.source_for(path) }.uniq
-      return nil unless wrappers.one? && !wrappers.first.unknown?
-
-      declarer = actor_source(actor.declaration)
-      declarer if declarer && (source.same_party?(wrappers.first) || source.same_party?(declarer))
-    end
-
-    # A single recorded frame names the actor. Ruby's own <internal:...>
-    # frames can run a foreign proc, so they never count as one.
-    def actor_source(path)
-      source = @attribution.source_for(path)
-      source unless source.unknown? || source.core?
     end
 
     def compute_owner(class_name)

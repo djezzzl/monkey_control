@@ -5,13 +5,11 @@ MonkeyControl reports what runtime reflection can prove and says `unknown` or
 
 ## Who performed a change
 
-[Actor evidence](detection.md#who-performed-a-change) covers only Ruby-level
-calls made after recording starts, in the main Ractor. Changes made earlier,
-in another Ractor, directly by native code, or hidden by a `method_added`
-override that never calls `super` are attributed by location. A mixin call more than 16 frames below its class,
-module or file body stays reported. A Ruby method copied with `alias_method`, the `alias`
-keyword or `define_method` keeps its original location's source, because the
-copying frame is often a shared helper acting for the owner (`class_attribute`).
+[Mixin caller evidence](detection.md#who-performed-a-change) covers only
+Ruby-level `include`, `prepend` and `extend` calls made after recording starts,
+in the main Ractor. Mixins made earlier, in another Ractor or directly by native
+code stay reported, as does a mixin call more than 16 frames below its class,
+module or file body. Method definitions are not recorded.
 
 ## Boot-time scan only
 
@@ -30,16 +28,13 @@ are invisible.
 
 Static type files (RBI, RBS and Tapioca output such as `sorbet/rbi/gems`,
 `dsl` and `shims`) are never loaded at runtime, so they are never reported.
-`sorbet-runtime` is recognized at runtime: a gem's own `extend T::Sig` and
-`sig`'d methods on classes it owns are not reported, and a `sig`'d method a
-gem adds to a core class is reported under that gem. This relies on Sorbet
-redefining the method from the declaration's `method_added` dispatch; a gem
-that boots before recording starts, a method declared with `define_method`
-rather than `def`, or a wrapper rewritten by another source falls back to the
-`sorbet-runtime` attribution. So does a `sig`'d method whose wrapper is first
-replaced through a Sorbet helper (`T::Utils.signature_for_method`) rather than
-by calling it. Other wrapping libraries get the same credit only if they wrap
-before calling `super` in `method_added`, as Sorbet does.
+With `sorbet-runtime`, a gem's own `extend T::Sig` on a class it owns is not
+reported. Its `sig`'d methods still are: Sorbet replaces each one with a wrapper
+defined in `sorbet-runtime`, so the method is reported with that wrapper as its
+source, and on a core class under `sorbet-runtime` rather than the gem that wrote
+it. Sorbet's API can name the original method, but only by running the `sig`
+block, which can raise, autoload application code and redefine the method, so
+MonkeyControl does not call it.
 
 ## Refinements
 
