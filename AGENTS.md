@@ -154,8 +154,8 @@ Use the `gh` CLI for pull requests, review requests, and thread replies.
    - **Invalid**: reply with evidence (code, tests, docs) explaining why, and
      resolve it.
    - **Not worth fixing**: a very rare or narrow edge case whose fix costs more
-     than it gains. Reply briefly with the reason (or record it in the feature's
-     known limits) and resolve it.
+     than it gains. Reply briefly with the reason and resolve it; if users could
+     hit it, also record it in [known limits](docs/known-limits.md).
    - **Detection code**: a finding is worth fixing only if it could hide a real
      patch (a false negative) or change application behavior during the scan.
      Decline anything else, such as an exotic case that only adds an extra
