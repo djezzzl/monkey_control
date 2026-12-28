@@ -1287,6 +1287,11 @@ entries:
   source_gem: actiontext
   source_location:
 - class: ActionController::Base::HelperMethods
+  type: ancestor
+  name: Importmap::ImportmapTagsHelper
+  source_gem: importmap-rails
+  source_location:
+- class: ActionController::Base::HelperMethods
   type: instance_method
   name: hotwire_native_app?
   source_gem: turbo-rails
@@ -2919,6 +2924,11 @@ entries:
   source_location:
   - gems/activesupport-7.2.4/lib/active_support/configurable.rb
   - 116
+- class: ActionMailer::Base::HelperMethods
+  type: ancestor
+  name: ActionMailer::MailHelper
+  source_gem: actionmailer
+  source_location:
 - class: ActionMailer::Base::HelperMethods
   type: ancestor
   name: ActionText::ContentHelper
