@@ -96,6 +96,7 @@ module MonkeyControl
     @global_objects = {}.compare_by_identity
     @installed = false
     @failed = false
+    @latest_declaration = nil
 
     class << self
       def install
@@ -167,8 +168,11 @@ module MonkeyControl
         if method
           by_name = (@methods[type][track(target)] ||= {})
           by_name[name] = next_definition(by_name[name], method, actor, dispatch)
+          # A dispatch's wrapper can only wrap the declaration being dispatched.
+          @latest_declaration = by_name[name] unless dispatch
         else
           @methods[type][ID.bind_call(target)]&.delete(name)
+          @latest_declaration = nil
         end
       rescue
         fail_closed
@@ -196,7 +200,6 @@ module MonkeyControl
         result = {}
         return result if @failed
 
-        conflicts = {}
         each_named_module do |mod, target_name|
           @methods.each do |type, by_target|
             owner = (type == :singleton_method) ? SINGLETON_CLASS.bind_call(mod) : mod
@@ -204,15 +207,7 @@ module MonkeyControl
               next unless definition.copy || definition.declaration
               next unless fingerprint(own_method(owner, name)) == definition.fingerprint
 
-              key = [target_name, type, name]
-              next if conflicts[key]
-
-              if result.key?(key)
-                conflicts[key] = true
-                result.delete(key)
-                next
-              end
-              result[key] = {path: definition.path, copy: definition.copy,
+              result[[target_name, type, name]] = {path: definition.path, copy: definition.copy,
                              declaration: definition.declaration, wrappers: definition.wrappers}
             end
           end
@@ -290,11 +285,15 @@ module MonkeyControl
         end
       end
 
+      # A replaced constant can leave its old module alive under the same name;
+      # such a name gets no evidence, as either module's could be the other's.
       def each_named_module
+        by_name = Hash.new { |hash, name| hash[name] = [] }
         ObjectSpace.each_object(Module) do |mod|
           name = module_name(mod)
-          yield mod, name if name
+          by_name[name] << mod if name
         end
+        by_name.each { |name, mods| yield mods.first, name if mods.one? }
       end
 
       # The hook method itself, not a block written in it: such a block, like a
@@ -330,7 +329,8 @@ module MonkeyControl
         end
 
         if dispatch
-          if current && !current.copy && current.dispatch.nil? && current.declaration.nil? && dispatch == [current.path, current.line]
+          if current&.equal?(@latest_declaration) && !current.copy && current.dispatch.nil? && current.declaration.nil? &&
+              dispatch == [current.path, current.line]
             return Definition.new(fingerprint(method), path, line, copy, nil, current.path, [path])
           end
 

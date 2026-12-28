@@ -39,6 +39,10 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         end
       end
       ENV.extend(RecorderFixture::Extended)
+      RecorderFixture::Twin = Class.new { include RecorderFixture::Included }
+      OLD_TWIN = RecorderFixture::Twin
+      RecorderFixture.send(:remove_const, :Twin)
+      class RecorderFixture::Twin; end
       class RecorderFixture::Unhashable
         def self.hash = raise("not hashable")
         # Raises during boot only; the scan itself compares modules.
@@ -68,6 +72,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
     assert_equal ["-e", true], methods.fetch("#{target} instance_method aliased_by_method")
     assert_equal ["-e", true], methods.fetch("#{target} singleton_method singleton_defined")
     assert_equal ["-e", true], methods.fetch("RecorderFixture::Unhashable instance_method defined_by_method")
+    refute_includes result.fetch("mixins"), ["RecorderFixture::Twin", "ancestor", "RecorderFixture::Included"]
     refute_includes result.fetch("module_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
     refute_includes result.fetch("kernel_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
   end
@@ -236,6 +241,14 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           end
         end
 
+        # Wraps another method while handling a declaration on its line.
+        module Sweeper
+          def method_added(name)
+            super
+            Wrapper.wrap(self, :swept) if name == :trigger
+          end
+        end
+
         module SuperFirst
           def sig = @pending = true
 
@@ -306,6 +319,11 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         end
 
         module Helpers; end
+
+        class Swept
+          extend Wrapper::Sweeper
+          def swept = :swept; def trigger = :trigger # standard:disable Style/Semicolon
+        end
 
         class Later
           include Helpers
@@ -396,6 +414,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerOperator", "plugin"],
         ["Owner::Plain", "instance_method", "plain", "wrapper"],
         ["Owner::Plain", "singleton_ancestor", "Plugin::Extension", "plugin"],
+        ["Owner::Swept", "instance_method", "swept", "wrapper"],
         ["Owner::Typed", "instance_method", "laundered", "plugin"],
         ["Owner::Typed", "instance_method", "through_typed_helper", "wrapper"],
         ["Owner::Typed", "instance_method", "typed", "wrapper"]
