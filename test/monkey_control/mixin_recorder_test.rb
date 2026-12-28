@@ -174,6 +174,18 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         e.message
       end
 
+      # An alias chain around the hooked methods, set up after install.
+      class Module
+        alias_method :chained_include, :include
+        def include(*mods) = ($calls << [:chained, mods.size]) && chained_include(*mods)
+        alias_method :chained_prepend, :prepend
+        def prepend(*mods) = chained_prepend(*mods)
+        alias_method :chained_extend_object, :extend_object
+        private def extend_object(object) = chained_extend_object(object)
+      end
+      chained = Class.new { include Comparable; prepend Module.new }
+      chained_object = Object.new.extend(Module.new)
+
       puts JSON.generate(
         calls: $calls,
         host_ancestors: Host.ancestors.first(4).map(&:name),
@@ -187,7 +199,9 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         overridden_hash: Hasher.hash("ab"),
         overridden_caller_locations: Stacked.caller_locations,
         module_case_calls: $module_case_calls,
-        refinement_include: refinement_include
+        refinement_include: refinement_include,
+        chained_ancestors: chained.ancestors.size,
+        chained_extended: chained_object.singleton_class.ancestors.size
       )
     RUBY
 

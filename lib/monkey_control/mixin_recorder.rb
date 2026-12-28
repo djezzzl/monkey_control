@@ -27,11 +27,20 @@ module MonkeyControl
     # Stands for frames past MIXIN_STACK_DEPTH; it attributes to no source.
     UNKNOWN_PATH = "(unknown)"
 
+    # An alias of a hooked method taken after install (an alias chain around
+    # Module#include) captures the hook, and super from it would re-enter the
+    # chain's replacement forever. Called by another name, a hook calls the
+    # method Module had at install, which such an alias would otherwise hold.
+    # (__callee__ is the one implicit call: bound, it names bind_call.)
     module ModuleHooks
       # Records in ensure: a raising callback can follow the insertion.
       def include(*modules)
         before = MixinRecorder.ancestry(self)
-        super
+        if __callee__ == :include
+          super
+        else
+          MixinRecorder.original(:include).bind_call(self, *modules)
+        end
       ensure
         MixinRecorder.record_mixin(self, modules, before, :included, MixinRecorder.callers(MIXIN_STACK_DEPTH))
       end
@@ -39,7 +48,11 @@ module MonkeyControl
       # Records in ensure: a raising callback can follow the insertion.
       def prepend(*modules)
         before = MixinRecorder.ancestry(self)
-        super
+        if __callee__ == :prepend
+          super
+        else
+          MixinRecorder.original(:prepend).bind_call(self, *modules)
+        end
       ensure
         MixinRecorder.record_mixin(self, modules, before, :prepended, MixinRecorder.callers(MIXIN_STACK_DEPTH))
       end
@@ -47,11 +60,14 @@ module MonkeyControl
       private
 
       def extend_object(object)
-        return super unless MixinRecorder.extension_recorded?(object)
+        aliased = __callee__ != :extend_object
+        unless MixinRecorder.extension_recorded?(object)
+          return aliased ? MixinRecorder.original(:extend_object).bind_call(self, object) : super
+        end
 
         begin
           before = MixinRecorder.ancestry(object, singleton: true)
-          super
+          aliased ? MixinRecorder.original(:extend_object).bind_call(self, object) : super
         ensure
           MixinRecorder.record_extension(object, self, before, MixinRecorder.callers(MIXIN_STACK_DEPTH))
         end
@@ -86,6 +102,7 @@ module MonkeyControl
 
         require_relative "scanner"
         Scanner::GLOBAL_OBJECTS.each_value { |object| @global_objects[object.call] = true }
+        @originals = %i[include prepend extend_object].to_h { |name| [name, Module.instance_method(name)] }.freeze
         PREPEND.bind_call(Module, ModuleHooks)
         @installed = true
       end
@@ -93,6 +110,8 @@ module MonkeyControl
       def installed?
         @installed
       end
+
+      def original(name) = @originals.fetch(name)
 
       def hook_module?(mod)
         ModuleHooks.equal?(mod)
