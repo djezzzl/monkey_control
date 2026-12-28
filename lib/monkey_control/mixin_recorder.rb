@@ -25,10 +25,6 @@ module MonkeyControl
     MAIN_RACTOR = Ractor.current
 
     METHOD_HOOKS = %w[method_added singleton_method_added].freeze
-    # Overrides of these methods forward to super; the code calling them is the actor.
-    INCLUDE_LABELS = %w[include].freeze
-    PREPEND_LABELS = %w[prepend].freeze
-    EXTEND_LABELS = %w[extend_object extend].freeze
     # A copied method keeps its original location, so it is credited to the
     # code that copied it, but only through these explicit calls: the alias
     # keyword looks like def on the stack, module_function copies are
@@ -45,13 +41,13 @@ module MonkeyControl
     module ModuleHooks
       def include(*modules)
         result = super
-        MixinRecorder.record_mixin(self, modules, caller_locations(1, MIXIN_STACK_DEPTH), INCLUDE_LABELS)
+        MixinRecorder.record_mixin(self, modules, caller_locations(1, MIXIN_STACK_DEPTH))
         result
       end
 
       def prepend(*modules)
         result = super
-        MixinRecorder.record_mixin(self, modules, caller_locations(1, MIXIN_STACK_DEPTH), PREPEND_LABELS)
+        MixinRecorder.record_mixin(self, modules, caller_locations(1, MIXIN_STACK_DEPTH))
         result
       end
 
@@ -123,13 +119,13 @@ module MonkeyControl
         recording? && (Module === object || @global_objects.key?(object))
       end
 
-      def record_mixin(target, modules, locations, labels)
+      def record_mixin(target, modules, locations)
         return unless recording?
 
         if SINGLETON_CLASS_P.bind_call(target)
-          store_mixins(:singleton_ancestor, ATTACHED_OBJECT.bind_call(target), modules, locations, labels)
+          store_mixins(:singleton_ancestor, ATTACHED_OBJECT.bind_call(target), modules, locations)
         else
-          store_mixins(:ancestor, target, modules, locations, labels)
+          store_mixins(:ancestor, target, modules, locations)
         end
       rescue
         fail_closed
@@ -138,7 +134,7 @@ module MonkeyControl
       def record_extension(object, mod, locations)
         return unless recording?
 
-        store_mixins(:singleton_ancestor, object, [mod], locations, EXTEND_LABELS)
+        store_mixins(:singleton_ancestor, object, [mod], locations)
       rescue
         fail_closed
       end
@@ -234,10 +230,10 @@ module MonkeyControl
       end
 
       # A mixin call made from a helper (a `plugin` method) is the choice of
-      # whoever called that helper, so the actor is every frame from the call
-      # up to the nearest class, module or file body.
-      def store_mixins(type, target, modules, locations, labels)
-        frames = locations.drop_while { |location| labels.include?(location.base_label) }
+      # whoever called that helper, and an include override can add modules of
+      # its own, so the actor is every frame from the hook up to the nearest
+      # class, module or file body.
+      def store_mixins(type, target, modules, frames)
         return if frames.empty?
 
         body = frames.index { |location| location.base_label&.start_with?("<") }

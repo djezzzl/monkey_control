@@ -276,6 +276,12 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           plugin Plugin::ChosenThroughHelper
           def restored = :restored_again
         end
+
+        module Helpers; end
+
+        class Later
+          include Helpers
+        end
       end
     RUBY
     "plugin/lib/plugin.rb" => <<~RUBY,
@@ -284,6 +290,12 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         module Chosen; end
         module ChosenThroughHelper; end
         module ThroughOwnerHelper; end
+        module Injected; end
+
+        # Adds its own module to whatever the class includes.
+        module Injector
+          def include(*modules) = super(*modules, Injected)
+        end
       end
 
       require "plugin/patches"
@@ -293,6 +305,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       Wrapper.wrap(Owner::Plain, :plain)
       Owner::Plain.alias_method(:restored, :original)
       Owner::Plain.plugin(Plugin::ThroughOwnerHelper)
+      Owner::Later.singleton_class.prepend(Plugin::Injector)
 
       # Hides later definitions on Typed from the recorder, but not from Sig.
       Owner::Base.define_singleton_method(:method_added) { |_name| }
@@ -335,6 +348,8 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
 
       assert_equal [
         ["Owner::Base", "singleton_method", "method_added", "plugin"],
+        ["Owner::Later", "ancestor", "Plugin::Injected", "plugin"],
+        ["Owner::Later", "singleton_ancestor", "Plugin::Injector", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerHelper", "plugin"],
         ["Owner::Plain", "instance_method", "plain", "wrapper"],
         ["Owner::Plain", "singleton_ancestor", "Plugin::Extension", "plugin"],
