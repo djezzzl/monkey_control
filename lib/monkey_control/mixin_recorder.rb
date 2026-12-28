@@ -96,7 +96,7 @@ module MonkeyControl
 
       # Checked before reading the stack: other objects are never recorded.
       def extension_recorded?(object)
-        recording? && (Module === object || @global_objects.key?(object))
+        recording? && (IS_A.bind_call(Module, object) || @global_objects.key?(object))
       end
 
       # How often each module (by id) appears in the target's own part of its
@@ -182,7 +182,7 @@ module MonkeyControl
       # the recorder may not have seen (before install, from native code, or
       # through append_features), so an unrecorded one gets an unknown actor.
       def store_mixins(type, target, modules, before, added, frames)
-        return unless Module === target || @global_objects.key?(target)
+        return unless IS_A.bind_call(Module, target) || @global_objects.key?(target)
 
         # The recorder's own hook frames, and the C frames they call, carry this
         # file's path whenever a mixin runs inside another mixin's callback.

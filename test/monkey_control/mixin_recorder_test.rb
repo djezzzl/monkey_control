@@ -133,6 +133,12 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         include Comparable
       end
 
+      class << Module
+        # Only answers as Ruby does; any call to it changes the result below.
+        def ===(other) = ($module_case_calls = ($module_case_calls || 0) + 1) && super
+      end
+      $module_case_calls = 0
+
       class Stacked
         def self.caller_locations = :own
         def self.hash = raise("not hashable")
@@ -170,6 +176,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         refinement: "loud".shout,
         overridden_hash: Hasher.hash("ab"),
         overridden_caller_locations: Stacked.caller_locations,
+        module_case_calls: $module_case_calls,
         refinement_include: refinement_include
       )
     RUBY
