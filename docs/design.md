@@ -1,7 +1,9 @@
 # Design rationale
 
 Why MonkeyControl decides what a patch is the way it does. For what is
-reported, see [what is detected](detection.md).
+reported, see [what is detected](detection.md). A proposed replacement,
+judging patches by what Ruby dispatches to, is under review in
+[behavior model](behavior-model.md).
 
 ## A patch is a change by someone else
 
