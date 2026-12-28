@@ -32,7 +32,9 @@ module MonkeyControl
         # Approved too, for evaluations without caller evidence (a snapshot
         # captured after boot).
         result.owner_mixins.each do |patch|
-          next unless config.preset == "current" || baseline.allowed?(patch.class_name, patch.type, patch.name, patch.source.key)
+          identity = [patch.class_name, patch.type, patch.name, patch.source.key]
+          next if todolist.present?(*identity) || allowlist.allowed?(*identity)
+          next unless config.preset == "current" || baseline.allowed?(*identity)
 
           allowlist.add(gem: patch.source.key, class_name: patch.class_name, type: patch.type,
             name: patch.name, source_location: nil, origin: origin)

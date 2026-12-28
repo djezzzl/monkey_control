@@ -257,6 +257,19 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
     assert_equal run_ruby(script), run_ruby(script.sub("ARGV.first", '"install"'))
   end
 
+  def test_concurrent_installs_wrap_once
+    result = run_ruby(<<~RUBY)
+      require "json"
+      require "monkey_control/mixin_recorder"
+      8.times.map { Thread.new { MonkeyControl::MixinRecorder.install } }.each(&:join)
+      klass = Class.new { include Comparable }
+      original = Module.instance_method(:__monkey_control_original_include).source_location
+      puts JSON.generate([klass.include?(Comparable), original])
+    RUBY
+
+    assert_equal [true, nil], result
+  end
+
   def test_other_ractors_mix_in_unrecorded
     result = run_ruby(<<~RUBY)
       require "json"

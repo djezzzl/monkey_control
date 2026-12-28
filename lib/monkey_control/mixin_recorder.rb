@@ -86,11 +86,24 @@ module MonkeyControl
     @recorded = 0
     @global_objects = {}.compare_by_identity
     @installed = false
+    @install_lock = Thread::Mutex.new
     @failed = false
 
     class << self
+      # Serialized: a second wrapping would save the first wrapper as the
+      # original and recurse. Wrappers already in Module (another copy of
+      # this code) count as installed.
       def install
+        @install_lock.synchronize { install_once }
+      end
+
+      def installed?
+        @installed
+      end
+
+      private def install_once
         return if @installed
+        return @installed = true if Module.private_method_defined?(ORIGINALS.fetch(:include), false)
 
         require_relative "scanner"
         Scanner::GLOBAL_OBJECTS.each_value { |object| @global_objects[object.call] = true }
@@ -112,10 +125,6 @@ module MonkeyControl
           Module.send(visibility, name)
         end
         @installed = true
-      end
-
-      def installed?
-        @installed
       end
 
       # The aliases install adds to Module, which are not the application's.
