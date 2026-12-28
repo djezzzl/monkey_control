@@ -299,7 +299,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         end
 
         class Plain
-          include Dep::Twice
+          include Dep::Twice, Dep::Twice
         end
       end
 

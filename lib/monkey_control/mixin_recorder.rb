@@ -195,24 +195,29 @@ module MonkeyControl
         target_id = track(target)
         by_mixin = (@mixins[type][target_id] ||= {})
         counts = (@counts[type][target_id] ||= Hash.new(0))
-        modules.each do |mixin|
+        modules.uniq { |mixin| ID.bind_call(mixin) }.each do |mixin|
           id = track(mixin)
           paths = (by_mixin[id] ||= [])
-          # An occurrence already there without a record has an unknown maker.
-          paths << UNKNOWN_PATH if paths.empty? && (before[id] > 0 || !added.key?(id))
+          # Occurrences already there beyond those recorded calls left have an
+          # unknown maker, as does a no-op call nothing was recorded for.
+          if before[id] > counts[id] || (paths.empty? && !added.key?(id))
+            paths << UNKNOWN_PATH unless paths.include?(UNKNOWN_PATH)
+          end
           next unless added.key?(id)
 
           paths.concat(actors - paths)
-          counts[id] += added[id]
+          # The count after the call, so a module added by a nested recorded
+          # call, or listed twice, is not counted twice.
+          counts[id] = added[id]
         end
       end
 
-      # Module id => occurrences the call added.
+      # Module id => its occurrences after the call, for those it added.
       def added_modules(target, modules, before)
         after = ancestry(target)
         modules.each_with_object({}) do |mixin, added|
           id = ID.bind_call(mixin)
-          added[id] = after[id] - before[id] if after && after[id] > before[id]
+          added[id] = after[id] if after && after[id] > before[id]
         end
       end
 
