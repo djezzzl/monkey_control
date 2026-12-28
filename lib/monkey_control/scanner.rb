@@ -191,6 +191,8 @@ module MonkeyControl
       names += PRIVATE_INSTANCE_METHODS.bind_call(mod, false) if private
 
       names.each_with_object({}) do |name, h|
+        next if MixinRecorder.own_method?(mod, name)
+
         h[name] = own_definition(mod, name)&.source_location
       rescue NameError => e
         raise if e.is_a?(NoMethodError)
@@ -233,7 +235,9 @@ module MonkeyControl
         protected: PROTECTED_INSTANCE_METHODS,
         private: PRIVATE_INSTANCE_METHODS
       }.each_with_object({}) do |(visibility, reflector), result|
-        reflector.bind_call(mod, false).each { |name| result[name] = visibility }
+        reflector.bind_call(mod, false).each do |name|
+          result[name] = visibility unless MixinRecorder.own_method?(mod, name)
+        end
       end
     end
 

@@ -88,7 +88,9 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         raising: snapshot.mixin_actors[["RecorderFixture::Target", :ancestor, "RecorderFixture::Raising"]],
         refused: snapshot.mixin_actors[["RecorderFixture::Target", :ancestor, "RecorderFixture::Refused"]],
         module_ancestors: snapshot.classes.fetch("Module").ancestors,
-        kernel_ancestors: snapshot.classes.fetch("Kernel").ancestors
+        kernel_ancestors: snapshot.classes.fetch("Kernel").ancestors,
+        module_methods: snapshot.classes.fetch("Module").instance_methods.keys.grep(/monkey_control/),
+        module_visibilities: snapshot.classes.fetch("Module").method_visibilities[:instance_method].keys.grep(/monkey_control/)
       )
     RUBY
 
@@ -106,6 +108,8 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
     refute_includes result.fetch("mixins"), [target, "ancestor", "RecorderFixture::Swapped"]
     refute_includes result.fetch("module_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
     refute_includes result.fetch("kernel_ancestors"), "MonkeyControl::MixinRecorder::ModuleHooks"
+    assert_empty result.fetch("module_methods")
+    assert_empty result.fetch("module_visibilities")
   end
 
   def test_recording_does_not_change_ruby_semantics
@@ -218,6 +222,11 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       require "monkey_control/mixin_recorder"
       Warning[:experimental] = false
       MonkeyControl::MixinRecorder.install
+      # An alias chain makes the hooks call Module's original by another name.
+      class Module
+        alias_method :chained_include, :include
+        def include(*mods) = chained_include(*mods)
+      end
 
       ractor = Ractor.new do
         klass = Class.new { include Comparable }

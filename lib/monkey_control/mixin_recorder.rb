@@ -26,12 +26,18 @@ module MonkeyControl
     BODY_LABEL = /\A<(?:(?:class|module):.+|top \(required\)|main)>\z/
     # Stands for frames past MIXIN_STACK_DEPTH; it attributes to no source.
     UNKNOWN_PATH = "(unknown)"
+    ORIGINALS = {
+      include: :__monkey_control_original_include,
+      prepend: :__monkey_control_original_prepend,
+      extend_object: :__monkey_control_original_extend_object
+    }.freeze
 
     # An alias of a hooked method taken after install (an alias chain around
     # Module#include) captures the hook, and super from it would re-enter the
     # chain's replacement forever. Called by another name, a hook calls the
-    # method Module had at install, which such an alias would otherwise hold.
-    # (__callee__ is the one implicit call: bound, it names bind_call.)
+    # method Module had at install, which such an alias would otherwise hold,
+    # kept as a private alias in Module so every Ractor can call it.
+    # (__callee__ and those aliases are the only implicit calls.)
     module ModuleHooks
       # Records in ensure: a raising callback can follow the insertion.
       def include(*modules)
@@ -39,7 +45,7 @@ module MonkeyControl
         if __callee__ == :include
           super
         else
-          MixinRecorder.original(:include).bind_call(self, *modules)
+          __monkey_control_original_include(*modules)
         end
       ensure
         MixinRecorder.record_mixin(self, modules, before, :included, MixinRecorder.callers(MIXIN_STACK_DEPTH))
@@ -51,7 +57,7 @@ module MonkeyControl
         if __callee__ == :prepend
           super
         else
-          MixinRecorder.original(:prepend).bind_call(self, *modules)
+          __monkey_control_original_prepend(*modules)
         end
       ensure
         MixinRecorder.record_mixin(self, modules, before, :prepended, MixinRecorder.callers(MIXIN_STACK_DEPTH))
@@ -62,12 +68,12 @@ module MonkeyControl
       def extend_object(object)
         aliased = __callee__ != :extend_object
         unless MixinRecorder.extension_recorded?(object)
-          return aliased ? MixinRecorder.original(:extend_object).bind_call(self, object) : super
+          return aliased ? __monkey_control_original_extend_object(object) : super
         end
 
         begin
           before = MixinRecorder.ancestry(object, singleton: true)
-          aliased ? MixinRecorder.original(:extend_object).bind_call(self, object) : super
+          aliased ? __monkey_control_original_extend_object(object) : super
         ensure
           MixinRecorder.record_extension(object, self, before, MixinRecorder.callers(MIXIN_STACK_DEPTH))
         end
@@ -102,7 +108,10 @@ module MonkeyControl
 
         require_relative "scanner"
         Scanner::GLOBAL_OBJECTS.each_value { |object| @global_objects[object.call] = true }
-        @originals = %i[include prepend extend_object].to_h { |name| [name, Module.instance_method(name)] }.freeze
+        ORIGINALS.each do |name, original|
+          Module.send(:alias_method, original, name)
+          Module.send(:private, original)
+        end
         PREPEND.bind_call(Module, ModuleHooks)
         @installed = true
       end
@@ -111,7 +120,10 @@ module MonkeyControl
         @installed
       end
 
-      def original(name) = @originals.fetch(name)
+      # The aliases install adds to Module, which are not the application's.
+      def own_method?(mod, name)
+        Module.equal?(mod) && ORIGINALS.value?(name)
+      end
 
       def hook_module?(mod)
         ModuleHooks.equal?(mod)

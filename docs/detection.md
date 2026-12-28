@@ -20,7 +20,9 @@ See [known limits](known-limits.md) for what runtime reflection cannot see.
 
 From just before boot, MonkeyControl also records which code called
 `include`, `prepend` or `extend`. Its one hook, prepended to `Module`, calls
-the original first and returns its result, and is excluded from the scan.
+the original first and returns its result. The hook and its private aliases of
+the original methods in `Module` (which keep alias chains around `include`
+working) are excluded from the scan.
 
 A gem mixing a dependency's module into a class it owns (`extend T::Sig`) is
 not reported. Every frame from the call up to the enclosing class, module or
