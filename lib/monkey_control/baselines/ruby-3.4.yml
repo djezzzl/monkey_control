@@ -221,11 +221,6 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 231
-- class: CSV
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
 - class: CSV::Row
   type: instance_method
   name: empty?
@@ -247,11 +242,6 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 231
-- class: CSV::Row
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
 - class: CSV::Table
   type: instance_method
   name: empty?
@@ -273,11 +263,6 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 231
-- class: CSV::Table
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
 - class: Class
   type: instance_method
   name: json_creatable?
@@ -1290,11 +1275,6 @@ entries:
   - "<internal:kernel>"
   - 121
 - class: Prime
-  type: ancestor
-  name: Singleton
-  source_gem: ruby-stdlib
-  source_location:
-- class: Prime
   type: singleton_ancestor
   name: Singleton::SingletonClassMethods
   source_gem: ruby-stdlib
@@ -1335,18 +1315,8 @@ entries:
   - ruby-stdlib/forwardable.rb
   - 231
 - class: Prime::EratosthenesSieve
-  type: ancestor
-  name: Singleton
-  source_gem: ruby-stdlib
-  source_location:
-- class: Prime::EratosthenesSieve
   type: singleton_ancestor
   name: Singleton::SingletonClassMethods
-  source_gem: ruby-stdlib
-  source_location:
-- class: Prime::TrialDivision
-  type: ancestor
-  name: Singleton
   source_gem: ruby-stdlib
   source_location:
 - class: Prime::TrialDivision

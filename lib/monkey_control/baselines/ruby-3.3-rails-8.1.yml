@@ -132,21 +132,6 @@ gems:
   xpath: 3.2.0
   zeitwerk: 2.8.3
 entries:
-- class: AbstractController
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: AbstractController::ActionNotFound
-  type: ancestor
-  name: DidYouMean::Correctable
-  source_gem: ruby-stdlib
-  source_location:
-- class: AbstractController::AssetPaths
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: AbstractController::Base
   type: instance_method
   name: action_name
@@ -190,11 +175,6 @@ entries:
   - gems/activesupport-8.1.4.1/lib/active_support/core_ext/module/attr_internal.rb
   - 43
 - class: AbstractController::Base
-  type: singleton_ancestor
-  name: ActiveSupport::DescendantsTracker
-  source_gem: activesupport
-  source_location:
-- class: AbstractController::Base
   type: singleton_method
   name: __class_attr_config
   source_gem: activesupport
@@ -208,54 +188,9 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: AbstractController::Caching
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: AbstractController::Caching
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: AbstractController::Caching::Fragments
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: AbstractController::Callbacks
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: AbstractController::Helpers
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: AbstractController::Logger
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: AbstractController::Rendering
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: AbstractController::UrlFor
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionCable::Channel::Base
   type: ancestor
   name: ActiveSupport::Callbacks
-  source_gem: activesupport
-  source_location:
-- class: ActionCable::Channel::Base
-  type: ancestor
-  name: ActiveSupport::Rescuable
   source_gem: activesupport
   source_location:
 - class: ActionCable::Channel::Base
@@ -448,39 +383,9 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/rescuable.rb
   - 15
-- class: ActionCable::Channel::Broadcasting
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionCable::Channel::Callbacks
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionCable::Channel::Naming
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionCable::Channel::PeriodicTimers
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionCable::Channel::Streams
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionCable::Connection::Base
   type: ancestor
   name: ActiveSupport::Callbacks
-  source_gem: activesupport
-  source_location:
-- class: ActionCable::Connection::Base
-  type: ancestor
-  name: ActiveSupport::Rescuable
   source_gem: activesupport
   source_location:
 - class: ActionCable::Connection::Base
@@ -638,21 +543,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/rescuable.rb
   - 15
-- class: ActionCable::Connection::Callbacks
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionCable::Connection::Identification
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionCable::Connection::InternalChannel
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionCable::Engine
   type: instance_method
   name: _run_load_seed_callbacks
@@ -688,11 +578,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActionCable::Server::Worker
-  type: ancestor
-  name: ActiveSupport::Callbacks
-  source_gem: activesupport
-  source_location:
 - class: ActionCable::Server::Worker
   type: instance_method
   name: __callbacks
@@ -801,36 +686,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/core_ext/module/attribute_accessors_per_thread.rb
   - 108
-- class: ActionCable::Server::Worker::ActiveRecordConnectionManagement
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionCable::SubscriptionAdapter::SolidCable
-  type: ancestor
-  name: ActionCable::SubscriptionAdapter::ChannelPrefix
-  source_gem: actioncable
-  source_location:
-- class: ActionController
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActionController::AllowBrowser
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::ApiRendering
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::Base
-  type: ancestor
-  name: ActionView::Layouts
-  source_gem: actionview
-  source_location:
 - class: ActionController::Base
   type: ancestor
   name: ActionView::Rendering
@@ -848,11 +703,6 @@ entries:
   source_location:
 - class: ActionController::Base
   type: ancestor
-  name: ActiveSupport::Benchmarkable
-  source_gem: activesupport
-  source_location:
-- class: ActionController::Base
-  type: ancestor
   name: ActiveSupport::Callbacks
   source_gem: activesupport
   source_location:
@@ -860,11 +710,6 @@ entries:
   type: ancestor
   name: ActiveSupport::Rescuable
   source_gem: activesupport
-  source_location:
-- class: ActionController::Base
-  type: ancestor
-  name: Rails::Engine::LazyRouteSet::MountedHelpers
-  source_gem: railties
   source_location:
 - class: ActionController::Base
   type: ancestor
@@ -1394,11 +1239,6 @@ entries:
   source_gem: actiontext
   source_location:
 - class: ActionController::Base::HelperMethods
-  type: ancestor
-  name: Importmap::ImportmapTagsHelper
-  source_gem: importmap-rails
-  source_location:
-- class: ActionController::Base::HelperMethods
   type: instance_method
   name: hotwire_native_app?
   source_gem: turbo-rails
@@ -1426,81 +1266,6 @@ entries:
   source_location:
   - gems/turbo-rails-2.0.23/app/controllers/turbo/native/navigation.rb
   - 10
-- class: ActionController::Caching
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::ConditionalGet
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::ContentSecurityPolicy
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::Cookies
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::DataStreaming
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::DefaultHeaders
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::EtagWithFlash
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::EtagWithTemplateDigest
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::Flash
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::FormBuilder
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::Helpers
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::HttpAuthentication::Basic::ControllerMethods
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::Instrumentation
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::Live
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::Live::Buffer
-  type: ancestor
-  name: MonitorMixin
-  source_gem: ruby-stdlib
-  source_location:
 - class: ActionController::LogSubscriber
   type: singleton_method
   name: __class_attr_backtrace_cleaner
@@ -1529,11 +1294,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActionController::Logging
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionController::Metal
   type: instance_method
   name: request
@@ -1583,36 +1343,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActionController::ParameterEncoding
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::Parameters
-  type: ancestor
-  name: ActiveSupport::DeepMergeable
-  source_gem: activesupport
-  source_location:
-- class: ActionController::ParamsWrapper
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::PermissionsPolicy
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::RateLimiting
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::Redirecting
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionController::Renderers
   type: instance_method
   name: _render_with_renderer_turbo_stream
@@ -1620,31 +1350,6 @@ entries:
   source_location:
   - gems/turbo-rails-2.0.23/lib/turbo/engine.rb
   - 81
-- class: ActionController::Renderers
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::Renderers::All
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::Rendering
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::RequestForgeryProtection
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::Rescue
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionController::StructuredEventSubscriber
   type: singleton_method
   name: __class_attr_debug_methods
@@ -1659,26 +1364,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActionController::UrlFor
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionController::UrlGenerationError
-  type: ancestor
-  name: DidYouMean::Correctable
-  source_gem: ruby-stdlib
-  source_location:
-- class: ActionDispatch
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActionDispatch::Callbacks
-  type: ancestor
-  name: ActiveSupport::Callbacks
-  source_gem: activesupport
-  source_location:
 - class: ActionDispatch::Callbacks
   type: instance_method
   name: __callbacks
@@ -1759,21 +1444,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/callbacks.rb
   - 923
-- class: ActionDispatch::Http
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActionDispatch::Http::MimeNegotiation
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionDispatch::Http::Parameters
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionDispatch::LogSubscriber
   type: singleton_method
   name: __class_attr_backtrace_cleaner
@@ -1803,32 +1473,12 @@ entries:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
 - class: ActionDispatch::Request
-  type: ancestor
-  name: Rack::Request::Env
-  source_gem: rack
-  source_location:
-- class: ActionDispatch::Request
-  type: ancestor
-  name: Rack::Request::Helpers
-  source_gem: rack
-  source_location:
-- class: ActionDispatch::Request
   type: instance_method
   name: raw_request_method
   source_gem: rack
   source_location:
   - gems/rack-3.2.9/lib/rack/request.rb
   - 202
-- class: ActionDispatch::Response
-  type: ancestor
-  name: MonitorMixin
-  source_gem: ruby-stdlib
-  source_location:
-- class: ActionDispatch::Response
-  type: ancestor
-  name: Rack::Response::Helpers
-  source_gem: rack
-  source_location:
 - class: ActionDispatch::Response
   type: instance_method
   name: _cache_control
@@ -1850,26 +1500,6 @@ entries:
   source_location:
   - gems/rack-3.2.9/lib/rack/response.rb
   - 262
-- class: ActionDispatch::Routing
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActionDispatch::Routing::RouteSet::MountedHelpers
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionDispatch::Routing::UrlFor
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionMailbox
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
 - class: ActionMailbox
   type: singleton_method
   name: railtie_helpers_paths
@@ -2347,16 +1977,6 @@ entries:
   source_location:
   - gems/activestorage-8.1.4.1/lib/active_storage/attached/model.rb
   - 118
-- class: ActionMailbox::InboundEmail::Incineratable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionMailbox::InboundEmail::MessageId
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionMailbox::InboundEmail::MessageId::ClassMethods
   type: instance_method
   name: create_and_extract_message_id!
@@ -2385,11 +2005,6 @@ entries:
   source_location:
   - gems/actionmailbox-8.1.4.1/app/models/action_mailbox/inbound_email/message_id.rb
   - 31
-- class: ActionMailbox::InboundEmail::Routable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionMailbox::IncinerationJob
   type: singleton_method
   name: __class_attr_queue_name
@@ -2890,54 +2505,9 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActionMailer
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActionMailer::Base
-  type: ancestor
-  name: AbstractController::AssetPaths
-  source_gem: actionpack
-  source_location:
-- class: ActionMailer::Base
-  type: ancestor
-  name: AbstractController::Caching
-  source_gem: actionpack
-  source_location:
 - class: ActionMailer::Base
   type: ancestor
   name: AbstractController::Caching::Fragments
-  source_gem: actionpack
-  source_location:
-- class: ActionMailer::Base
-  type: ancestor
-  name: AbstractController::Callbacks
-  source_gem: actionpack
-  source_location:
-- class: ActionMailer::Base
-  type: ancestor
-  name: AbstractController::Helpers
-  source_gem: actionpack
-  source_location:
-- class: ActionMailer::Base
-  type: ancestor
-  name: AbstractController::Logger
-  source_gem: actionpack
-  source_location:
-- class: ActionMailer::Base
-  type: ancestor
-  name: AbstractController::Rendering
-  source_gem: actionpack
-  source_location:
-- class: ActionMailer::Base
-  type: ancestor
-  name: AbstractController::Translation
-  source_gem: actionpack
-  source_location:
-- class: ActionMailer::Base
-  type: ancestor
-  name: AbstractController::UrlFor
   source_gem: actionpack
   source_location:
 - class: ActionMailer::Base
@@ -2949,11 +2519,6 @@ entries:
   type: ancestor
   name: ActionDispatch::Routing::UrlFor
   source_gem: actionpack
-  source_location:
-- class: ActionMailer::Base
-  type: ancestor
-  name: ActionView::Layouts
-  source_gem: actionview
   source_location:
 - class: ActionMailer::Base
   type: ancestor
@@ -2979,11 +2544,6 @@ entries:
   type: ancestor
   name: ActiveSupport::Rescuable
   source_gem: activesupport
-  source_location:
-- class: ActionMailer::Base
-  type: ancestor
-  name: Rails::Engine::LazyRouteSet::MountedHelpers
-  source_gem: railties
   source_location:
 - class: ActionMailer::Base
   type: instance_method
@@ -4013,11 +3573,6 @@ entries:
   - 10
 - class: ActionMailer::Base::HelperMethods
   type: ancestor
-  name: ActionMailer::MailHelper
-  source_gem: actionmailer
-  source_location:
-- class: ActionMailer::Base::HelperMethods
-  type: ancestor
   name: ActionText::ContentHelper
   source_gem: actiontext
   source_location:
@@ -4025,31 +3580,6 @@ entries:
   type: ancestor
   name: ActionText::TagHelper
   source_gem: actiontext
-  source_location:
-- class: ActionMailer::Callbacks
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionMailer::Collector
-  type: ancestor
-  name: AbstractController::Collector
-  source_gem: actionpack
-  source_location:
-- class: ActionMailer::DeliveryMethods
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionMailer::FormBuilder
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionMailer::InlinePreviewInterceptor
-  type: ancestor
-  name: Base64
-  source_gem: base64
   source_location:
 - class: ActionMailer::LogSubscriber
   type: singleton_method
@@ -4093,31 +3623,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActionMailer::Parameterized
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionMailer::Preview
-  type: singleton_ancestor
-  name: ActiveSupport::DescendantsTracker
-  source_gem: activesupport
-  source_location:
-- class: ActionMailer::Previews
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionMailer::QueuedDelivery
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionMailer::Rescuable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionMailer::Rescuable::ClassMethods
   type: instance_method
   name: handle_exception
@@ -4139,11 +3644,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActionText
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
 - class: ActionText
   type: singleton_method
   name: railtie_helpers_paths
@@ -4179,11 +3679,6 @@ entries:
   source_location:
   - gems/railties-8.1.4.1/lib/rails/engine.rb
   - 408
-- class: ActionText::Attachable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionText::Attachable::ClassMethods
   type: instance_method
   name: from_attachable_sgid
@@ -4198,11 +3693,6 @@ entries:
   source_location:
   - gems/actiontext-8.1.4.1/lib/action_text/attachable.rb
   - 72
-- class: ActionText::Attachables
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
 - class: ActionText::Attachment
   type: instance_method
   name: method_missing
@@ -4227,16 +3717,6 @@ entries:
   name: ActionText::Attachments::TrixConversion::ClassMethods
   source_gem: activesupport
   source_location:
-- class: ActionText::Attachments
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActionText::Attachments::Minification
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionText::Attachments::Minification::ClassMethods
   type: instance_method
   name: fragment_by_minifying_attachments
@@ -4244,11 +3724,6 @@ entries:
   source_location:
   - gems/actiontext-8.1.4.1/lib/action_text/attachments/minification.rb
   - 11
-- class: ActionText::Attachments::TrixConversion
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionText::Attachments::TrixConversion::ClassMethods
   type: instance_method
   name: fragment_by_converting_trix_attachments
@@ -4263,11 +3738,6 @@ entries:
   source_location:
   - gems/actiontext-8.1.4.1/lib/action_text/attachments/trix_conversion.rb
   - 19
-- class: ActionText::Attribute
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionText::Attribute::ClassMethods
   type: instance_method
   name: has_rich_text
@@ -4424,11 +3894,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActionText::Rendering
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionText::Rendering::ClassMethods
   type: instance_method
   name: action_controller_renderer
@@ -4628,11 +4093,6 @@ entries:
   source_location:
   - gems/activestorage-8.1.4.1/lib/active_storage/attached/model.rb
   - 220
-- class: ActionText::Serialization
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionText::Serialization::ClassMethods
   type: instance_method
   name: _load
@@ -4654,20 +4114,10 @@ entries:
   source_location:
   - gems/actiontext-8.1.4.1/lib/action_text/serialization.rb
   - 10
-- class: ActionView
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
 - class: ActionView::Base
   type: ancestor
   name: ActionCable::Helpers::ActionCableHelper
   source_gem: actioncable
-  source_location:
-- class: ActionView::Base
-  type: ancestor
-  name: ERB::Util
-  source_gem: erb
   source_location:
 - class: ActionView::Base
   type: ancestor
@@ -4749,31 +4199,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActionView::CollectionCaching
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionView::DependencyTracker
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActionView::Helpers
-  type: ancestor
-  name: ActiveSupport::Benchmarkable
-  source_gem: activesupport
-  source_location:
-- class: ActionView::Helpers
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActionView::Helpers
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionView::Helpers::FormBuilder
   type: instance_method
   name: rich_text_area
@@ -4816,11 +4241,6 @@ entries:
   source_location:
   - gems/actiontext-8.1.4.1/app/helpers/action_text/tag_helper.rb
   - 100
-- class: ActionView::Helpers::FormHelper
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActionView::Helpers::FormOptionsHelper
   type: ancestor
   name: ActionView::Helpers::SanitizeHelper
@@ -4830,11 +4250,6 @@ entries:
   type: singleton_ancestor
   name: ActionView::Helpers::SanitizeHelper::ClassMethods
   source_gem: rails-html-sanitizer
-  source_location:
-- class: ActionView::Helpers::FormTagHelper
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
   source_location:
 - class: ActionView::Helpers::SanitizeHelper
   type: instance_method
@@ -4960,16 +4375,6 @@ entries:
   source_location:
   - gems/actionview-8.1.4.1/lib/action_view/helpers/sanitize_helper.rb
   - 168
-- class: ActionView::Helpers::Tags
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActionView::Helpers::Tags::ActionText
-  type: ancestor
-  name: ActionView::Helpers::Tags::Placeholderable
-  source_gem: actionview
-  source_location:
 - class: ActionView::Helpers::Tags::Base
   type: ancestor
   name: ActionView::Helpers::SanitizeHelper
@@ -4979,26 +4384,6 @@ entries:
   type: singleton_ancestor
   name: ActionView::Helpers::SanitizeHelper::ClassMethods
   source_gem: rails-html-sanitizer
-  source_location:
-- class: ActionView::Helpers::TextHelper
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionView::Helpers::TranslationHelper
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionView::Helpers::UrlHelper
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionView::Layouts
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
   source_location:
 - class: ActionView::LogSubscriber
   type: singleton_method
@@ -5014,11 +4399,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActionView::MissingTemplate
-  type: ancestor
-  name: DidYouMean::Correctable
-  source_gem: ruby-stdlib
-  source_location:
 - class: ActionView::Railtie
   type: instance_method
   name: _run_load_seed_callbacks
@@ -5040,16 +4420,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActionView::Rendering
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActionView::RoutingUrlFor
-  type: ancestor
-  name: ActionDispatch::Routing::UrlFor
-  source_gem: actionpack
-  source_location:
 - class: ActionView::RoutingUrlFor
   type: instance_method
   name: default_url_options=
@@ -5078,11 +4448,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActionView::Template
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
 - class: ActionView::Template::Handlers::Builder
   type: singleton_method
   name: __class_attr_default_format
@@ -5153,21 +4518,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActionView::Template::Sources
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActionView::ViewPaths
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveJob
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
 - class: ActiveJob::Base
   type: ancestor
   name: ActiveJob::BatchId
@@ -5780,21 +5130,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/rescuable.rb
   - 15
-- class: ActiveJob::BatchId
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveJob::Callbacks
-  type: singleton_ancestor
-  name: ActiveSupport::Callbacks
-  source_gem: activesupport
-  source_location:
-- class: ActiveJob::Callbacks
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveJob::Callbacks
   type: singleton_method
   name: __callbacks
@@ -5830,11 +5165,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/callbacks.rb
   - 915
-- class: ActiveJob::ConcurrencyControls
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveJob::ConcurrencyControls::ClassMethods
   type: instance_method
   name: limits_concurrency
@@ -5842,31 +5172,6 @@ entries:
   source_location:
   - gems/solid_queue-1.7.2/lib/active_job/concurrency_controls.rb
   - 20
-- class: ActiveJob::Core
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveJob::Enqueuing
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveJob::Exceptions
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveJob::Execution
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveJob::Instrumentation
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveJob::LogSubscriber
   type: singleton_method
   name: __class_attr_backtrace_cleaner
@@ -5895,21 +5200,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActiveJob::Logging
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveJob::QueueAdapter
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveJob::QueueAdapters
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
 - class: ActiveJob::QueueAdapters::SolidQueueAdapter
   type: singleton_method
   name: __class_attr_stopping
@@ -5924,75 +5214,10 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActiveJob::QueueName
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveJob::QueuePriority
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveJob::Serializers
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveJob::Serializers::ObjectSerializer
-  type: ancestor
-  name: Singleton
-  source_gem: ruby-stdlib
-  source_location:
 - class: ActiveJob::Serializers::ObjectSerializer
   type: singleton_ancestor
   name: Singleton::SingletonClassMethods
   source_gem: ruby-stdlib
-  source_location:
-- class: ActiveModel
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::API
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::AttributeMethods
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::AttributeRegistration
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::Attributes
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::Attributes
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::Attributes::Normalization
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::Conversion
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::Dirty
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
   source_location:
 - class: ActiveModel::Error
   type: singleton_method
@@ -6008,60 +5233,10 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActiveModel::Model
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::NullMutationTracker
-  type: ancestor
-  name: Singleton
-  source_gem: ruby-stdlib
-  source_location:
 - class: ActiveModel::NullMutationTracker
   type: singleton_ancestor
   name: Singleton::SingletonClassMethods
   source_gem: ruby-stdlib
-  source_location:
-- class: ActiveModel::SecurePassword
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::Serializers
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::Serializers::JSON
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::Type::SerializeCastValue
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::Validations
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveModel::Validations::Callbacks
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord
-  type: ancestor
-  name: ActiveSupport::Deprecation::DeprecatedConstantAccessor
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
   source_location:
 - class: ActiveRecord
   type: singleton_method
@@ -6077,91 +5252,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/deprecation/constant_accessor.rb
   - 65
-- class: ActiveRecord::AssociationNotFoundError
-  type: ancestor
-  name: DidYouMean::Correctable
-  source_gem: ruby-stdlib
-  source_location:
-- class: ActiveRecord::Associations
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Associations
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Associations::JoinDependency
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Associations::Preloader
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::AttributeMethods
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::AttributeMethods
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::AttributeMethods::BeforeTypeCast
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::AttributeMethods::Dirty
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::AttributeMethods::PrimaryKey
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::AttributeMethods::Query
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::AttributeMethods::Read
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::AttributeMethods::Serialization
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::AttributeMethods::TimeZoneConversion
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::AttributeMethods::Write
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Attributes
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::AutosaveAssociation
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::Base
   type: ancestor
   name: ActionText::Attribute
@@ -6171,11 +5261,6 @@ entries:
   type: ancestor
   name: ActionText::Encryption
   source_gem: actiontext
-  source_location:
-- class: ActiveRecord::Base
-  type: ancestor
-  name: ActiveModel::API
-  source_gem: activemodel
   source_location:
 - class: ActiveRecord::Base
   type: ancestor
@@ -6687,11 +5772,6 @@ entries:
   type: singleton_ancestor
   name: ActiveStorage::Reflection::ActiveRecordExtensions::ClassMethods
   source_gem: activestorage
-  source_location:
-- class: ActiveRecord::Base
-  type: singleton_ancestor
-  name: ActiveSupport::Benchmarkable
-  source_gem: activesupport
   source_location:
 - class: ActiveRecord::Base
   type: singleton_ancestor
@@ -8036,26 +7116,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/core_ext/module/attribute_accessors_per_thread.rb
   - 108
-- class: ActiveRecord::Callbacks
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Callbacks::ClassMethods
-  type: ancestor
-  name: ActiveModel::Callbacks
-  source_gem: activemodel
-  source_location:
-- class: ActiveRecord::ConnectionAdapters
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::ConnectionAdapters::AbstractAdapter
-  type: ancestor
-  name: ActiveSupport::Callbacks
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::ConnectionAdapters::AbstractAdapter
   type: instance_method
   name: __callbacks
@@ -8171,16 +7231,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/callbacks.rb
   - 923
-- class: ActiveRecord::ConnectionAdapters::ColumnMethods
-  type: singleton_ancestor
-  name: ActiveRecord::ConnectionAdapters::ColumnMethods::ClassMethods
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::ConnectionAdapters::ColumnMethods
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::ConnectionAdapters::ColumnMethods::ClassMethods
   type: instance_method
   name: define_column_methods
@@ -8188,31 +7238,6 @@ entries:
   source_location:
   - gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/schema_definitions.rb
   - 312
-- class: ActiveRecord::ConnectionAdapters::ConnectionPool
-  type: ancestor
-  name: MonitorMixin
-  source_gem: ruby-stdlib
-  source_location:
-- class: ActiveRecord::ConnectionAdapters::Deduplicable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::ConnectionAdapters::PoolConfig
-  type: ancestor
-  name: MonitorMixin
-  source_gem: ruby-stdlib
-  source_location:
-- class: ActiveRecord::ConnectionAdapters::Quoting
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::ConnectionAdapters::SQLite3::Quoting
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::ConnectionAdapters::SQLite3Adapter
   type: singleton_method
   name: __class_attr_strict_strings_by_default
@@ -8237,21 +7262,6 @@ entries:
   name: ActiveRecord::ConnectionAdapters::ColumnMethods::ClassMethods
   source_gem: activesupport
   source_location:
-- class: ActiveRecord::Core
-  type: ancestor
-  name: ActiveModel::Access
-  source_gem: activemodel
-  source_location:
-- class: ActiveRecord::Core
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::CounterCache
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::DatabaseConfigurations::HashConfig
   type: instance_method
   name: pool
@@ -8259,16 +7269,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/deprecation/method_wrappers.rb
   - 46
-- class: ActiveRecord::Delegation
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Delegation::ClassSpecificRelation
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::Encryption
   type: instance_method
   name: custom_contexts
@@ -8294,11 +7294,6 @@ entries:
   source_gem: activesupport
   source_location:
 - class: ActiveRecord::Encryption
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Encryption
   type: singleton_method
   name: custom_contexts
   source_gem: activesupport
@@ -8312,16 +7307,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/core_ext/module/attribute_accessors_per_thread.rb
   - 108
-- class: ActiveRecord::Encryption::Cipher
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Encryption::Configurable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::Encryption::Configurable::ClassMethods
   type: instance_method
   name: cipher
@@ -8385,11 +7370,6 @@ entries:
   source_location:
   - gems/activerecord-8.1.4.1/lib/active_record/encryption/configurable.rb
   - 47
-- class: ActiveRecord::Encryption::Contexts
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::Encryption::Contexts::ClassMethods
   type: instance_method
   name: context
@@ -8432,11 +7412,6 @@ entries:
   source_location:
   - gems/activerecord-8.1.4.1/lib/active_record/encryption/contexts.rb
   - 49
-- class: ActiveRecord::Encryption::EncryptableRecord
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::Encryption::EncryptableRecord::ClassMethods
   type: instance_method
   name: add_length_validation_for_encrypted_columns
@@ -8514,16 +7489,6 @@ entries:
   source_location:
   - gems/activerecord-8.1.4.1/lib/active_record/encryption/encryptable_record.rb
   - 138
-- class: ActiveRecord::Encryption::EncryptedAttributeType
-  type: ancestor
-  name: ActiveModel::Type::Helpers::Mutable
-  source_gem: activemodel
-  source_location:
-- class: ActiveRecord::Encryption::ExtendedDeterministicQueries::CoreQueries
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::Encryption::ExtendedDeterministicQueries::CoreQueries::ClassMethods
   type: instance_method
   name: find_by
@@ -8545,36 +7510,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/delegation.rb
   - 161
-- class: ActiveRecord::HasManyThroughAssociationNotFoundError
-  type: ancestor
-  name: DidYouMean::Correctable
-  source_gem: ruby-stdlib
-  source_location:
-- class: ActiveRecord::Inheritance
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Integration
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::InverseOfAssociationNotFoundError
-  type: ancestor
-  name: DidYouMean::Correctable
-  source_gem: ruby-stdlib
-  source_location:
-- class: ActiveRecord::Locking
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Locking::Optimistic
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::LogSubscriber
   type: singleton_method
   name: __class_attr_backtrace_cleaner
@@ -8603,26 +7538,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActiveRecord::Middleware
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::ModelSchema
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::NestedAttributes
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::NoDatabaseError
-  type: ancestor
-  name: ActiveSupport::ActionableError
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::NoDatabaseError
   type: instance_method
   name: _actions
@@ -8684,16 +7599,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/actionable_error.rb
   - 17
-- class: ActiveRecord::NoTouching
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::PendingMigrationError
-  type: ancestor
-  name: ActiveSupport::ActionableError
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::PendingMigrationError
   type: instance_method
   name: _actions
@@ -8755,11 +7660,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/actionable_error.rb
   - 17
-- class: ActiveRecord::Persistence
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::Promise
   type: instance_method
   name: class
@@ -8767,80 +7667,10 @@ entries:
   source_location:
   - "<internal:kernel>"
   - 18
-- class: ActiveRecord::QueryMethods
-  type: ancestor
-  name: ActiveModel::ForbiddenAttributesProtection
-  source_gem: activemodel
-  source_location:
-- class: ActiveRecord::Railties::ControllerRuntime
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::ReadonlyAttributes
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveRecord::Reflection
   type: singleton_ancestor
   name: ActiveStorage::Reflection::ReflectionExtension
   source_gem: activestorage
-  source_location:
-- class: ActiveRecord::Reflection
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Sanitization
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Scoping
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Scoping
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Scoping::Default
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Scoping::Named
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::SecurePassword
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::SecureToken
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Serialization
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::SignedId
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Store
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
   source_location:
 - class: ActiveRecord::StructuredEventSubscriber
   type: singleton_method
@@ -8856,51 +7686,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActiveRecord::Suppressor
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Tasks
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Timestamp
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::TokenFor
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Transactions
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveRecord::Type::Json
-  type: ancestor
-  name: ActiveModel::Type::Helpers::Mutable
-  source_gem: activemodel
-  source_location:
-- class: ActiveRecord::Type::Serialized
-  type: ancestor
-  name: ActiveModel::Type::Helpers::Mutable
-  source_gem: activemodel
-  source_location:
-- class: ActiveRecord::Validations
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveStorage
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
 - class: ActiveStorage
   type: singleton_method
   name: railtie_helpers_paths
@@ -8964,16 +7749,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActiveStorage::Analyzer::ImageAnalyzer
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveStorage::Attached::Changes
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
 - class: ActiveStorage::Attached::Many
   type: instance_method
   name: method_missing
@@ -8988,11 +7763,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/delegation.rb
   - 161
-- class: ActiveStorage::Attached::Model
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveStorage::Attached::Model::ClassMethods
   type: instance_method
   name: has_many_attached
@@ -9730,11 +8500,6 @@ entries:
   source_location:
   - gems/activestorage-8.1.4.1/lib/active_storage/attached/model.rb
   - 118
-- class: ActiveStorage::Blob::Representable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveStorage::Blobs::ProxyController
   type: ancestor
   name: ActionController::Live
@@ -10060,11 +8825,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActiveStorage::DisableSession
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveStorage::DiskController
   type: instance_method
   name: _layout
@@ -10306,11 +9066,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActiveStorage::Reflection::ActiveRecordExtensions
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveStorage::Representations::BaseController
   type: instance_method
   name: _layout
@@ -10594,26 +9349,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActiveStorage::Service
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: ActiveStorage::SetBlob
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveStorage::SetCurrent
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: ActiveStorage::Streaming
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: ActiveStorage::StructuredEventSubscriber
   type: singleton_method
   name: __class_attr_debug_methods
@@ -10656,11 +9391,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: ActiveStorage::Transformers
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
 - class: ActiveStorage::VariantRecord
   type: ancestor
   name: ActiveStorage::VariantRecord::GeneratedAssociationMethods
@@ -10818,11 +9548,6 @@ entries:
   source_location:
   - gems/activestorage-8.1.4.1/lib/active_storage/attached/model.rb
   - 118
-- class: ActiveSupport::Concurrency::ShareLock
-  type: ancestor
-  name: MonitorMixin
-  source_gem: ruby-stdlib
-  source_location:
 - class: Addressable::IDNA
   type: singleton_method
   name: unicode_normalize_kc
@@ -10845,7 +9570,7 @@ entries:
 - class: Array
   type: instance_method
   name: blank?
-  source_gem: native-extension
+  source_gem: activesupport
   source_location:
 - class: Array
   type: instance_method
@@ -11989,16 +10714,6 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 231
-- class: Capybara::Config
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
-- class: Capybara::RackTest::Browser
-  type: ancestor
-  name: Rack::Test::Methods
-  source_gem: rack-test
-  source_location:
 - class: Capybara::Result
   type: instance_method
   name: inspect
@@ -12048,11 +10763,6 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 231
-- class: Capybara::Result
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
 - class: Capybara::Selector::Definition
   type: instance_method
   name: describe
@@ -12088,11 +10798,6 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 231
-- class: Capybara::Selector::Definition
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
 - class: Class
   type: ancestor
   name: ActiveSupport::DescendantsTracker::ReloadedClassesFiltering
@@ -13228,18 +11933,8 @@ entries:
   - gems/msgpack-1.8.7/lib/msgpack/core_ext.rb
   - 51
 - class: Fugit::Cron::Parser
-  type: ancestor
-  name: Raabro
-  source_gem: raabro
-  source_location:
-- class: Fugit::Cron::Parser
   type: singleton_ancestor
   name: Raabro::ModuleMethods
-  source_gem: raabro
-  source_location:
-- class: Fugit::Duration::IsoParser
-  type: ancestor
-  name: Raabro
   source_gem: raabro
   source_location:
 - class: Fugit::Duration::IsoParser
@@ -13248,34 +11943,14 @@ entries:
   source_gem: raabro
   source_location:
 - class: Fugit::Duration::Parser
-  type: ancestor
-  name: Raabro
-  source_gem: raabro
-  source_location:
-- class: Fugit::Duration::Parser
   type: singleton_ancestor
   name: Raabro::ModuleMethods
-  source_gem: raabro
-  source_location:
-- class: Fugit::Nat::Parser
-  type: ancestor
-  name: Raabro
   source_gem: raabro
   source_location:
 - class: Fugit::Nat::Parser
   type: singleton_ancestor
   name: Raabro::ModuleMethods
   source_gem: raabro
-  source_location:
-- class: GLib
-  type: singleton_ancestor
-  name: FFI::Library
-  source_gem: ffi
-  source_location:
-- class: GObject
-  type: singleton_ancestor
-  name: FFI::Library
-  source_gem: ffi
   source_location:
 - class: GObject::GObject
   type: instance_method
@@ -13291,16 +11966,6 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 231
-- class: GObject::GObject
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
-- class: GObject::GObject
-  type: singleton_ancestor
-  name: SingleForwardable
-  source_gem: ruby-stdlib
-  source_location:
 - class: GObject::GObject
   type: singleton_method
   name: ptr
@@ -13659,16 +12324,6 @@ entries:
   name: Gem::BetterPermissionError
   source_gem: bundler
   source_location:
-- class: GlobalID
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: GlobalID::Identification
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: GlobalID::Identification::ClassMethods
   type: instance_method
   name: global_id_app
@@ -13738,7 +12393,7 @@ entries:
 - class: Hash
   type: instance_method
   name: blank?
-  source_gem: native-extension
+  source_gem: activesupport
   source_location:
 - class: Hash
   type: instance_method
@@ -14626,11 +13281,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/core_ext/load_error.rb
   - 6
-- class: Logger::LogDevice
-  type: ancestor
-  name: MonitorMixin
-  source_gem: ruby-stdlib
-  source_location:
 - class: Mail
   type: singleton_method
   name: from_source
@@ -14652,11 +13302,6 @@ entries:
   source_location:
   - gems/actionmailbox-8.1.4.1/lib/action_mailbox/mail_ext/address_wrapping.rb
   - 5
-- class: Mail::Configuration
-  type: ancestor
-  name: Singleton
-  source_gem: ruby-stdlib
-  source_location:
 - class: Mail::Configuration
   type: singleton_ancestor
   name: Singleton::SingletonClassMethods
@@ -14733,18 +13378,8 @@ entries:
   - gems/actionmailbox-8.1.4.1/lib/action_mailbox/mail_ext/addresses.rb
   - 29
 - class: Mime::AllType
-  type: ancestor
-  name: Singleton
-  source_gem: ruby-stdlib
-  source_location:
-- class: Mime::AllType
   type: singleton_ancestor
   name: Singleton::SingletonClassMethods
-  source_gem: ruby-stdlib
-  source_location:
-- class: Mime::NullType
-  type: ancestor
-  name: Singleton
   source_gem: ruby-stdlib
   source_location:
 - class: Mime::NullType
@@ -15035,11 +13670,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/core_ext/name_error.rb
   - 56
-- class: Net::IMAP
-  type: ancestor
-  name: MonitorMixin
-  source_gem: ruby-stdlib
-  source_location:
 - class: Net::IMAP::Config::AttrAccessors
   type: instance_method
   name: debug
@@ -15194,11 +13824,6 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 231
-- class: Net::IMAP::Config::AttrAccessors
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
 - class: NilClass
   type: ancestor
   name: ActiveSupport::ToJsonWithActiveSupportEncoder
@@ -15272,11 +13897,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/core_ext/object/try.rb
   - 155
-- class: Nokogiri::VersionInfo
-  type: ancestor
-  name: Singleton
-  source_gem: ruby-stdlib
-  source_location:
 - class: Nokogiri::VersionInfo
   type: singleton_ancestor
   name: Singleton::SingletonClassMethods
@@ -15980,11 +14600,6 @@ entries:
   source_location:
   - ruby-stdlib/psych/syntax_error.rb
   - 6
-- class: Rack::Test::Cookie
-  type: ancestor
-  name: Rack::Utils
-  source_gem: rack
-  source_location:
 - class: Rack::Test::Methods
   type: instance_method
   name: authorize
@@ -16111,31 +14726,6 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 231
-- class: Rack::Test::Methods
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
-- class: Rack::Test::Session
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
-- class: Rack::Test::Utils
-  type: ancestor
-  name: Rack::Utils
-  source_gem: rack
-  source_location:
-- class: Rails
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: Rails
-  type: singleton_ancestor
-  name: ActiveSupport::Benchmarkable
-  source_gem: activesupport
-  source_location:
 - class: Rails::Application
   type: instance_method
   name: importmap
@@ -16150,11 +14740,6 @@ entries:
   source_location:
   - gems/importmap-rails-2.2.3/lib/importmap/engine.rb
   - 4
-- class: Rails::Application::RoutesReloader
-  type: ancestor
-  name: ActiveSupport::Callbacks
-  source_gem: activesupport
-  source_location:
 - class: Rails::Application::RoutesReloader
   type: instance_method
   name: __callbacks
@@ -17517,11 +16102,6 @@ entries:
   - gems/actionpack-8.1.4.1/lib/action_dispatch/routing/route_set.rb
   - 610
 - class: Rails::Engine
-  type: ancestor
-  name: ActiveSupport::Callbacks
-  source_gem: activesupport
-  source_location:
-- class: Rails::Engine
   type: instance_method
   name: __callbacks
   source_gem: activesupport
@@ -17610,11 +16190,6 @@ entries:
   source_location:
   - gems/actionpack-8.1.4.1/lib/action_dispatch/routing/route_set.rb
   - 522
-- class: Rails::Engine::LazyRouteSet::MountedHelpers
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: Rails::HealthController
   type: instance_method
   name: _generate_paths_by_default
@@ -18113,11 +16688,6 @@ entries:
   - gems/actionpack-8.1.4.1/lib/action_dispatch/routing/route_set.rb
   - 610
 - class: Rails::Initializable::Collection
-  type: ancestor
-  name: TSort
-  source_gem: tsort
-  source_location:
-- class: Rails::Initializable::Collection
   type: instance_method
   name: method_missing
   source_gem: activesupport
@@ -18208,16 +16778,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: Rails::Railtie
-  type: singleton_ancestor
-  name: ActiveSupport::DescendantsTracker
-  source_gem: activesupport
-  source_location:
-- class: Rake::FileUtilsExt
-  type: ancestor
-  name: FileUtils
-  source_gem: ruby-stdlib
-  source_location:
 - class: Random::Formatter
   type: instance_method
   name: alphanumeric
@@ -18420,11 +16980,6 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 231
-- class: Selenium::WebDriver::Logger
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
 - class: Singleton
   type: instance_method
   name: duplicable?
@@ -18540,11 +17095,6 @@ entries:
   source_location:
   - gems/activerecord-8.1.4.1/lib/active_record/scoping/named.rb
   - 174
-- class: SolidCable::Message::Encryption
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidCable::Record
   type: ancestor
   name: SolidCable::Record::GeneratedAssociationMethods
@@ -18708,16 +17258,6 @@ entries:
   source_location:
   - gems/activerecord-8.1.4.1/lib/active_record/scoping/named.rb
   - 174
-- class: SolidCache::Entry::Encryption
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: SolidCache::Entry::Expiration
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidCache::Entry::Expiration::ClassMethods
   type: instance_method
   name: cache_full?
@@ -18739,11 +17279,6 @@ entries:
   source_location:
   - gems/solid_cache-1.0.10/app/models/solid_cache/entry/expiration.rb
   - 26
-- class: SolidCache::Entry::Size
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidCache::Entry::Size::ClassMethods
   type: instance_method
   name: estimated_size
@@ -18789,11 +17324,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: SolidCache::Store
-  type: ancestor
-  name: ActiveSupport::Cache::Strategy::LocalCache
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue
   type: singleton_method
   name: railtie_helpers_paths
@@ -19031,16 +17561,6 @@ entries:
   source_location:
   - gems/activerecord-8.1.4.1/lib/active_record/scoping/named.rb
   - 174
-- class: SolidQueue::Batch::Callbacks
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: SolidQueue::Batch::Clearable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::Batch::Clearable::ClassMethods
   type: instance_method
   name: clear_finished_in_batches
@@ -19048,16 +17568,6 @@ entries:
   source_location:
   - gems/solid_queue-1.7.2/app/models/solid_queue/batch/clearable.rb
   - 13
-- class: SolidQueue::Batch::Status
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: SolidQueue::Batch::Sweepable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::Batch::Sweepable::ClassMethods
   type: instance_method
   name: finish_stalled_batches
@@ -19394,17 +17904,7 @@ entries:
   source_location:
 - class: SolidQueue::Configuration
   type: ancestor
-  name: ActiveModel::Model
-  source_gem: activemodel
-  source_location:
-- class: SolidQueue::Configuration
-  type: ancestor
   name: ActiveModel::Validations
-  source_gem: activemodel
-  source_location:
-- class: SolidQueue::Configuration
-  type: ancestor
-  name: ActiveModel::Validations::Callbacks
   source_gem: activemodel
   source_location:
 - class: SolidQueue::Configuration
@@ -19806,11 +18306,6 @@ entries:
   source_location:
   - gems/activerecord-8.1.4.1/lib/active_record/scoping/named.rb
   - 174
-- class: SolidQueue::Execution::Dispatching
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::Execution::Dispatching::ClassMethods
   type: instance_method
   name: dispatch_jobs
@@ -19818,11 +18313,6 @@ entries:
   source_location:
   - gems/solid_queue-1.7.2/app/models/solid_queue/execution/dispatching.rb
   - 9
-- class: SolidQueue::Execution::JobAttributes
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::Execution::JobAttributes::ClassMethods
   type: instance_method
   name: assumes_attributes_from_job
@@ -19901,11 +18391,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: SolidQueue::FailedExecution::Batchable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::Job
   type: ancestor
   name: SolidQueue::Job::GeneratedAssociationMethods
@@ -20109,11 +18594,6 @@ entries:
   source_location:
   - gems/activerecord-8.1.4.1/lib/active_record/scoping/named.rb
   - 174
-- class: SolidQueue::Job::Batchable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::Job::Batchable::ClassMethods
   type: instance_method
   name: batch_all
@@ -20121,11 +18601,6 @@ entries:
   source_location:
   - gems/solid_queue-1.7.2/app/models/solid_queue/job/batchable.rb
   - 18
-- class: SolidQueue::Job::Clearable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::Job::Clearable::ClassMethods
   type: instance_method
   name: clear_finished_in_batches
@@ -20133,11 +18608,6 @@ entries:
   source_location:
   - gems/solid_queue-1.7.2/app/models/solid_queue/job/clearable.rb
   - 13
-- class: SolidQueue::Job::ConcurrencyControls
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::Job::ConcurrencyControls::ClassMethods
   type: instance_method
   name: unblock_next_blocked_jobs
@@ -20145,11 +18615,6 @@ entries:
   source_location:
   - gems/solid_queue-1.7.2/app/models/solid_queue/job/concurrency_controls.rb
   - 18
-- class: SolidQueue::Job::Executable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::Job::Executable::ClassMethods
   type: instance_method
   name: dispatch_all
@@ -20199,21 +18664,6 @@ entries:
   source_location:
   - gems/solid_queue-1.7.2/app/models/solid_queue/job/executable.rb
   - 50
-- class: SolidQueue::Job::Recurrable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: SolidQueue::Job::Retryable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: SolidQueue::Job::Schedulable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::Job::Schedulable::ClassMethods
   type: instance_method
   name: schedule_all
@@ -20235,11 +18685,6 @@ entries:
   source_location:
   - gems/solid_queue-1.7.2/app/models/solid_queue/job/schedulable.rb
   - 25
-- class: SolidQueue::LifecycleHooks
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::LifecycleHooks::ClassMethods
   type: instance_method
   name: clear_hooks
@@ -20447,16 +18892,6 @@ entries:
   source_location:
   - gems/activerecord-8.1.4.1/lib/active_record/scoping/named.rb
   - 174
-- class: SolidQueue::Process::Executor
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: SolidQueue::Process::Prunable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::Process::Prunable::ClassMethods
   type: instance_method
   name: prune
@@ -20518,11 +18953,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/callbacks.rb
   - 927
-- class: SolidQueue::Processes::Base
-  type: singleton_ancestor
-  name: ActiveModel::Callbacks
-  source_gem: activemodel
-  source_location:
 - class: SolidQueue::Processes::Base
   type: singleton_ancestor
   name: ActiveSupport::Callbacks::ClassMethods
@@ -20631,21 +19061,6 @@ entries:
   source_location:
   - gems/activemodel-8.1.4.1/lib/active_model/callbacks.rb
   - 130
-- class: SolidQueue::Processes::Callbacks
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: SolidQueue::Processes::Registrable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: SolidQueue::Processes::Supervised
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::ReadyExecution
   type: ancestor
   name: SolidQueue::ReadyExecution::GeneratedAssociationMethods
@@ -20783,11 +19198,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: SolidQueue::Record::DistinctValues
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::Record::DistinctValues::ClassMethods
   type: instance_method
   name: distinct_values_of
@@ -21179,21 +19589,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: SolidQueue::Supervisor::Maintenance
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: SolidQueue::Supervisor::Pidfiled
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: SolidQueue::Supervisor::Signals
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: SolidQueue::Worker
   type: singleton_ancestor
   name: SolidQueue::LifecycleHooks::ClassMethods
@@ -21675,7 +20070,7 @@ entries:
 - class: Symbol
   type: instance_method
   name: blank?
-  source_gem: native-extension
+  source_gem: activesupport
   source_location:
 - class: Symbol
   type: instance_method
@@ -21697,7 +20092,7 @@ entries:
 - class: Symbol
   type: instance_method
   name: to_msgpack_ext
-  source_gem: native-extension
+  source_gem: msgpack
   source_location:
 - class: Symbol
   type: instance_method
@@ -21913,7 +20308,7 @@ entries:
 - class: Time
   type: instance_method
   name: compare_without_coercion
-  source_gem: native-extension
+  source_gem: activesupport
   source_location:
 - class: Time
   type: instance_method
@@ -21953,7 +20348,7 @@ entries:
 - class: Time
   type: instance_method
   name: eql_without_coercion
-  source_gem: native-extension
+  source_gem: activesupport
   source_location:
 - class: Time
   type: instance_method
@@ -22028,7 +20423,7 @@ entries:
 - class: Time
   type: instance_method
   name: minus_without_duration
-  source_gem: native-extension
+  source_gem: activesupport
   source_location:
 - class: Time
   type: instance_method
@@ -22068,7 +20463,7 @@ entries:
 - class: Time
   type: instance_method
   name: plus_without_duration
-  source_gem: native-extension
+  source_gem: activesupport
   source_location:
 - class: Time
   type: instance_method
@@ -22455,11 +20850,6 @@ entries:
   - gems/activesupport-8.1.4.1/lib/active_support/core_ext/module/attribute_accessors_per_thread.rb
   - 116
 - class: Turbo
-  type: singleton_ancestor
-  name: ActiveSupport::Autoload
-  source_gem: activesupport
-  source_location:
-- class: Turbo
   type: singleton_method
   name: current_request_id
   source_gem: activesupport
@@ -22508,11 +20898,6 @@ entries:
   source_location:
   - gems/railties-8.1.4.1/lib/rails/engine.rb
   - 408
-- class: Turbo::Broadcastable
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: Turbo::Engine
   type: instance_method
   name: _run_load_seed_callbacks
@@ -22534,16 +20919,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: Turbo::Frames::FrameRequest
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
-- class: Turbo::Native::Navigation
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: Turbo::Native::NavigationController
   type: instance_method
   name: _generate_paths_by_default
@@ -22642,11 +21017,6 @@ entries:
   source_location:
   - gems/actionpack-8.1.4.1/lib/action_dispatch/routing/route_set.rb
   - 610
-- class: Turbo::RequestIdTracking
-  type: singleton_ancestor
-  name: ActiveSupport::Concern
-  source_gem: activesupport
-  source_location:
 - class: Turbo::Streams::ActionBroadcastJob
   type: singleton_method
   name: __class_attr_rescue_handlers
@@ -22661,11 +21031,6 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
-- class: Turbo::Streams::ActionHelper
-  type: ancestor
-  name: ActionView::Helpers::TagHelper
-  source_gem: actionview
-  source_location:
 - class: Turbo::Streams::BroadcastJob
   type: singleton_method
   name: __class_attr_rescue_handlers
@@ -22760,11 +21125,6 @@ entries:
   source_location:
   - gems/ffi-1.17.4/lib/ffi/variadic.rb
   - 61
-- class: Vips
-  type: singleton_ancestor
-  name: FFI::Library
-  source_gem: ffi
-  source_location:
 - class: Vips
   type: singleton_method
   name: vips_addalpha
@@ -22940,11 +21300,6 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 231
-- class: Zip::CentralDirectory
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
 - class: Zip::File
   type: instance_method
   name: comment
@@ -22987,16 +21342,6 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 231
-- class: Zip::File
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
-- class: Zip::NullCompressor
-  type: ancestor
-  name: Singleton
-  source_gem: ruby-stdlib
-  source_location:
 - class: Zip::NullCompressor
   type: singleton_ancestor
   name: Singleton::SingletonClassMethods
@@ -23016,8 +21361,3 @@ entries:
   source_location:
   - ruby-stdlib/forwardable.rb
   - 231
-- class: Zip::OutputStream
-  type: singleton_ancestor
-  name: Forwardable
-  source_gem: ruby-stdlib
-  source_location:
