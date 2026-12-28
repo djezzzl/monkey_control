@@ -702,6 +702,11 @@ entries:
   source_location:
 - class: ActionController::Base
   type: ancestor
+  name: ActiveSupport::Benchmarkable
+  source_gem: activesupport
+  source_location:
+- class: ActionController::Base
+  type: ancestor
   name: ActiveSupport::Callbacks
   source_gem: activesupport
   source_location:
@@ -709,6 +714,11 @@ entries:
   type: ancestor
   name: ActiveSupport::Rescuable
   source_gem: activesupport
+  source_location:
+- class: ActionController::Base
+  type: ancestor
+  name: Rails::Engine::LazyRouteSet::MountedHelpers
+  source_gem: railties
   source_location:
 - class: ActionController::Base
   type: ancestor
@@ -2516,6 +2526,11 @@ entries:
   source_location:
 - class: ActionMailer::Base
   type: ancestor
+  name: AbstractController::UrlFor
+  source_gem: actionpack
+  source_location:
+- class: ActionMailer::Base
+  type: ancestor
   name: ActionDispatch::Routing::RouteSet::MountedHelpers
   source_gem: actionpack
   source_location:
@@ -2548,6 +2563,11 @@ entries:
   type: ancestor
   name: ActiveSupport::Rescuable
   source_gem: activesupport
+  source_location:
+- class: ActionMailer::Base
+  type: ancestor
+  name: Rails::Engine::LazyRouteSet::MountedHelpers
+  source_gem: railties
   source_location:
 - class: ActionMailer::Base
   type: instance_method
@@ -4429,6 +4449,11 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/class_attribute.rb
   - 17
+- class: ActionView::RoutingUrlFor
+  type: ancestor
+  name: ActionDispatch::Routing::UrlFor
+  source_gem: actionpack
+  source_location:
 - class: ActionView::RoutingUrlFor
   type: instance_method
   name: default_url_options=
@@ -18904,6 +18929,11 @@ entries:
   source_location:
   - gems/activesupport-8.1.4.1/lib/active_support/callbacks.rb
   - 927
+- class: SolidQueue::Processes::Base
+  type: singleton_ancestor
+  name: ActiveModel::Callbacks
+  source_gem: activemodel
+  source_location:
 - class: SolidQueue::Processes::Base
   type: singleton_ancestor
   name: ActiveSupport::Callbacks::ClassMethods

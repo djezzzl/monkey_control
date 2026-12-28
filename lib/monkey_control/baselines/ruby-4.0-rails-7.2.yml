@@ -561,6 +561,11 @@ entries:
   source_location:
 - class: ActionController::Base
   type: ancestor
+  name: ActiveSupport::Benchmarkable
+  source_gem: activesupport
+  source_location:
+- class: ActionController::Base
+  type: ancestor
   name: ActiveSupport::Callbacks
   source_gem: activesupport
   source_location:
@@ -2131,6 +2136,16 @@ entries:
 - class: ActionMailer::Base
   type: ancestor
   name: AbstractController::Caching::Fragments
+  source_gem: actionpack
+  source_location:
+- class: ActionMailer::Base
+  type: ancestor
+  name: AbstractController::UrlFor
+  source_gem: actionpack
+  source_location:
+- class: ActionMailer::Base
+  type: ancestor
+  name: ActionDispatch::Routing::RouteSet::MountedHelpers
   source_gem: actionpack
   source_location:
 - class: ActionMailer::Base
@@ -3946,6 +3961,11 @@ entries:
   - gems/activesupport-7.2.4/lib/active_support/callbacks.rb
   - 70
 - class: ActionView::RoutingUrlFor
+  type: ancestor
+  name: ActionDispatch::Routing::UrlFor
+  source_gem: actionpack
+  source_location:
+- class: ActionView::RoutingUrlFor
   type: instance_method
   name: default_url_options=
   source_gem: actionpack
@@ -4266,6 +4286,11 @@ entries:
 - class: ActiveRecord::Base
   type: ancestor
   name: ActiveModel::Validations
+  source_gem: activemodel
+  source_location:
+- class: ActiveRecord::Base
+  type: ancestor
+  name: ActiveModel::Validations::Callbacks
   source_gem: activemodel
   source_location:
 - class: ActiveRecord::Base
