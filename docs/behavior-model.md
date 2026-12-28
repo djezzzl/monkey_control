@@ -210,6 +210,15 @@ its author is not in `watch.exclude_gems` and its target was scanned. Then:
   whenever their target was scanned. Unlike today they are not exempt, so a
   vanished native or removal patch goes stale.
 
+Both scopes can hold an entry for one entity, because a patch that only
+appears after boot can shift a boot patch's chain or mixin position. An entry
+is therefore never stale while its entity's observed signature is approved by
+an entry of the other scope: a boot `check` leaves the `runtime` entry alone
+because the `boot` entry matches, and a post-suite scan leaves the `boot`
+entry alone because the `runtime` entry matches. When the observed signature
+is unapproved, (b) applies to both. This depends only on the stored entries,
+not on how the scan was started.
+
 So a patch that only appears after boot (a lazily required `json/add/core`,
 a native gem loaded on first use) is approved with scope `runtime` and is
 neither stale nor pruned by any core scan unless its gem leaves the lockfile.
@@ -479,6 +488,9 @@ Scratch experiments on Ruby 3.4.13, json 2.19.5, oj 3.17.8, sorbet-runtime
   is not reported stale by the core (case (c) only through the lockfile), and an
   entry decided in a `runtime` scan for a patch boot also produces stays
   scoped `runtime` until it is re-approved from a boot scan.
+- One entity can need two approvals, one per scope, when a runtime-only patch
+  shifts a boot patch's position; neither goes stale while the other matches,
+  so an obsolete one of the pair is only found once neither matches.
 
 ## Open questions for the maintainer
 
@@ -504,4 +516,5 @@ Scratch experiments on Ruby 3.4.13, json 2.19.5, oj 3.17.8, sorbet-runtime
    `runtime` entries going stale only through the lockfile or a changed
    signature on an observed entity (proposed), or keep
    one scope and accept that boot `check` reports post-suite-only approvals as
-   stale?
+   stale? With two scopes one entity may need a `boot` and a `runtime`
+   approval when positions differ between the states.
