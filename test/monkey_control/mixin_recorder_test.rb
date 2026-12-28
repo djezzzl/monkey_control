@@ -265,6 +265,15 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           def original = :original
           def restored = :restored
         end
+
+        # The owner's own integration, made from a mixin callback.
+        module Typing
+          def self.included(base) = base.extend(Wrapper::Sig)
+        end
+
+        class Hooked
+          include Typing
+        end
       end
 
       require "plugin"

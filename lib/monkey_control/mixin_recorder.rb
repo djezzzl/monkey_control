@@ -234,6 +234,9 @@ module MonkeyControl
       # its own, so the actor is every frame from the hook up to the nearest
       # class, module or file body.
       def store_mixins(type, target, modules, frames)
+        # The recorder's own hook frames, and the C frames they call, carry this
+        # file's path whenever a mixin runs inside another mixin's callback.
+        frames = frames.reject { |location| location.path == __FILE__ }
         return if frames.empty?
 
         body = frames.index { |location| location.base_label&.start_with?("<") }
