@@ -155,10 +155,10 @@ Use the `gh` CLI for pull requests, review requests, and thread replies.
      resolve it.
    - **Not worth fixing**: a very rare or narrow edge case whose fix costs more
      than it gains. Reply briefly with the reason (or record it in the feature's
-     known limits) and resolve it. For detection code, fix only findings that
-     could hide a real patch (a false negative) or change application behavior
-     during the scan; an exotic case that only adds an extra report is not
-     worth fixing.
+     known limits) and resolve it. For detection code, such an edge case is
+     worth fixing only if it could hide a real patch (a false negative) or
+     change application behavior during the scan; one that only adds an extra
+     report is not.
    - **In doubt** about a finding or a product decision: **ask the human for a
      decision**. Do not guess.
 5. After material changes, re-request both reviews and repeat from step 3.
