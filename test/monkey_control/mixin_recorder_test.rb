@@ -264,6 +264,8 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
 
           sig
           def self.class_typed = :class_typed
+
+          def self.typed_method(name, &body) = sig && define_method(name, &body)
         end
 
         class Later
@@ -271,6 +273,8 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
 
           sig
           def later = :later
+
+          def self.later_method(name, &body) = sig && define_method(name, &body)
         end
 
         class Plain < Base
@@ -329,6 +333,8 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       Owner::Plain.alias_method(:restored, :original)
       Owner::Plain.plugin(Plugin::ThroughOwnerHelper)
       Owner::Plain.block_plugin(Plugin::ThroughOwnerBlock)
+      Owner::Typed.typed_method(:through_typed_helper) { :plugin }
+      Owner::Later.later_method(:through_later_helper) { :plugin }
       Owner::Later.singleton_class.prepend(Plugin::Injector)
 
       # Hides later definitions on Typed from the recorder, but not from Sig.
@@ -373,11 +379,13 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       assert_equal [
         ["Owner::Base", "singleton_method", "method_added", "plugin"],
         ["Owner::Later", "ancestor", "Plugin::Injected", "plugin"],
+        ["Owner::Later", "instance_method", "through_later_helper", "wrapper"],
         ["Owner::Later", "singleton_ancestor", "Plugin::Injector", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerBlock", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerHelper", "plugin"],
         ["Owner::Plain", "instance_method", "plain", "wrapper"],
         ["Owner::Plain", "singleton_ancestor", "Plugin::Extension", "plugin"],
+        ["Owner::Typed", "instance_method", "through_typed_helper", "wrapper"],
         ["Owner::Typed", "instance_method", "typed", "wrapper"]
       ], result
     end

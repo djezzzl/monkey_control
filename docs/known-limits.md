@@ -34,8 +34,9 @@ Static type files (RBI, RBS and Tapioca output such as `sorbet/rbi/gems`,
 `sig`'d methods on classes it owns are not reported, and a `sig`'d method a
 gem adds to a core class is reported under that gem. This relies on Sorbet
 redefining the method from the declaration's `method_added` dispatch; a gem
-that boots before recording starts, or a wrapper rewritten by another source,
-falls back to the `sorbet-runtime` attribution.
+that boots before recording starts, a method declared with `define_method`
+rather than `def`, or a wrapper rewritten by another source falls back to the
+`sorbet-runtime` attribution.
 
 ## Refinements
 

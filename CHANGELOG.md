@@ -5,7 +5,7 @@
 - Record who applies runtime mixins and who wraps methods during boot, so a
   gem's own integrations are no longer reported: mixing a dependency's module
   into a class it owns (`extend T::Sig`), and Sorbet `sig` wrappers on methods
-  it declared. A `sig`'d method a gem adds to a core class is now reported
+  it declared with `def`. A `sig`'d method a gem adds to a core class is now reported
   under that gem rather than `sorbet-runtime`, and a native core method copied
   with `alias_method` or `define_method` under the copying gem rather than
   `native-extension`. Without precise evidence, findings are attributed by

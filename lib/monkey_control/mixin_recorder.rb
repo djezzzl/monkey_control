@@ -317,15 +317,16 @@ module MonkeyControl
         line = actor.lineno
         copy = COPY_LABELS.include?(actor.base_label)
         if current&.dispatch == [path, line] && current.declaration.nil?
-          # The declaration's own callback arrived after its wrapper's.
-          current.declaration = path
+          # The declaration's own callback arrived after its wrapper's. Only a
+          # def declares: a define_method body may come from anyone's block.
+          current.declaration = path unless copy
           current.dispatch = nil
           current.fingerprint = fingerprint(method)
           return current
         end
 
         if dispatch
-          if current && current.dispatch.nil? && current.declaration.nil? && dispatch == [current.path, current.line]
+          if current && !current.copy && current.dispatch.nil? && current.declaration.nil? && dispatch == [current.path, current.line]
             return Definition.new(fingerprint(method), path, line, copy, nil, current.path, [path])
           end
 

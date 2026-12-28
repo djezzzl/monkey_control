@@ -33,9 +33,11 @@ hook, prepended to `Module`, is excluded from the scan.
   owner's `include` inside another gem's hook (`ActiveSupport.on_load`) is
   reported too.
 - A wrapper made from the `method_added` dispatch of the method's own
-  declaration (a Sorbet `sig`) belongs to whoever declared the method, so the
-  owner's `sig`s are not reported. Wrappers installed any other way, e.g. by a
-  plugin the owner merely requires, keep their location's source.
+  declaration (a Sorbet `sig`) belongs to whoever declared the method with
+  `def`, so the owner's `sig`s are not reported. A `define_method` body may
+  be anyone's block, so its wrapper is not credited. Wrappers installed any
+  other way, e.g. by a plugin the owner merely requires, keep their
+  location's source.
 - A native method on a core class copied with `alias_method` or
   `define_method` is attributed to the copying source instead of
   `native-extension`.
