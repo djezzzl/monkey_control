@@ -92,6 +92,21 @@ class MonkeyControl::StaleDecisionsTest < Minitest::Test
     assert_equal "manual", @allowlist.entry_for("String", :instance_method, :gone, "patcher").implementation["fingerprint"]
   end
 
+  # Baselines are generated without the mixin recorder, so with recording an
+  # owner-made mixin is exempt and its preset approval matches no patch.
+  def test_preset_mixin_approval_made_redundant_by_recording_is_not_stale
+    @allowlist.add(gem: "ruby-stdlib", class_name: "String", type: :singleton_ancestor,
+      name: "Forwardable", source_location: nil, origin: "ruby")
+    @allowlist.add(gem: "ruby-stdlib", class_name: "String", type: :ancestor,
+      name: "Singleton", source_location: nil)
+    stale = MonkeyControl::StaleDecisions.new(allowlist: @allowlist, todolist: @todo,
+      snapshot: @snapshot, patches: [], loaded_sources: ["ruby-stdlib"], excluded_sources: [],
+      ruby_version: RUBY_VERSION, rails_version: nil, owners: {"String" => MonkeyControl::Source.gem("owner")},
+      preset: "ruby", baseline: @allowlist)
+
+    assert_empty stale.warnings
+  end
+
   def test_manual_approval_matching_a_baseline_is_still_reported
     @allowlist.add(gem: "patcher", class_name: "String", type: :instance_method,
       name: :gone, source_location: nil, origin: "explicit")

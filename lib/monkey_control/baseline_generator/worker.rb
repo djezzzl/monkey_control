@@ -11,8 +11,10 @@ module MonkeyControl
         # The Bundler boot must not auto-require application gems into Ruby baselines.
         config = Config.new("bootstrap" => bootstrap)
         bootstrapper = Bootstrap.create_for(config, app_root: Dir.pwd)
-        # Record actors as `check` does, so baselines match what it reports.
-        MixinRecorder.install
+        # No MixinRecorder here: a baseline must also cover owner mixins that
+        # an evaluation started after boot (Evaluation.capture_snapshot in a
+        # loaded suite) has no evidence for. With recording, `check` exempts
+        # them anyway, and unused preset entries are never reported.
         bootstrapper.load! if bootstrap == "rails"
         if stock_libraries == "true"
           require_relative "stock_libraries"
