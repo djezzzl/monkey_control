@@ -9604,7 +9604,7 @@ entries:
 - class: Array
   type: instance_method
   name: blank?
-  source_gem: activesupport
+  source_gem: native-extension
   source_location:
 - class: Array
   type: instance_method
@@ -12354,7 +12354,7 @@ entries:
 - class: Hash
   type: instance_method
   name: blank?
-  source_gem: activesupport
+  source_gem: native-extension
   source_location:
 - class: Hash
   type: instance_method
@@ -20051,7 +20051,7 @@ entries:
 - class: Symbol
   type: instance_method
   name: blank?
-  source_gem: activesupport
+  source_gem: native-extension
   source_location:
 - class: Symbol
   type: instance_method
@@ -20284,7 +20284,7 @@ entries:
 - class: Time
   type: instance_method
   name: compare_without_coercion
-  source_gem: activesupport
+  source_gem: native-extension
   source_location:
 - class: Time
   type: instance_method
@@ -20324,7 +20324,7 @@ entries:
 - class: Time
   type: instance_method
   name: eql_without_coercion
-  source_gem: activesupport
+  source_gem: native-extension
   source_location:
 - class: Time
   type: instance_method
@@ -20392,7 +20392,7 @@ entries:
 - class: Time
   type: instance_method
   name: minus_without_duration
-  source_gem: activesupport
+  source_gem: native-extension
   source_location:
 - class: Time
   type: instance_method
@@ -20432,7 +20432,7 @@ entries:
 - class: Time
   type: instance_method
   name: plus_without_duration
-  source_gem: activesupport
+  source_gem: native-extension
   source_location:
 - class: Time
   type: instance_method
@@ -20472,7 +20472,7 @@ entries:
 - class: Time
   type: instance_method
   name: rfc3339
-  source_gem: activesupport
+  source_gem: native-extension
   source_location:
 - class: Time
   type: instance_method
