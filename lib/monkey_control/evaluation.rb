@@ -34,14 +34,15 @@ module MonkeyControl
       # Approvals and todo entries that matched no observed patch.
       attr_reader :unused_decisions
       # @api private Used by the CLI to prune and save decisions.
-      attr_reader :config, :stale_decisions, :rails_version
+      attr_reader :config, :stale_decisions, :rails_version, :owner_mixins
 
-      def initialize(violations:, unused_decisions:, config:, stale_decisions:, rails_version:)
+      def initialize(violations:, unused_decisions:, config:, stale_decisions:, rails_version:, owner_mixins: [])
         @violations = violations.sort_by(&ORDER).freeze
         @unused_decisions = unused_decisions.sort_by(&ORDER).freeze
         @config = config
         @stale_decisions = stale_decisions
         @rails_version = rails_version
+        @owner_mixins = owner_mixins.freeze
         freeze
       end
 
@@ -123,7 +124,7 @@ module MonkeyControl
       end
 
       Result.new(violations: violations, unused_decisions: stale ? stale.warnings : [],
-        config: @config, stale_decisions: stale, rails_version: rails_version)
+        config: @config, stale_decisions: stale, rails_version: rails_version, owner_mixins: policy.owner_mixins)
     end
 
     private

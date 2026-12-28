@@ -58,7 +58,9 @@ class MonkeyControl::PolicyTest < Minitest::Test
     MonkeyControl::Snapshot.new(classes: entries.to_h { |e| [e.name, e] }, mixin_actors: mixin_actors)
   end
 
-  def violations(*entries, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new,
+  def violations(...) = policy(...).violations
+
+  def policy(*entries, allowlist: MonkeyControl::Allowlist.new, todo: MonkeyControl::Todolist.new,
     excluded_sources: [], mixin_actors: {}, **options)
     snap = snapshot(*entries, mixin_actors: mixin_actors)
     provenance = MonkeyControl::Provenance.new(
@@ -68,7 +70,7 @@ class MonkeyControl::PolicyTest < Minitest::Test
       constant_locator: @constant_files.method(:[])
     )
     MonkeyControl::Policy.new(snapshot: snap, allowlist: allowlist, todolist: todo, provenance: provenance,
-      excluded_sources: excluded_sources, **options).violations
+      excluded_sources: excluded_sources, **options)
   end
 
   def test_changed_approval_is_a_separate_status_not_a_todo_warning
@@ -329,14 +331,19 @@ class MonkeyControl::PolicyTest < Minitest::Test
     assert_equal [["ActiveRecord::Base", :ancestor, "Devise::Models", "devise"]], labels(result)
   end
 
+  # Still observed and offered for approval: an evaluation of a snapshot
+  # captured after boot has no caller evidence and needs the approval.
   def test_mixin_made_by_the_class_owner_is_not_a_patch
-    result = violations(
+    policy = policy(
       entry("ActiveRecord::Base", ancestors: ["ActiveSupport::Tryable"]),
       entry("ActiveSupport::Tryable"),
       mixin_actors: {["ActiveRecord::Base", :ancestor, "ActiveSupport::Tryable"] => ["#{AR}/integration.rb"]}
     )
 
-    assert_empty result
+    assert_empty policy.violations
+    expected = [["ActiveRecord::Base", :ancestor, "ActiveSupport::Tryable", "activesupport"]]
+    assert_equal expected, policy.owner_mixins.map { |p| [p.class_name, p.type, p.name, p.source.key] }
+    assert_equal expected, policy.observed_patches.map { |p| [p.class_name, p.type, p.name, p.source.key] }
   end
 
   def test_mixin_made_by_another_source_remains_a_patch

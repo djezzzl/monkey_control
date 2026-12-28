@@ -14,6 +14,10 @@ module MonkeyControl
     REMOVAL_TYPES = {instance_method: :removed_instance_method, singleton_method: :removed_singleton_method}.freeze
 
     attr_reader :observed_patches
+    # Mixins exempted as the owner's own on recorded caller evidence. They are
+    # still observed, so approvals for them stay in place for evaluations
+    # without that evidence (a snapshot captured after boot).
+    attr_reader :owner_mixins
 
     # excluded_sources: source keys (gem names, "application"...) whose patches
     # are ignored altogether (watch.exclude_gems).
@@ -34,10 +38,12 @@ module MonkeyControl
     end
 
     def violations
+      @owner_mixins = []
       patches = @snapshot.classes.each_value
         .flat_map { |entry| patches_in(entry) }
         .reject { |patch| @excluded_sources.include?(patch.source.key) }
-      @observed_patches = patches
+      @owner_mixins.reject! { |patch| @excluded_sources.include?(patch.source.key) }
+      @observed_patches = patches + @owner_mixins
       identities = patches.group_by { |patch| approval_identity(patch) } if @track_changes
       patches.filter_map do |patch|
         ambiguous = @track_changes && Implementation::METHOD_TYPES.include?(patch.type) &&
@@ -102,9 +108,11 @@ module MonkeyControl
 
           source = @provenance.owner_of(module_name)
           next if source.core? || owner.same_party?(source)
-          next if @provenance.mixed_in_by_owner?(entry.name, type, module_name, owner)
+          patch = Patch.new(class_name: entry.name, type: type, name: module_name, source: source, location: nil)
+          next patch unless @provenance.mixed_in_by_owner?(entry.name, type, module_name, owner)
 
-          Patch.new(class_name: entry.name, type: type, name: module_name, source: source, location: nil)
+          @owner_mixins << patch
+          nil
         end
       end
     end

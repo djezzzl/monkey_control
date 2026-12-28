@@ -23,10 +23,19 @@ module MonkeyControl
           patch.severity != :warning &&
             (config.preset == "current" || baseline.allowed?(patch.class_name, patch.type, patch.name, patch.source_gem))
         end
+        origin = StaleDecisions::CURATED_PRESETS.include?(config.preset) ? config.preset : "explicit"
         accepted.each do |patch|
           allowlist.add(gem: patch.source_gem, class_name: patch.class_name, type: patch.type,
             name: patch.name, source_location: patch.source_location, implementation: patch.implementation,
-            origin: StaleDecisions::CURATED_PRESETS.include?(config.preset) ? config.preset : "explicit")
+            origin: origin)
+        end
+        # Approved too, for evaluations without caller evidence (a snapshot
+        # captured after boot).
+        result.owner_mixins.each do |patch|
+          next unless config.preset == "current" || baseline.allowed?(patch.class_name, patch.type, patch.name, patch.source.key)
+
+          allowlist.add(gem: patch.source.key, class_name: patch.class_name, type: patch.type,
+            name: patch.name, source_location: nil, origin: origin)
         end
 
         pruned = result.stale_decisions.prune if @options[:prune]
