@@ -254,6 +254,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
           # Lets callers mix modules in, as Sequel's or Roda's plugin does.
           def self.plugin(mod) = include(mod)
           define_singleton_method(:block_plugin) { |mod| include(mod) }
+          def self.<<(mod) = include(mod)
         end
 
         class Typed < Base
@@ -318,6 +319,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         module ChosenThroughHelper; end
         module ThroughOwnerHelper; end
         module ThroughOwnerBlock; end
+        module ThroughOwnerOperator; end
 
         # Only named like a hook; its block runs through an owner helper.
         module Laundry
@@ -339,6 +341,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
       Owner::Plain.alias_method(:restored, :original)
       Owner::Plain.plugin(Plugin::ThroughOwnerHelper)
       Owner::Plain.block_plugin(Plugin::ThroughOwnerBlock)
+      Owner::Plain << Plugin::ThroughOwnerOperator
       Owner::Typed.typed_method(:through_typed_helper) { :plugin }
       Owner::Later.later_method(:through_later_helper) { :plugin }
       Plugin::Laundry.method_added(Owner::Typed)
@@ -390,6 +393,7 @@ class MonkeyControl::MixinRecorderTest < Minitest::Test
         ["Owner::Later", "singleton_ancestor", "Plugin::Injector", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerBlock", "plugin"],
         ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerHelper", "plugin"],
+        ["Owner::Plain", "ancestor", "Plugin::ThroughOwnerOperator", "plugin"],
         ["Owner::Plain", "instance_method", "plain", "wrapper"],
         ["Owner::Plain", "singleton_ancestor", "Plugin::Extension", "plugin"],
         ["Owner::Typed", "instance_method", "laundered", "plugin"],

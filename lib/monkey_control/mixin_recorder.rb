@@ -32,6 +32,7 @@ module MonkeyControl
     # required would otherwise be credited to whoever required it.
     COPY_LABELS = %w[alias_method define_method define_singleton_method].freeze
     MIXIN_STACK_DEPTH = 16
+    BODY_LABEL = /\A<(?:(?:class|module):.+|top \(required\)|main)>\z/
     # Stands for frames past MIXIN_STACK_DEPTH; it attributes to no source.
     UNKNOWN_PATH = "(unknown)"
     # Deep enough for a signature library's redefinition nested in the
@@ -257,10 +258,11 @@ module MonkeyControl
       end
 
       # A class, module or file body. Blocks written in a body carry its
-      # base_label too ("block in <class:X>"), but may run from anywhere.
+      # base_label too ("block in <class:X>"), but may run from anywhere, and
+      # operator methods such as << have labels starting with "<" as well.
       def body_frame?(location)
-        label = location.base_label
-        !label.nil? && label.start_with?("<") && location.label == label
+        label = location.label
+        BODY_LABEL.match?(label) && label == location.base_label
       end
 
       def track(object)
